@@ -1,6 +1,68 @@
+import https from "node:https";
+
 export const AGMARKNET_RESOURCE_ID =
   process.env.DATA_GOV_MANDI_RESOURCE_ID?.trim() ||
   "9ef84268-d588-465a-a308-a864a43d0070";
+
+/**
+ * Fetches JSON over IPv4-only Node HTTPS with browser-compatible headers.
+ * Indian government APIs (api.data.gov.in) frequently drop or stall bare
+ * Node undici IPv6 / HTTP2 fetch connections from cloud serverless regions.
+ */
+export function fetchJsonOverIpv4(url, timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(
+      url,
+      {
+        family: 4,
+        timeout: timeoutMs,
+        headers: {
+          "User-Agent": "Mozilla/5.0 (compatible; KisanOS/1.0)",
+          Accept: "application/json, text/plain, */*",
+          Connection: "close",
+        },
+      },
+      (res) => {
+        const chunks = [];
+        res.on("data", (chunk) => chunks.push(chunk));
+        res.on("end", () => {
+          const body = Buffer.concat(chunks).toString("utf8");
+          if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
+            try {
+              resolve(JSON.parse(body));
+            } catch (parseErr) {
+              reject(new Error(`Invalid JSON from data.gov.in: ${parseErr.message}`));
+            }
+          } else {
+            reject(
+              new Error(`data.gov.in HTTP ${res.statusCode}: ${body.slice(0, 200)}`)
+            );
+          }
+        });
+      }
+    );
+
+    req.on("timeout", () => {
+      req.destroy(new Error(`data.gov.in request timed out after ${timeoutMs}ms`));
+    });
+    req.on("error", (err) => reject(err));
+  });
+}
+
+export async function fetchAgmarknetJson(url, retries = 1) {
+  let lastErr;
+  for (let i = 0; i <= retries; i++) {
+    try {
+      return await fetchJsonOverIpv4(url, 14000);
+    } catch (err) {
+      lastErr = err;
+      if (i < retries) {
+        await new Promise((r) => setTimeout(r, 800));
+      }
+    }
+  }
+  throw lastErr;
+}
 
 export function normalizeAgmarknetDate(raw) {
   const str = String(raw || "").trim();

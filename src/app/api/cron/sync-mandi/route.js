@@ -1,8 +1,14 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdminClient, missingSupabaseResponse } from "@/lib/supabase";
-import { AGMARKNET_RESOURCE_ID, dedupeMandiRowsForDb, mapAgmarknetRecord } from "@/lib/mandi";
+import {
+  AGMARKNET_RESOURCE_ID,
+  dedupeMandiRowsForDb,
+  fetchAgmarknetJson,
+  mapAgmarknetRecord,
+} from "@/lib/mandi";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 const TARGET_STATES = ["Maharashtra", "Karnataka", "Madhya Pradesh", "Gujarat", "Telangana"];
 
@@ -42,9 +48,12 @@ export async function GET(request) {
         "filters[state]": state,
       });
       const url = `https://api.data.gov.in/resource/${AGMARKNET_RESOURCE_ID}?${params.toString()}`;
-      const res = await fetch(url, { cache: "no-store" });
-      if (!res.ok) continue;
-      const json = await res.json();
+      let json = null;
+      try {
+        json = await fetchAgmarknetJson(url, 1);
+      } catch {
+        continue;
+      }
       const mapped = (Array.isArray(json?.records) ? json.records : [])
         .map(mapAgmarknetRecord)
         .filter((r) => r.market && r.commodity && r.modal_price > 0)

@@ -4,10 +4,12 @@ import { getSupabaseAdminClient } from "@/lib/supabase";
 import {
   AGMARKNET_RESOURCE_ID,
   dedupeMandiRowsForDb,
+  fetchAgmarknetJson,
   mapAgmarknetRecord,
 } from "@/lib/mandi";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 export async function GET(request) {
   const limit = checkRateLimit(request, { keyPrefix: "mandi-districts", max: 30 });
@@ -47,9 +49,8 @@ export async function GET(request) {
       });
       if (state) params.set("filters[state]", state);
       const url = `https://api.data.gov.in/resource/${AGMARKNET_RESOURCE_ID}?${params.toString()}`;
-      const res = await fetch(url, { next: { revalidate: 1800 } });
-      if (res.ok) {
-        const json = await res.json();
+      const json = await fetchAgmarknetJson(url, 1);
+      if (json) {
         const records = (Array.isArray(json?.records) ? json.records : []).map(
           mapAgmarknetRecord
         );

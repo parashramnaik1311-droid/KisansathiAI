@@ -126,9 +126,9 @@ export default function AuthOnboardingGate({
 
     return (
       <div className="flex min-h-[82vh] items-center justify-center px-4 py-8">
-        <div className="w-full max-w-md overflow-hidden rounded-[28px] border border-[#DCE8D8] bg-gradient-to-br from-white via-[#F6FBF6] to-[#EAF5EB] shadow-xl dark:border-[#26382E] dark:from-[#15241C] dark:via-[#122018] dark:to-[#0C1510]">
-          <div className="bg-gradient-to-br from-[#0F4C29] via-[#1E7A3E] to-[#3B9A50] px-6 py-7 text-center text-white dark:from-[#0C2618] dark:via-[#143924] dark:to-[#1C4E32]">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#A8E063] to-[#689F38] text-[#0B120E] shadow-lg">
+        <div className="w-full max-w-md overflow-hidden rounded-[28px] border border-[#DCE8D8] bg-white shadow-xl dark:border-[#26382E] dark:bg-[#15241C]">
+          <div className="bg-gradient-to-br from-[#8EC63F] via-[#3A8E3D] to-[#114C22] px-6 py-7 text-center text-white dark:from-[#1D4822] dark:via-[#14381A] dark:to-[#0A2010]">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-white text-[#14532D] shadow-lg dark:bg-[#9CCC65] dark:text-[#0B120E]">
               <Sprout className="h-9 w-9" strokeWidth={2.4} />
             </div>
             <h1 className="mt-3 text-2xl font-extrabold tracking-tight">Kisan OS</h1>
@@ -319,8 +319,8 @@ export default function AuthOnboardingGate({
 
     return (
       <div className="flex min-h-[82vh] items-center justify-center px-4 py-6">
-        <div className="w-full max-w-lg overflow-hidden rounded-[28px] border border-[#DCE8D8] bg-gradient-to-br from-white via-[#F6FBF6] to-[#EAF5EB] shadow-xl dark:border-[#26382E] dark:from-[#15241C] dark:via-[#122018] dark:to-[#0C1510]">
-          <div className="flex items-center justify-between bg-gradient-to-r from-[#0F4C29] via-[#1E7A3E] to-[#3B9A50] px-5 py-4 text-white dark:from-[#0C2618] dark:via-[#143924] dark:to-[#1C4E32]">
+        <div className="w-full max-w-lg overflow-hidden rounded-[28px] border border-[#DCE8D8] bg-white shadow-xl dark:border-[#26382E] dark:bg-[#15241C]">
+          <div className="flex items-center justify-between bg-gradient-to-r from-[#8EC63F] via-[#3A8E3D] to-[#114C22] px-5 py-4 text-white dark:from-[#1D4822] dark:via-[#14381A] dark:to-[#0A2010]">
             <div>
               <h1 className="text-lg font-extrabold">{t.onboardingTitle}</h1>
               <p className="text-[11px] text-[#DCEDC8]">{t.onboardingSubtitle}</p>
@@ -469,7 +469,7 @@ export default function AuthOnboardingGate({
             <button
               type="submit"
               disabled={savingForm}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#9CCC65] via-[#8BC34A] to-[#689F38] py-3.5 text-sm font-extrabold text-[#0B120E] shadow-card transition hover:brightness-95 disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#8EC63F] via-[#3A8E3D] to-[#114C22] py-3.5 text-sm font-extrabold text-white shadow-card transition hover:brightness-95 disabled:opacity-60"
             >
               {savingForm && <Loader2 className="h-4 w-4 animate-spin" />}
               {t.completeOnboardingBtn}

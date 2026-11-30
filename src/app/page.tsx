@@ -136,7 +136,7 @@ export default function HomePage() {
 
   return (
     <div className="bg-transparent">
-      <header className="relative rounded-b-[28px] bg-gradient-to-br from-[#14532D] via-[#1F7A42] to-[#3D9A50] px-4 pb-5 pt-4 text-white shadow-md dark:border-b dark:border-[#26382E] dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1E5436] lg:mt-4 lg:rounded-[28px] lg:px-6">
+      <header className="relative rounded-b-[28px] bg-gradient-to-br from-[#8EC63F] via-[#3A8E3D] to-[#114C22] px-4 pb-5 pt-4 text-white shadow-md dark:border-b dark:border-[#26382E] dark:from-[#1D4822] dark:via-[#14381A] dark:to-[#0A2010] lg:mt-4 lg:rounded-[28px] lg:px-6">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <SafePhoto
@@ -182,7 +182,7 @@ export default function HomePage() {
           </button>
         </div>
 
-        <div className="mt-3 flex items-center gap-2.5 rounded-full bg-gradient-to-r from-[#2E7D32] to-[#1B5E20] px-4 py-2.5 shadow-sm dark:border dark:border-[#26382E] dark:from-[#16221B] dark:to-[#16221B]">
+        <div className="mt-3 flex items-center gap-2.5 rounded-full bg-gradient-to-r from-[#3A8E3D] to-[#114C22] px-4 py-2.5 shadow-sm dark:border dark:border-[#26382E] dark:from-[#16281E] dark:to-[#0E1C14]">
           <Search className="h-4 w-4 shrink-0 text-[#DCEDC8] dark:text-[#8BC34A]" />
           <input
             type="text"
@@ -215,17 +215,17 @@ export default function HomePage() {
               alt={t.heroScanTitle}
               className="absolute inset-0 h-full w-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-tr from-[#1B5E20]/95 via-[#2E7D32]/75 to-[#8BC34A]/55" />
+            <div className="absolute inset-0 bg-gradient-to-br from-[#9ACC3E]/92 via-[#6BA839]/82 to-[#1D6328]/90" />
             <div className="relative z-10 mt-1.5">
               <h2 className="text-[15px] font-extrabold leading-snug text-white">
                 {t.heroScanTitle}
               </h2>
-              <p className="mt-0.5 text-[11px] font-bold text-[#DCEDC8]">
+              <p className="mt-0.5 text-[11px] font-bold text-[#F1F8E9]">
                 {t.heroScanSub}
               </p>
             </div>
             <div className="relative z-10 mt-3">
-              <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#A8E063] to-[#7CB342] px-3.5 py-1.5 text-[11px] font-extrabold text-[#0B120E] shadow-sm">
+              <span className="inline-flex items-center gap-1 rounded-full bg-white px-3.5 py-1.5 text-[11px] font-extrabold text-[#114C22] shadow-sm">
                 <ScanLine className="h-3.5 w-3.5" />
                 {t.heroScanCta}
               </span>
@@ -241,7 +241,7 @@ export default function HomePage() {
               alt={t.heroWeatherTitle}
               className="absolute inset-0 h-full w-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-b from-[#0B120E]/65 via-[#1B5E20]/80 to-[#0B120E]/92" />
+            <div className="absolute inset-0 bg-gradient-to-br from-[#5B9832]/88 via-[#2E7D32]/88 to-[#104720]/95" />
 
             <div className="relative z-10 flex items-center justify-between">
               <span className="rounded-full bg-[#8BC34A] px-2 py-0.5 text-[10.5px] font-extrabold text-[#0B120E]">
@@ -368,7 +368,7 @@ export default function HomePage() {
                     className="h-full w-full object-cover"
                   />
                 </div>
-                <div className="bg-gradient-to-br from-[#2E7D32] to-[#1B5E20] px-3 py-2.5 text-white dark:from-[#16221B] dark:to-[#101A14]">
+                <div className="bg-gradient-to-r from-[#3A8E3D] to-[#114C22] px-3 py-2.5 text-white dark:from-[#16221B] dark:to-[#101A14]">
                   <p className="truncate text-[14px] font-extrabold leading-tight">
                     {cropName}
                   </p>

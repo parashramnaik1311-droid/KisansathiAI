@@ -159,7 +159,7 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        <div className="rounded-[24px] bg-gradient-to-br from-[#0F4C29] via-[#1E7A3E] to-[#3B9A50] p-4 text-white shadow-card dark:border dark:border-[#26382E] dark:from-[#12261B] dark:via-[#162D20] dark:to-[#0F1E15]">
+        <div className="rounded-[24px] bg-gradient-to-br from-[#8EC63F] via-[#3A8E3D] to-[#114C22] p-4 text-white shadow-card dark:border dark:border-[#26382E] dark:from-[#1A421E] dark:via-[#14371A] dark:to-[#0A2010]">
           <div className="flex items-start gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15">
               <Smartphone className="h-6 w-6 text-[#A5D6A7]" />

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { Sun, Moon, Globe, Check, ChevronDown, LogOut } from "lucide-react";
+import { Sun, Moon, Globe, Check, ChevronDown } from "lucide-react";
 import { LANGUAGES } from "@/data/translations";
 import { useKisan } from "@/context/KisanContext";
 
@@ -15,9 +15,6 @@ export default function HeaderControls({
     setLanguage,
     darkMode,
     toggleDarkMode,
-    supabaseUser,
-    signOutSupabase,
-    t,
   } = useKisan();
   const [langOpen, setLangOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -86,17 +83,6 @@ export default function HeaderControls({
           <Moon className="h-4 w-4 text-[#DCEDC8]" />
         )}
       </button>
-
-      {supabaseUser && (
-        <button
-          onClick={signOutSupabase}
-          aria-label={t.signOutBtn}
-          title={t.signOutBtn}
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-rose-500/85 text-white shadow-sm transition hover:bg-rose-600 active:scale-95"
-        >
-          <LogOut className="h-4 w-4" />
-        </button>
-      )}
 
       {extraRight}
     </div>

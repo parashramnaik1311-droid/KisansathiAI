@@ -214,7 +214,7 @@ export default function GradePage() {
           <button
             onClick={runGrading}
             disabled={grading}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#A8E063] via-[#8BC34A] to-[#689F38] py-3.5 text-sm font-extrabold text-[#0B120E] shadow-card"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#8EC63F] via-[#3A8E3D] to-[#114C22] py-3.5 text-sm font-extrabold text-white shadow-card"
           >
             {grading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
             {grading ? t.gradingBusy : t.generateCert}

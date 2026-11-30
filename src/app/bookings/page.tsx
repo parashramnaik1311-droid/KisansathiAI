@@ -17,7 +17,6 @@ import {
   Trash2,
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
-import SupabaseAuthBox from "@/components/SupabaseAuthBox";
 import { BOOKING_CATEGORIES } from "@/data/bookings";
 import { useKisan } from "@/context/KisanContext";
 
@@ -518,8 +517,6 @@ export default function BookingsPage() {
       />
 
       <div className="space-y-4 px-4 pt-4 lg:px-0">
-        <SupabaseAuthBox compact />
-
         {confirmedCode && (
           <div className="flex items-center gap-2 rounded-2xl border border-[#8BC34A] bg-[#E8F5E9] p-3 text-xs font-extrabold text-[#1B5E20] dark:border-[#2E7D32] dark:bg-[#16221B] dark:text-[#8BC34A]">
             <CheckCircle2 className="h-5 w-5 shrink-0" />
@@ -716,7 +713,7 @@ export default function BookingsPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between bg-gradient-to-r from-[#2E7D32] to-[#1B5E20] px-4 py-2.5 text-white dark:from-[#101A14] dark:to-[#101A14]">
+                <div className="flex items-center justify-between bg-gradient-to-r from-[#8EC63F] via-[#3A8E3D] to-[#114C22] px-4 py-2.5 text-white dark:from-[#1A421E] dark:to-[#0A2010]">
                   <div>
                     <span className="text-[10px] text-[#DCEDC8]">{t.rateLabel}</span>
                     <p className="text-sm font-extrabold">
@@ -728,7 +725,7 @@ export default function BookingsPage() {
                       setBookVillage(location?.name || "");
                       setModalProvider(prov);
                     }}
-                    className="rounded-full bg-[#8BC34A] px-4 py-1.5 text-xs font-extrabold text-[#0B120E]"
+                    className="rounded-full bg-white px-4 py-1.5 text-xs font-extrabold text-[#114C22] shadow-sm transition hover:bg-[#E8F5E9]"
                   >
                     {t.bookNow}
                   </button>

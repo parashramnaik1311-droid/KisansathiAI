@@ -159,23 +159,73 @@ export function fuzzyMatchDiseaseInDB(cropName, diseaseName, language = "mr") {
   return bestScore >= 3 ? bestEntry : null;
 }
 
-function normalizeCropId(cropField, selectedCrop) {
+function matchKnownCropProfile(rawName) {
+  const key = String(rawName || "").toLowerCase().trim();
+  if (!key) return null;
+  if (CROP_PROFILES[key]) return key;
+
+  const aliases = {
+    "holy basil": "tulsi",
+    basil: "tulsi",
+    mogra: "jasmine",
+    shevanti: "chrysanthemum",
+    eggplant: "brinjal",
+    bhindi: "okra",
+    paddy: "rice",
+    corn: "maize",
+    peanut: "groundnut",
+    chickpea: "gram",
+    lemon: "citrus",
+    orange: "citrus",
+    mosambi: "citrus",
+    lime: "citrus",
+    cauliflower: "cabbage",
+    pudina: "mint",
+    guduchi: "giloy",
+    sitaphal: "custardapple",
+  };
+  for (const [alias, targetId] of Object.entries(aliases)) {
+    if (key.includes(alias)) return targetId;
+  }
+
+  for (const [id, profile] of Object.entries(CROP_PROFILES)) {
+    const en = String(profile.names?.en || "").toLowerCase();
+    if (key.includes(id) || (en && key.includes(en.split("/")[0].trim()))) {
+      return id;
+    }
+  }
+  return null;
+}
+
+function normalizeCropId(cropField, detectedCropField, selectedCrop) {
   if (selectedCrop && selectedCrop !== "auto") return selectedCrop;
-  const key = String(cropField || "").toLowerCase().trim();
-  return CROP_PROFILES[key] ? key : "unknown";
+  const matched =
+    matchKnownCropProfile(detectedCropField) || matchKnownCropProfile(cropField);
+  if (matched) return matched;
+  const fallback = String(detectedCropField || cropField || "unknown")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_|_$/g, "");
+  return fallback || "unknown";
 }
 
 function formatGeminiResult(geminiData, selectedCrop, language, thumbnailUrl) {
-  const cropId = normalizeCropId(geminiData.crop, selectedCrop);
+  const cropId = normalizeCropId(
+    geminiData.crop,
+    geminiData.detected_crop,
+    selectedCrop
+  );
   const cropProfile = CROP_PROFILES[cropId];
   const displayCropName = cropProfile
     ? cropProfile.names[language] || cropProfile.names.en
-    : geminiData.crop || "Unknown";
+    : geminiData.crop || geminiData.detected_crop || "Unknown";
 
-  const detectedCropKey = String(geminiData.detected_crop || geminiData.crop || "Unknown")
-    .toLowerCase()
-    .trim();
-  const detectedProfile = CROP_PROFILES[detectedCropKey];
+  const detectedMatchedId =
+    matchKnownCropProfile(geminiData.detected_crop) ||
+    matchKnownCropProfile(geminiData.crop);
+  const detectedProfile = detectedMatchedId
+    ? CROP_PROFILES[detectedMatchedId]
+    : null;
   const detectedCropLabel = detectedProfile
     ? detectedProfile.names[language] || detectedProfile.names.en
     : geminiData.detected_crop || geminiData.crop || "Unknown";
@@ -242,7 +292,9 @@ function formatGeminiResult(geminiData, selectedCrop, language, thumbnailUrl) {
     imageQuality: geminiData.image_quality || "good",
     cropId,
     cropName: displayCropName,
-    detectedCropId: detectedProfile ? detectedCropKey : cropId,
+    cropCategory: geminiData.crop_category || cropProfile?.category || "other",
+    scientificName: geminiData.scientific_name || "",
+    detectedCropId: detectedMatchedId || cropId,
     detectedCropName: detectedCropLabel,
     cropMismatch: Boolean(geminiData.crop_mismatch),
     cropConfidence: geminiData.crop_confidence || "medium",

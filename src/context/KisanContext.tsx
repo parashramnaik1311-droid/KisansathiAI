@@ -88,6 +88,15 @@ interface KisanContextValue {
   farmerName: string;
   customFarmerName: string;
   setFarmerName: (name: string) => void;
+  farmerPhone: string;
+  setFarmerPhone: (phone: string) => void;
+  authLoading: boolean;
+  onboardingCompleted: boolean;
+  saveFarmerOnboarding: (payload: {
+    name: string;
+    phone: string;
+    loc: LocationItem;
+  }) => Promise<void>;
   supabaseUser: User | null;
   accessToken: string | null;
   supabaseConfigured: boolean;
@@ -113,6 +122,9 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
   const [latestMandi, setLatestMandiState] = useState<MandiRecordSummary[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [customFarmerName, setCustomFarmerName] = useState<string>("");
+  const [farmerPhone, setFarmerPhoneState] = useState<string>("");
+  const [onboardingCompleted, setOnboardingCompleted] = useState<boolean>(false);
+  const [authLoading, setAuthLoading] = useState<boolean>(true);
   const [supabaseUser, setSupabaseUser] = useState<User | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [supabaseConfigured, setSupabaseConfigured] = useState<boolean>(false);
@@ -227,6 +239,12 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
 
       const savedName = localStorage.getItem("kisan_farmer_name");
       if (savedName) setCustomFarmerName(savedName);
+
+      const savedPhone = localStorage.getItem("kisan_farmer_phone");
+      if (savedPhone) setFarmerPhoneState(savedPhone);
+
+      const savedDone = localStorage.getItem("kisan_onboarding_done");
+      if (savedDone === "1") setOnboardingCompleted(true);
     } catch {}
 
     if (!hasSavedLocation) {
@@ -240,24 +258,100 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
         .catch(() => {});
     }
 
+    const syncUserOnboarding = (user: User | null) => {
+      setSupabaseUser(user);
+      if (!user) {
+        return;
+      }
+      const meta = (user.user_metadata || {}) as Record<string, unknown>;
+      const metaName =
+        typeof meta.full_name === "string"
+          ? meta.full_name
+          : typeof meta.name === "string"
+          ? meta.name
+          : "";
+      const metaPhone =
+        typeof meta.farmer_phone === "string"
+          ? meta.farmer_phone
+          : user.phone || "";
+      const metaVillage =
+        typeof meta.farmer_village === "string" ? meta.farmer_village : "";
+      const metaDistrict =
+        typeof meta.farmer_district === "string" ? meta.farmer_district : "";
+      const metaState =
+        typeof meta.farmer_state === "string" ? meta.farmer_state : "";
+      const metaLat =
+        typeof meta.farmer_lat === "number" ? meta.farmer_lat : null;
+      const metaLon =
+        typeof meta.farmer_lon === "number" ? meta.farmer_lon : null;
+
+      if (metaName) {
+        setCustomFarmerName((prev) => {
+          if (prev.trim()) return prev;
+          try {
+            localStorage.setItem("kisan_farmer_name", metaName);
+          } catch {}
+          return metaName;
+        });
+      }
+      if (metaPhone) {
+        setFarmerPhoneState((prev) => {
+          if (prev.trim()) return prev;
+          try {
+            localStorage.setItem("kisan_farmer_phone", metaPhone);
+          } catch {}
+          return metaPhone;
+        });
+      }
+      if (metaVillage && metaLat !== null && metaLon !== null) {
+        let alreadyHasLoc = false;
+        try {
+          alreadyHasLoc = Boolean(localStorage.getItem("kisan_location_v2"));
+        } catch {}
+        if (!alreadyHasLoc) {
+          setLocation({
+            id: "profile",
+            name: metaVillage,
+            district: metaDistrict,
+            state: metaState,
+            lat: metaLat,
+            lon: metaLon,
+            source: "gps",
+          });
+        }
+      }
+      if (meta.onboarding_done === true && metaPhone) {
+        setOnboardingCompleted(true);
+        try {
+          localStorage.setItem("kisan_onboarding_done", "1");
+        } catch {}
+      }
+    };
+
     const sb = getSupabaseBrowserClient();
     if (sb) {
       setSupabaseConfigured(true);
-      sb.auth.getSession().then(({ data }: { data: { session: Session | null } }) => {
-        setSupabaseUser(data?.session?.user || null);
-        setAccessToken(data?.session?.access_token || null);
-      });
+      sb.auth
+        .getSession()
+        .then(({ data }: { data: { session: Session | null } }) => {
+          syncUserOnboarding(data?.session?.user || null);
+          setAccessToken(data?.session?.access_token || null);
+        })
+        .finally(() => setAuthLoading(false));
       const { data: authSub } = sb.auth.onAuthStateChange(
         (_evt: string, session: Session | null) => {
-          setSupabaseUser(session?.user || null);
+          syncUserOnboarding(session?.user || null);
           setAccessToken(session?.access_token || null);
+          setAuthLoading(false);
         }
       );
       return () => {
         authSub?.subscription?.unsubscribe();
       };
+    } else {
+      setAuthLoading(false);
     }
-  }, [detectGpsLocation]);
+  }, [detectGpsLocation, setLocation]);
 
   const fetchWeather = useCallback(
     async (lat: number, lon: number, force = false) => {
@@ -455,9 +549,66 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   }, []);
 
+  const setFarmerPhone = useCallback((phone: string) => {
+    setFarmerPhoneState(phone);
+    try {
+      localStorage.setItem("kisan_farmer_phone", phone);
+    } catch {}
+  }, []);
+
+  const saveFarmerOnboarding = useCallback(
+    async ({
+      name,
+      phone,
+      loc,
+    }: {
+      name: string;
+      phone: string;
+      loc: LocationItem;
+    }) => {
+      const cleanName = name.trim();
+      const cleanPhone = phone.replace(/\D/g, "").slice(-10);
+      setFarmerName(cleanName);
+      setFarmerPhone(cleanPhone);
+      setLocation(loc);
+      setOnboardingCompleted(true);
+      try {
+        localStorage.setItem("kisan_onboarding_done", "1");
+      } catch {}
+
+      const sb = getSupabaseBrowserClient();
+      if (sb) {
+        await sb.auth
+          .updateUser({
+            data: {
+              full_name: cleanName,
+              farmer_phone: cleanPhone,
+              farmer_village: loc.name,
+              farmer_district: loc.district || "",
+              farmer_state: loc.state || "",
+              farmer_lat: loc.lat,
+              farmer_lon: loc.lon,
+              onboarding_done: true,
+              app_name: "kisan_os",
+            },
+          })
+          .catch(() => {});
+      }
+    },
+    [setFarmerName, setFarmerPhone, setLocation]
+  );
+
   const signOutSupabase = useCallback(async () => {
     const sb = getSupabaseBrowserClient();
     if (sb) await sb.auth.signOut();
+    setOnboardingCompleted(false);
+    setFarmerPhoneState("");
+    setCustomFarmerName("");
+    try {
+      localStorage.removeItem("kisan_onboarding_done");
+      localStorage.removeItem("kisan_farmer_phone");
+      localStorage.removeItem("kisan_farmer_name");
+    } catch {}
   }, []);
 
   const t = getTranslation(language);
@@ -494,6 +645,11 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
         farmerName,
         customFarmerName,
         setFarmerName,
+        farmerPhone,
+        setFarmerPhone,
+        authLoading,
+        onboardingCompleted,
+        saveFarmerOnboarding,
         supabaseUser,
         accessToken,
         supabaseConfigured,

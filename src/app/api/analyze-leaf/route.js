@@ -24,20 +24,25 @@ const RESPONSE_SCHEMA = {
     },
     crop: {
       type: SchemaType.STRING,
+      description:
+        "Exact common crop or plant name (e.g., Rose, Marigold, Jasmine, Banana, Mango, Pomegranate, Tulsi, Aloe Vera, Ashwagandha, Chilli, Tomato, Sugarcane, Wheat, Rice, or any A-Z plant species). Do not default to Other unless truly unidentifiable.",
+    },
+    crop_category: {
+      type: SchemaType.STRING,
       enum: [
-        "Chilli",
-        "Tomato",
-        "Pomegranate",
-        "Onion",
-        "Sugarcane",
-        "Soybean",
-        "Cotton",
-        "Grapes",
-        "Mango",
-        "Turmeric",
-        "Other",
-        "Unknown",
+        "floriculture",
+        "fruit",
+        "medicinal",
+        "vegetable",
+        "spice",
+        "field_crop",
+        "other",
+        "unknown",
       ],
+    },
+    scientific_name: {
+      type: SchemaType.STRING,
+      description: "Botanical / Latin species name if identifiable (e.g., Rosa indica, Ocimum tenuiflorum)",
     },
     detected_crop: { type: SchemaType.STRING },
     crop_mismatch: { type: SchemaType.BOOLEAN },
@@ -105,6 +110,8 @@ const RESPONSE_SCHEMA = {
     "is_plant_leaf",
     "image_quality",
     "crop",
+    "crop_category",
+    "scientific_name",
     "detected_crop",
     "crop_mismatch",
     "crop_confidence",
@@ -220,18 +227,21 @@ export async function POST(request) {
     const targetLanguage = getLanguageLabel(language);
     const cropInstruction =
       selectedCrop && selectedCrop !== "auto"
-        ? `Farmer says this is "${selectedCrop}". Treat "${selectedCrop}" as the locked target crop ("crop": "${selectedCrop}"). Only confirm or deny with reason; if the image clearly shows a DIFFERENT plant/crop species, set "crop_mismatch": true and set "detected_crop" to the actual crop you see (otherwise set "crop_mismatch": false and "detected_crop": "${selectedCrop}").`
-        : `selectedCrop="auto". Identify the exact crop strictly from leaf morphology (shape, venation, margin, petiole). Set "detected_crop" to the crop name and "crop_mismatch": false. If unsure, set "crop": "Unknown", "detected_crop": "Unknown", and "crop_confidence": "low". NEVER guess.`;
+        ? `Farmer pre-selected "${selectedCrop}". Treat "${selectedCrop}" as the target crop ("crop": "${selectedCrop}"). Verify whether the leaf/plant morphology actually matches "${selectedCrop}"; if the photo clearly shows a DIFFERENT plant species, set "crop_mismatch": true and set "detected_crop" to the real species you observe (otherwise set "crop_mismatch": false and "detected_crop": "${selectedCrop}").`
+        : `selectedCrop="auto". Identify ANY plant/crop from A to Z strictly by visual botanical morphology: leaf shape, margin (serrated/entire/lobed), venation (parallel/reticulate), simple vs compound leaflets, succulent gel/thorns/petiole, or flowers/fruits visible. Cover ALL Floriculture (Rose, Marigold, Jasmine/Mogra, Chrysanthemum/Shevanti, Gerbera, Tuberose, Hibiscus, Gladiolus, Carnation, Lotus), Fruits (Banana, Pomegranate, Grapes, Mango, Papaya, Guava, Citrus/Lemon/Orange, Custard Apple, Watermelon, Strawberry, Dragon Fruit, Apple, Sapota, Fig), Medicinal & Aromatic plants (Tulsi/Holy Basil, Aloe Vera, Ashwagandha, Turmeric, Ginger, Curry Leaf, Mint/Pudina, Lemongrass, Shatavari, Giloy, Neem, Brahmi, Stevia, Moringa), Vegetables (Tomato, Chilli, Onion, Brinjal, Okra, Potato, Cabbage, Cauliflower, Spinach, Gourds), and Field/Spice crops (Sugarcane, Soybean, Cotton, Wheat, Rice, Maize, Groundnut, Gram). Set "crop" cleanly, "detected_crop" in English (e.g. "Rose", "Tulsi", "Banana"), "scientific_name" in Latin, "crop_category" accurately, and "crop_mismatch": false. Only say "Unknown" with "crop_confidence": "low" if genuinely impossible to identify.`;
 
-    const systemInstruction = `You are a senior Indian Plant Pathologist and Agronomist inspecting ${inlineParts.length} photo(s) of the same plant.
-Rules:
-1. If the photo(s) are NOT a plant leaf or crop foliage (e.g. shoe, person, wall, document, vehicle, tool), set "is_plant_leaf": false, "crop": "Unknown", "detected_crop": "Not a leaf", "crop_mismatch": false, "crop_confidence": "low", "is_healthy": false, "disease_name": "Not a plant leaf", "disease_confidence": "low".
+    const systemInstruction = `You are a senior Indian Plant Pathologist, Horticulturist, and Botanist inspecting ${inlineParts.length} photo(s) of a plant leaf, stem, flower, or fruit.
+Rules for High Accuracy:
+1. If the photo(s) are NOT a plant/leaf/flower/fruit (e.g. person, hand only, wall, shoe, document, vehicle, tool), set "is_plant_leaf": false, "crop": "Unknown", "crop_category": "unknown", "scientific_name": "", "detected_crop": "Not a plant", "crop_mismatch": false, "crop_confidence": "low", "is_healthy": false, "disease_name": "Not a plant leaf", "disease_confidence": "low".
 2. Evaluate "image_quality": "good", "blurry", "dark", or "too_far". Lower confidence if blurry/dark/too_far.
 3. ${cropInstruction}
-4. Always list the top-3 candidate differential diagnoses with concise clinical reasons in "alternatives".
-5. Write all descriptive text fields naturally in ${targetLanguage}. Keep technical chemical names readable.
-6. NEVER recommend banned pesticides in India (monocrotophos, endosulfan, carbofuran, phorate, methyl parathion, dichlorvos, triazophos).
-7. Always include PPE instructions, Pre-Harvest Interval (PHI), and "Follow product label & consult local agronomist" in "safety_note".`;
+4. Inspect disease/pest symptoms carefully: differentiate fungal/bacterial/viral lesions (concentric Alternaria target spots, angular bacterial blight, white powdery mildew coat, downy mildew underside spores, orange rust pustules, citrus canker corky halos, thrips/mite/whitefly leaf curl, Sigatoka streaks, Rose black spot) from abiotic nutrient deficiency (interveinal Fe/Mg chlorosis, marginal K scorch, sunscald, overwatering rot).
+5. If healthy with no significant lesions/pests, set "is_healthy": true, "severity": "Low", and mention healthy maintenance.
+6. For edible/medicinal herbs (Tulsi, Aloe Vera, Mint, Curry Leaf, Giloy, Coriander, Spinach), prioritize safe organic remedies (Neem Oil 1500 PPM, Trichoderma, Pseudomonas, Verticillium) and avoid harsh systemic chemical sprays on edible leaves.
+7. Always list the top-3 candidate differential diagnoses with concise clinical reasons in "alternatives".
+8. Write descriptive text fields (disease_name, growth_stage, visible_symptoms, root_causes, organic_remedies.name, spraying_protocol, safety_note, alternatives.reason) naturally in ${targetLanguage}. Keep technical chemical names readable.
+9. NEVER recommend banned pesticides in India (monocrotophos, endosulfan, carbofuran, phorate, methyl parathion, dichlorvos, triazophos).
+10. Always include PPE instructions, Pre-Harvest Interval (PHI), and "Follow product label & consult local agronomist" in "safety_note".`;
 
     const result = await generateGeminiJson({
       systemInstruction,

@@ -45,6 +45,7 @@ export default function HomePage() {
   const { location, weather, latestMandi, farmerName, t, language } = useKisan();
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [cropCatFilter, setCropCatFilter] = useState("all");
   const [locModalOpen, setLocModalOpen] = useState(false);
   const [notifModalOpen, setNotifModalOpen] = useState(false);
   const [selectedCrop, setSelectedCrop] = useState<(typeof FEATURED_CROPS)[number] | null>(
@@ -120,8 +121,9 @@ export default function HomePage() {
 
   const filteredCrops = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return FEATURED_CROPS;
     return FEATURED_CROPS.filter((c) => {
+      if (cropCatFilter !== "all" && c.category !== cropCatFilter) return false;
+      if (!q) return true;
       const name = getCropText(c.names).toLowerCase();
       const advice = getCropText(c.stageAdvice).toLowerCase();
       return (
@@ -130,7 +132,7 @@ export default function HomePage() {
         advice.includes(q)
       );
     });
-  }, [searchQuery, language]);
+  }, [searchQuery, cropCatFilter, language]);
 
   return (
     <div className="bg-white dark:bg-[#0B120E] lg:bg-transparent lg:dark:bg-transparent">
@@ -321,6 +323,30 @@ export default function HomePage() {
           >
             {t.seeAll} <ChevronRight className="h-3.5 w-3.5" />
           </Link>
+        </div>
+
+        <div className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto px-4 lg:px-0">
+          {[
+            { id: "all", label: `✨ ${t.catAllAtoZ}` },
+            { id: "floriculture", label: `🌸 ${t.catFlowers}` },
+            { id: "fruit", label: `🍎 ${t.catFruits}` },
+            { id: "medicinal", label: `🌿 ${t.catMedicinal}` },
+            { id: "vegetable", label: `🥦 ${t.catVegetables}` },
+            { id: "field", label: `🌾 ${t.catFieldCrops}` },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setCropCatFilter(tab.id)}
+              className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold transition ${
+                cropCatFilter === tab.id
+                  ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                  : "border border-[#DCE8D8] bg-[#F5F7F5] text-gray-700 dark:border-[#26382E] dark:bg-[#16221B] dark:text-gray-200"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
         <div className="no-scrollbar mt-3 flex gap-3 overflow-x-auto px-4 pb-1 md:grid md:grid-cols-3 md:overflow-visible lg:grid-cols-5 lg:px-0">

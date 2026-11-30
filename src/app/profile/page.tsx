@@ -37,6 +37,7 @@ export default function ProfilePage() {
     farmerName,
     customFarmerName,
     setFarmerName,
+    farmerPhone,
     location,
     scanHistory,
     certificates,
@@ -128,6 +129,11 @@ export default function ProfilePage() {
                 <MapPin className="h-3.5 w-3.5" />
                 {location ? location.name : t.selectVillageTitle}
               </button>
+              {farmerPhone && (
+                <p className="mt-0.5 text-[11px] font-bold text-gray-600 dark:text-gray-300">
+                  📞 +91 {farmerPhone}
+                </p>
+              )}
             </div>
           </div>
         </div>

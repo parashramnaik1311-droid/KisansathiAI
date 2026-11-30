@@ -45,6 +45,7 @@ export default function DiseaseScanner() {
   // Up to 3 photos: [wholeLeaf, spotCloseup, underside]
   const [photos, setPhotos] = useState([null, null, null]);
   const [activeSlot, setActiveSlot] = useState(0);
+  const [cropCategoryFilter, setCropCategoryFilter] = useState("all");
   const [selectedCrop, setSelectedCrop] = useState("auto");
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState(null);
@@ -264,6 +265,36 @@ export default function DiseaseScanner() {
     result?.mode === "gemini_vision" &&
     (result.cropConfidence === "low" || result.diseaseConfidence === "low");
 
+  const getCategoryLabel = (cat) => {
+    switch (cat) {
+      case "floriculture":
+        return `🌸 ${t.catFlowers}`;
+      case "fruit":
+        return `🍎 ${t.catFruits}`;
+      case "medicinal":
+        return `🌿 ${t.catMedicinal}`;
+      case "vegetable":
+        return `🥦 ${t.catVegetables}`;
+      case "spice":
+        return `🌶️ ${t.catSpices}`;
+      case "field":
+      case "field_crop":
+        return `🌾 ${t.catFieldCrops}`;
+      default:
+        return `✨ ${t.catAllAtoZ}`;
+    }
+  };
+
+  const filteredCropChipIds = CROP_CHIP_LIST.filter((cid) => {
+    if (cid === "auto") return true;
+    if (cropCategoryFilter === "all") return true;
+    const cat = CROP_PROFILES[cid]?.category;
+    if (cropCategoryFilter === "vegetable") {
+      return cat === "vegetable" || cat === "spice";
+    }
+    return cat === cropCategoryFilter;
+  });
+
   const slotLabels = [t.photoSlot1, t.photoSlot2, t.photoSlot3];
 
   return (
@@ -281,13 +312,39 @@ export default function DiseaseScanner() {
         </div>
       </div>
 
-      {/* Crop Selector Pills (Recommended) */}
-      <div>
+      {/* Category Filter + A-Z Crop Selector Pills */}
+      <div className="space-y-2">
         <p className="text-[11px] font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
           {t.selectCropOptional}:
         </p>
-        <div className="no-scrollbar mt-1.5 flex gap-2 overflow-x-auto pb-1">
-          {CROP_CHIP_LIST.map((cid) => {
+        <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
+          {[
+            { id: "all", label: `✨ ${t.catAllAtoZ}` },
+            { id: "floriculture", label: `🌸 ${t.catFlowers}` },
+            { id: "fruit", label: `🍎 ${t.catFruits}` },
+            { id: "medicinal", label: `🌿 ${t.catMedicinal}` },
+            { id: "vegetable", label: `🥦 ${t.catVegetables}` },
+            { id: "field", label: `🌾 ${t.catFieldCrops}` },
+          ].map((tab) => {
+            const active = cropCategoryFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setCropCategoryFilter(tab.id)}
+                className={`shrink-0 rounded-xl px-2.5 py-1 text-[10.5px] font-extrabold transition ${
+                  active
+                    ? "bg-[#8BC34A] text-[#0B120E] shadow-sm"
+                    : "border border-[#DCE8D8] bg-white text-gray-600 dark:border-[#26382E] dark:bg-[#16221B] dark:text-gray-300"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+          {filteredCropChipIds.map((cid) => {
             const active = selectedCrop === cid;
             const profile = CROP_PROFILES[cid];
             const label =
@@ -697,7 +754,7 @@ export default function DiseaseScanner() {
                 <p className="text-xs font-bold text-gray-700 dark:text-gray-200">
                   {t.pickCropToRescan}
                 </p>
-                <div className="mt-2 flex flex-wrap gap-2">
+                <div className="mt-2 flex max-h-48 flex-wrap gap-2 overflow-y-auto">
                   {CROP_CHIP_LIST.filter((c) => c !== "auto").map((cid) => {
                     const profile = CROP_PROFILES[cid];
                     return (
@@ -800,9 +857,21 @@ export default function DiseaseScanner() {
                   <p className="mt-0.5 text-xs font-extrabold text-white">
                     {result.cropName}
                   </p>
-                  <p className="text-[10px] text-[#A5D6A7]">
-                    {getConfidenceBadge(result.cropConfidence).label}
-                  </p>
+                  {result.scientificName && (
+                    <p className="truncate text-[10px] italic text-[#DCEDC8]">
+                      {result.scientificName}
+                    </p>
+                  )}
+                  <div className="mt-1 flex flex-wrap items-center gap-1">
+                    {result.cropCategory && (
+                      <span className="rounded-full bg-white/15 px-1.5 py-0.5 text-[9.5px] font-bold text-[#DCEDC8]">
+                        {getCategoryLabel(result.cropCategory)}
+                      </span>
+                    )}
+                    <span className="text-[10px] text-[#A5D6A7]">
+                      {getConfidenceBadge(result.cropConfidence).label}
+                    </span>
+                  </div>
                 </div>
                 <div className="rounded-xl bg-white/10 p-2.5">
                   <p className="text-[10px] text-[#DCEDC8]">{t.cropAgeStageLabel}</p>

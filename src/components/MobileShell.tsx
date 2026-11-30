@@ -16,10 +16,31 @@ import {
 import { useKisan } from "@/context/KisanContext";
 import BottomNav from "./BottomNav";
 import HeaderControls from "./HeaderControls";
+import AuthOnboardingGate from "./AuthOnboardingGate";
+
+const PUBLIC_PATHS = ["/auth/callback", "/privacy-policy", "/terms"];
 
 export default function MobileShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { t } = useKisan();
+  const {
+    t,
+    supabaseUser,
+    supabaseConfigured,
+    onboardingCompleted,
+    farmerPhone,
+    location,
+  } = useKisan();
+
+  const isPublicPath = PUBLIC_PATHS.some((p) => pathname.startsWith(p));
+  const isUnlocked =
+    isPublicPath ||
+    !supabaseConfigured ||
+    Boolean(
+      supabaseUser &&
+        onboardingCompleted &&
+        farmerPhone.replace(/\D/g, "").length >= 10 &&
+        location
+    );
 
   const DESKTOP_NAV = [
     { href: "/", label: t.navHome, icon: Home },
@@ -50,45 +71,51 @@ export default function MobileShell({ children }: { children: React.ReactNode })
             </div>
           </Link>
 
-          {/* Desktop & Tablet Navigation */}
-          <nav
-            aria-label="Desktop Navigation"
-            className="hidden items-center gap-1 lg:flex"
-          >
-            {DESKTOP_NAV.map((item) => {
-              const isActive =
-                item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${
-                    isActive
-                      ? "bg-white text-[#1B5E20] shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
-                      : "text-white/85 hover:bg-white/15 hover:text-white"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
-          </nav>
+          {/* Desktop & Tablet Navigation (only when unlocked) */}
+          {isUnlocked && (
+            <nav
+              aria-label="Desktop Navigation"
+              className="hidden items-center gap-1 lg:flex"
+            >
+              {DESKTOP_NAV.map((item) => {
+                const isActive =
+                  item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${
+                      isActive
+                        ? "bg-white text-[#1B5E20] shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                        : "text-white/85 hover:bg-white/15 hover:text-white"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
 
           <HeaderControls />
         </div>
       </div>
 
       {/* Main Fluid Responsive Container */}
-      <main className="mx-auto w-full max-w-6xl flex-1 pb-24 lg:px-6 lg:pb-10">
+      <main
+        className={`mx-auto w-full max-w-6xl flex-1 lg:px-6 ${
+          isUnlocked ? "pb-24 lg:pb-10" : "pb-8"
+        }`}
+      >
         <div className="min-h-full bg-white dark:bg-[#0B120E] lg:min-h-0 lg:bg-transparent lg:dark:bg-transparent">
-          {children}
+          <AuthOnboardingGate>{children}</AuthOnboardingGate>
         </div>
       </main>
 
-      {/* Mobile & Small Tablet Bottom Navigation */}
-      <BottomNav />
+      {/* Mobile & Small Tablet Bottom Navigation (only when unlocked) */}
+      {isUnlocked && <BottomNav />}
     </div>
   );
 }

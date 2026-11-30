@@ -38,7 +38,7 @@ export default function AuthCallbackPage() {
         }
         setStatus("done");
         setMessage("Signed in to Kisan OS! Redirecting...");
-        setTimeout(() => router.replace("/profile"), 800);
+        setTimeout(() => router.replace("/"), 500);
       } catch (err) {
         setStatus("error");
         setMessage(err instanceof Error ? err.message : "Authentication callback failed");

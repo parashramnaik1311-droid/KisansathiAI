@@ -1,6 +1,7 @@
 export const FEATURED_CROPS = [
   {
     id: "sugarcane",
+    category: "field",
     names: {
       mr: "ऊस",
       en: "Sugarcane",
@@ -37,6 +38,7 @@ export const FEATURED_CROPS = [
   },
   {
     id: "onion",
+    category: "vegetable",
     names: {
       mr: "कांदा",
       en: "Onion",
@@ -73,6 +75,7 @@ export const FEATURED_CROPS = [
   },
   {
     id: "tomato",
+    category: "vegetable",
     names: {
       mr: "टोमॅटो",
       en: "Tomato",
@@ -109,6 +112,7 @@ export const FEATURED_CROPS = [
   },
   {
     id: "soybean",
+    category: "field",
     names: {
       mr: "सोयाबीन",
       en: "Soybean",
@@ -145,6 +149,7 @@ export const FEATURED_CROPS = [
   },
   {
     id: "pomegranate",
+    category: "fruit",
     names: {
       mr: "डाळिंब",
       en: "Pomegranate",
@@ -181,6 +186,7 @@ export const FEATURED_CROPS = [
   },
   {
     id: "turmeric",
+    category: "medicinal",
     names: {
       mr: "हळद",
       en: "Turmeric",
@@ -215,11 +221,197 @@ export const FEATURED_CROPS = [
     image:
       "https://images.unsplash.com/photo-1615485500834-bc10199bc727?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=NHwxMjA3fDA&ixlib=rb-4.1.0&q=80&w=800",
   },
+  {
+    id: "rose",
+    category: "floriculture",
+    names: {
+      mr: "गुलाब (फुलशेती)",
+      en: "Rose (Floriculture)",
+      hi: "गुलाब",
+      kn: "ಗುಲಾಬಿ",
+      bn: "গোলাপ",
+      te: "గులాబీ",
+      ta: "ரோஜா",
+      gu: "ગુલાબ",
+    },
+    variety: "Dutch / Gladiator",
+    stageAdvice: {
+      mr: "कळ्या सुटताना भुरी व काळा ठिपका टाळण्यासाठी सल्फर किंवा मॅन्कोझेब फवारणी व सकाळची छाटणी करा.",
+      en: "Monitor buds for Powdery Mildew and Black Spot; maintain clean pruning and Morning Trichoderma spray.",
+      hi: "कलियां बनते समय चूर्णिल आसिता और काले धब्बों से बचाव के लिए समय पर छिड़काव करें।",
+      kn: "ಮೊಗ್ಗು ಹಂತದಲ್ಲಿ ಬೂದಿ ರೋಗ ಮತ್ತು ಕಪ್ಪು ಚುಕ್ಕೆ ನಿಯಂತ್ರಿಸಿ.",
+      bn: "কুঁড়ি আসার সময় পাউডারি মিলডিউ ও কালো দাগ রোধ করুন।",
+      te: "మొగ్గ దశలో బూడిద మరియు నల్ల మచ్చ తెగులును నివారించండి.",
+      ta: "மொட்டுப் பருவத்தில் சாம்பல் நோயை கட்டுப்படுத்தவும்.",
+      gu: "કળી અવસ્થામાં ભૂકી છારો અને કાળા ડાઘ અટકાવો.",
+    },
+    waterNeed: {
+      mr: "दररोज सकाळी ४० मिनिटे ठिबक; पानांवर रात्री पाणी राहू देऊ नका",
+      en: "40 mins morning drip daily; keep foliage dry at night",
+      hi: "रोज सुबह 40 मिनट ड्रिप सिंचाई करें; रात में पत्तियां सूखी रखें",
+      kn: "ಬೆಳಗ್ಗೆ 40 ನಿಮಿಷ ಹನಿ ನೀರಾವರಿ ನೀಡಿ",
+      bn: "রোজ সকালে ৪০ মিনিট ড্রিপ সেচ দিন",
+      te: "రోజూ ఉదయం 40 నిమిషాల డ్రిప్ ఇవ్వండి",
+      ta: "தினமும் காலை 40 நிமிடம் சொட்டு நீர் விடவும்",
+      gu: "રોજ સવારે ૪૦ મિનિટ ટપક સિંચાઈ આપો",
+    },
+    image:
+      "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=NHwxMjA3fDA&ixlib=rb-4.1.0&q=80&w=800",
+  },
+  {
+    id: "marigold",
+    category: "floriculture",
+    names: {
+      mr: "झेंडू (फुलशेती)",
+      en: "Marigold",
+      hi: "गेंदा",
+      kn: "ಚೆಂಡು ಹೂವು",
+      bn: "গাঁদা",
+      te: "బంతి పువ్వు",
+      ta: "சாமந்தி",
+      gu: "ગલગોટા",
+    },
+    variety: "Calcutta / Pusa Narangi",
+    stageAdvice: {
+      mr: "फुलोऱ्यात शेंडे खुडणे (Pinching) करा आणि अल्टरनेरिया करपा रोखण्यासाठी ट्रायकोडर्मा फवारा.",
+      en: "Pinch growing tips at 30 days for bushy branching and spray preventive fungicide against Alternaria Blight.",
+      hi: "30 दिन पर पिंचिंग करें और झुलसा रोग से बचाव करें।",
+      kn: "30 ದಿನದಲ್ಲಿ ಕುಡಿ ಚಿವುಟುವುದು ಮತ್ತು ಎಲೆ ಚುಕ್ಕೆ ನಿಯಂತ್ರಣ ಮಾಡಿ.",
+      bn: "৩০ দিনে ডগা ছাঁটাই করুন এবং ঝলসা রোগ রোধ করুন।",
+      te: "30 రోజులకు పిచింగ్ చేసి ఆకు మచ్చ తెగులును నివారించండి.",
+      ta: "30 நாட்களில் நுனி கிள்ளுதல் செய்து கருகல் தடுக்கவும்.",
+      gu: "૩૦ દિવસે ટોચ કાપો અને સુકારો અટકાવો.",
+    },
+    waterNeed: {
+      mr: "फुलोऱ्यात दर ५ दिवसांनी समप्रमाणात सिंचन करा",
+      en: "Uniform irrigation every 5 days during flowering",
+      hi: "फूल अवस्था में हर 5 दिन में सिंचाई करें",
+      kn: "ಹೂ ಬಿಡುವಾಗ ಪ್ರತಿ 5 ದಿನಕ್ಕೆ ನೀರು ಕೊಡಿ",
+      bn: "ফুলের সময় প্রতি ৫ দিনে সেচ দিন",
+      te: "పూత దశలో ప్రతి 5 రోజులకు నీరు ఇవ్వండి",
+      ta: "பூக்கும் பருவத்தில் 5 நாட்களுக்கு ஒருமுறை நீர் பாய்ச்சவும்",
+      gu: "ફૂલ અવસ્થામાં દર ૫ દિવસે પાણી આપો",
+    },
+    image:
+      "https://images.unsplash.com/photo-1560493676-04071c5f467b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=NHwxMjA3fDA&ixlib=rb-4.1.0&q=80&w=800",
+  },
+  {
+    id: "banana",
+    category: "fruit",
+    names: {
+      mr: "केळी (फळबाग)",
+      en: "Banana",
+      hi: "केला",
+      kn: "ಬಾಳೆ",
+      bn: "কলা",
+      te: "అరటి",
+      ta: "வாழை",
+      gu: "કેળાં",
+    },
+    variety: "Grand Naine (G-9)",
+    stageAdvice: {
+      mr: "सिगाटोका करपा रोखण्यासाठी पिवळी पाने कापून बागेबाहेर नष्ट करा व पालाश द्या.",
+      en: "Remove Sigatoka-infected dry leaves and maintain Potash nutrition for healthy bunches.",
+      hi: "सिगाटोका से प्रभावित सूखे पत्ते हटाएं और पोटाश दें।",
+      kn: "ಸಿಗಟೋಕಾ ಪೀಡಿತ ಎಲೆಗಳನ್ನು ತೆಗೆದು ಪೊಟ್ಯಾಶ್ ನೀಡಿ.",
+      bn: "সিগাটোকা আক্রান্ত শুকনো পাতা সরিয়ে পটাশ দিন।",
+      te: "సిగటోకా సోకిన ఆకులను తీసివేసి పొటాష్ ఇవ్వండి.",
+      ta: "சிகடோகா பாதித்த இலைகளை அகற்றி பொட்டாஷ் இடவும்.",
+      gu: "સિગાટોકા અસરગ્રસ્ત પાન દૂર કરી પોટાશ આપો.",
+    },
+    waterNeed: {
+      mr: "दररोज ठिबकने २५-३५ लिटर पाणी प्रति झाड द्या",
+      en: "25–35 L/plant daily drip during warm weather",
+      hi: "प्रति पौधा 25–35 लीटर प्रतिदिन ड्रिप दें",
+      kn: "ಪ್ರತಿ ಗಿಡಕ್ಕೆ ದಿನಾ 25–35 ಲೀಟರ್ ಹನಿ ನೀರು",
+      bn: "প্রতি গাছে দৈনিক ২৫–৩৫ লিটার ড্রিপ সেচ",
+      te: "మొక్కకు రోజుకు 25–35 లీటర్ల డ్రిప్ నీరు",
+      ta: "ஒரு செடிக்கு தினமும் 25–35 லிட்டர் சொட்டு நீர்",
+      gu: "છોડ દીઠ રોજ ૨૫–૩૫ લિટર ટપક પાણી",
+    },
+    image:
+      "https://images.unsplash.com/photo-1560493676-04071c5f467b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=NHwxMjA3fDA&ixlib=rb-4.1.0&q=80&w=800",
+  },
+  {
+    id: "tulsi",
+    category: "medicinal",
+    names: {
+      mr: "तुळस (औषधी वनस्पती)",
+      en: "Tulsi (Medicinal)",
+      hi: "तुलसी",
+      kn: "ತುಳಸಿ",
+      bn: "তুলসী",
+      te: "తులసి",
+      ta: "துளசி",
+      gu: "તુલસી",
+    },
+    variety: "Rama / Krishna Tulsi",
+    stageAdvice: {
+      mr: "औषधी पीक असल्यामुळे रासायनिक फवारणी टाळा; केवडा रोखण्यासाठी सेंद्रिय निम तेल व गांडूळ खत वापरा.",
+      en: "Keep 100% organic for medicinal value; pinch flower spikes early and spray Neem Oil for Downy Mildew.",
+      hi: "औषधीय गुणों के लिए केवल जैविक नीम तेल व केंचुआ खाद का उपयोग करें।",
+      kn: "ಔಷಧೀಯ ಗುಣಕ್ಕಾಗಿ ಸಾವಯವ ಬೇವಿನ ಎಣ್ಣೆ ಮಾತ್ರ ಬಳಸಿ.",
+      bn: "ভেষজ গুণের জন্য কেবল জৈব নিম তেল ও কেঁচো সার ব্যবহার করুন।",
+      te: "ఔషధ గుణాల కోసం సేంద్రీయ వేప నూనె మాత్రమే వాడండి.",
+      ta: "மருத்துவ குணத்திற்கு இயற்கை வேப்ப எண்ணெய் மட்டும் பயன்படுத்தவும்.",
+      gu: "ઔષધીય ગુણો માટે માત્ર જૈવિક લીમડાનું તેલ વાપરો.",
+    },
+    waterNeed: {
+      mr: "ओलावा टिकेल इतके हलके सिंचन द्या; पाणी साचू देऊ नका",
+      en: "Light moist drainage; avoid waterlogging at roots",
+      hi: "हल्की नमी रखें; जड़ में पानी जमा न होने दें",
+      kn: "ಬೇರುಗಳಲ್ಲಿ ನೀರು ನಿಲ್ಲದಂತೆ ಹಗುರ ನೀರು ಕೊಡಿ",
+      bn: "মাটি হালকা ভেজা রাখুন, জল জমতে দেবেন না",
+      te: "నేలలో తేమ ఉండేలా తేలికపాటి నీరు ఇవ్వండి",
+      ta: "மண் ஈரப்பதம் காக்கவும்; நீர் தேங்க விடாதீர்கள்",
+      gu: "જમીનમાં હળવો ભેજ રાખો; પાણી ભરાવા ન દો",
+    },
+    image:
+      "https://images.unsplash.com/photo-1560493676-04071c5f467b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=NHwxMjA3fDA&ixlib=rb-4.1.0&q=80&w=800",
+  },
+  {
+    id: "aloevera",
+    category: "medicinal",
+    names: {
+      mr: "कोरफड (औषधी वनस्पती)",
+      en: "Aloe Vera (Medicinal)",
+      hi: "एलोवेरा",
+      kn: "ಲೋಳೆಸರ",
+      bn: "অ্যালোভেরা",
+      te: "కలబంద",
+      ta: "கற்றாழை",
+      gu: "કુંવારપાઠું",
+    },
+    variety: "Aloe barbadensis",
+    stageAdvice: {
+      mr: "पाने पिवळी पडणे व मुळकुज टाळण्यासाठी पाणी कमी द्या आणि ट्रायकोडर्मा आळवणी करा.",
+      en: "Prevent basal soft rot and rust spots by ensuring well-drained sandy loam and low irrigation.",
+      hi: "जड़ सड़न रोकने के लिए कम पानी दें और ट्राइकोडर्मा का उपयोग करें।",
+      kn: "ಬೇರು ಕೊಳೆ ತಡೆಯಲು ನೀರು ಕಡಿಮೆ ಮಾಡಿ ಮತ್ತು ಟ್ರೈಕೋಡರ್ಮಾ ನೀಡಿ.",
+      bn: "গোড়া পচা রোধে জল কম দিন ও ট্রাইকোডার্মা প্রয়োগ করুন।",
+      te: "వేరు కుళ్ళు నివారణకు నీరు తగ్గించి ట్రైకోడెర్మా వాడండి.",
+      ta: "வேர் அழுகல் தடுக்க குறைந்த நீர் பாசனம் செய்யவும்.",
+      gu: "મૂળ સડો રોકવા પાણી ઓછું આપો અને ટ્રાયકોડર્મા વાપરો.",
+    },
+    waterNeed: {
+      mr: "दर १२-१५ दिवसांनी थोडे पाणी द्या (कोरडवाहू पीक)",
+      en: "Drought hardy: irrigate lightly every 12–15 days",
+      hi: "कम पानी वाली फसल: हर 12–15 दिन में हल्की सिंचाई",
+      kn: "ಪ್ರತಿ 12–15 ದಿನಕ್ಕೆ ಸ್ವಲ್ಪ ನೀರು ಸಾಕು",
+      bn: "প্রতি ১২–১৫ দিনে সামান্য সেচ যথেষ্ট",
+      te: "ప్రతి 12–15 రోజులకు తేలికపాటి నీరు సరిపోతుంది",
+      ta: "12–15 நாட்களுக்கு ஒருமுறை குறைந்த நீர் போதும்",
+      gu: "દર ૧૨–૧૫ દિવસે ઓછું પાણી આપો",
+    },
+    image:
+      "https://images.unsplash.com/photo-1560493676-04071c5f467b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=NHwxMjA3fDA&ixlib=rb-4.1.0&q=80&w=800",
+  },
 ];
 
 export const GRADE_PRODUCE_OPTIONS = [
   {
     id: "onion",
+    category: "vegetable",
     names: {
       mr: "कांदा (Onion)",
       en: "Red Onion",
@@ -235,6 +427,7 @@ export const GRADE_PRODUCE_OPTIONS = [
   },
   {
     id: "tomato",
+    category: "vegetable",
     names: {
       mr: "टोमॅटो (Tomato)",
       en: "Fresh Tomato",
@@ -250,6 +443,7 @@ export const GRADE_PRODUCE_OPTIONS = [
   },
   {
     id: "pomegranate",
+    category: "fruit",
     names: {
       mr: "डाळिंब (Pomegranate)",
       en: "Pomegranate",

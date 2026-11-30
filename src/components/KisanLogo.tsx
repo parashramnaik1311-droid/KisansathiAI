@@ -18,7 +18,7 @@ export default function KisanLogo({
 }: KisanLogoProps) {
   return (
     <img
-      src="/logo.png"
+      src="/brand/kisan-logo-v2.png"
       alt={alt}
       draggable={false}
       className={`select-none bg-transparent object-contain ${

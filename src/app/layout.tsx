@@ -4,6 +4,7 @@ import { KisanProvider } from "@/context/KisanContext";
 import MobileShell from "@/components/MobileShell";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://kisansathiai-ten.vercel.app"),
   title: "किसान OS | स्मार्ट शेतकरी सहाय्यक PWA",
   description:
     "मराठी शेतकऱ्यांसाठी ऑफलाइन AI पीक रोग निदान, हवामान व पाणी सल्ला, AI प्रतवारी, अवजारे बुकिंग आणि बाजारभाव अंदाज.",
@@ -15,11 +16,35 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/brand/icon-192-v2.png", sizes: "192x192", type: "image/png" },
+      { url: "/brand/icon-512-v2.png", sizes: "512x512", type: "image/png" },
+      { url: "/favicon.ico", sizes: "48x48", type: "image/x-icon" },
     ],
-    shortcut: "/logo.png",
-    apple: "/icons/icon-192.png",
+    shortcut: "/favicon.ico",
+    apple: "/brand/icon-192-v2.png",
+  },
+  openGraph: {
+    title: "Kisan OS | स्मार्ट शेतकरी सहाय्यक AI",
+    description:
+      "AI पीक रोग निदान, हवामान सल्ला, मंडी भाव, AI प्रतवारी आणि शेती सेवा बुकिंग.",
+    url: "https://kisansathiai-ten.vercel.app",
+    siteName: "Kisan OS",
+    type: "website",
+    images: [
+      {
+        url: "/brand/og-kisan-os-v2.png",
+        width: 1200,
+        height: 630,
+        alt: "Kisan OS Logo",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Kisan OS | स्मार्ट शेतकरी सहाय्यक AI",
+    description:
+      "AI पीक रोग निदान, हवामान सल्ला, मंडी भाव आणि शेती सेवा बुकिंग.",
+    images: ["/brand/og-kisan-os-v2.png"],
   },
 };
 

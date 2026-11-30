@@ -135,20 +135,20 @@ export default function HomePage() {
   }, [searchQuery, cropCatFilter, language]);
 
   return (
-    <div className="bg-transparent text-[#142815] dark:text-[#F1F5F2]">
-      <header className="relative rounded-b-[28px] bg-gradient-to-br from-[#14532D] via-[#226E2F] to-[#4F9A36] px-4 pb-5 pt-4 text-white shadow-md dark:border-b dark:border-[#26382E] dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638] lg:mt-4 lg:rounded-[28px] lg:px-6">
+    <div className="bg-white text-[#142815] dark:bg-[#0B120E] dark:text-[#F1F5F2] lg:rounded-b-[28px] lg:shadow-sm">
+      <header className="relative rounded-b-[28px] bg-gradient-to-br from-[#529A31] via-[#267330] to-[#114C22] px-4 pb-5 pt-4 text-white shadow-md dark:border-b dark:border-[#26382E] dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638] lg:mt-4 lg:rounded-[28px] lg:px-6">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <SafePhoto
               src={FARMER_PHOTO}
               alt={farmerName}
-              className="h-11 w-11 shrink-0 rounded-full border-2 border-[#A5D6A7] object-cover shadow-sm sm:h-12 sm:w-12"
+              className="h-11 w-11 shrink-0 rounded-full border-2 border-[#C5E1A5] object-cover shadow-sm sm:h-12 sm:w-12"
             />
             <div className="min-w-0">
-              <h1 className="truncate text-[15.5px] font-extrabold leading-tight tracking-tight sm:text-lg">
+              <h1 className="truncate text-[15.5px] font-extrabold leading-tight tracking-tight drop-shadow-sm sm:text-lg">
                 {t.greetingPrefix} {farmerName}
               </h1>
-              <p className="mt-0.5 truncate text-[11px] text-[#DCEDC8] sm:text-xs">
+              <p className="mt-0.5 truncate text-[11px] font-medium text-[#E8F5E9] sm:text-xs">
                 {t.headerSubtitle}
               </p>
             </div>
@@ -157,7 +157,7 @@ export default function HomePage() {
           <button
             onClick={() => setNotifModalOpen(true)}
             aria-label="Notifications"
-            className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#1B5E20] shadow-sm transition hover:bg-[#DCEDC8] active:scale-95 dark:bg-[#16221B] dark:text-[#8BC34A]"
+            className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#14532D] shadow-sm transition hover:bg-[#E8F5E9] active:scale-95 dark:bg-[#16221B] dark:text-[#8BC34A]"
           >
             <Bell className="h-4 w-4" />
           </button>
@@ -165,7 +165,7 @@ export default function HomePage() {
       </header>
 
       {/* Location Strip + Search */}
-      <div className="px-4 pt-3.5 lg:px-0">
+      <div className="px-4 pt-3.5 lg:px-6">
         <div className="flex items-center justify-between text-xs">
           <div className="flex min-w-0 items-center gap-1.5 text-[#142815] dark:text-[#F1F5F2]">
             <MapPin className="h-3.5 w-3.5 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
@@ -182,14 +182,14 @@ export default function HomePage() {
           </button>
         </div>
 
-        <div className="mt-3 flex items-center gap-2.5 rounded-full bg-gradient-to-r from-[#14532D] via-[#1E6B31] to-[#2E853E] px-4 py-2.5 shadow-sm dark:border dark:border-[#26382E] dark:from-[#16281E] dark:to-[#0E1C14]">
+        <div className="mt-3 flex items-center gap-2.5 rounded-full bg-gradient-to-r from-[#2E7D32] via-[#1E6B31] to-[#114C22] px-4 py-2.5 shadow-sm dark:border dark:border-[#26382E] dark:from-[#16281E] dark:to-[#0E1C14]">
           <Search className="h-4 w-4 shrink-0 text-[#DCEDC8] dark:text-[#8BC34A]" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t.searchPlaceholder}
-            className="w-full bg-transparent text-[13px] font-medium text-white placeholder:text-[#DCEDC8]/80 focus:outline-none dark:text-[#F1F5F2]"
+            className="w-full bg-transparent text-[13px] font-medium text-white placeholder:text-[#DCEDC8]/85 focus:outline-none dark:text-[#F1F5F2]"
           />
           {searchQuery && (
             <button
@@ -203,68 +203,133 @@ export default function HomePage() {
         </div>
       </div>
 
-      {/* Hero Cards */}
-      <section className="px-4 pt-4 lg:px-0">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-12 md:gap-4">
+      {/* MAIN 4 FEATURE BOXES: Scan Crop, Weather, Mandi Price, AI Grading */}
+      <section className="px-4 pt-4 lg:px-6">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+          {/* Box 1: Scan Crop */}
           <Link
             href="/scan"
-            className="relative flex min-h-[144px] items-center justify-between gap-3 overflow-hidden rounded-[22px] bg-gradient-to-br from-[#14532D] via-[#226E2F] to-[#4F9A36] p-4 text-white shadow-card transition hover:brightness-105 sm:col-span-7 sm:min-h-[180px] sm:p-5"
+            className="relative flex min-h-[154px] flex-col justify-between overflow-hidden rounded-[22px] bg-gradient-to-br from-[#68AD38] via-[#2F8539] to-[#14532D] p-3.5 text-white shadow-card transition hover:-translate-y-0.5 hover:brightness-105 sm:min-h-[172px] sm:p-4"
           >
-            <div className="relative z-10 flex min-w-0 flex-1 flex-col justify-between gap-3">
-              <div>
-                <h2 className="text-[16px] font-extrabold leading-snug text-white sm:text-lg">
-                  {t.heroScanTitle}
-                </h2>
-                <p className="mt-1 text-[11.5px] font-bold text-[#E8F5E9]">
-                  {t.heroScanSub}
-                </p>
-              </div>
-              <div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-[11.5px] font-extrabold text-[#114C22] shadow-sm">
-                  <ScanLine className="h-3.5 w-3.5" />
-                  {t.heroScanCta}
-                </span>
+            <div className="flex items-start justify-between gap-2">
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/20 text-white">
+                <ScanLine className="h-4 w-4" />
+              </span>
+              <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full border-2 border-white/40 bg-[#14532D] shadow-sm">
+                <SafePhoto
+                  src={HERO_SCAN_PHOTO}
+                  alt={t.heroScanTitle}
+                  className="h-full w-full object-cover"
+                />
               </div>
             </div>
-            <div className="relative z-10 h-24 w-24 shrink-0 overflow-hidden rounded-2xl border-2 border-white/30 bg-[#14532D] shadow-md sm:h-28 sm:w-28">
-              <SafePhoto
-                src={HERO_SCAN_PHOTO}
-                alt={t.heroScanTitle}
-                className="h-full w-full object-cover"
-              />
+            <div className="mt-2">
+              <h2 className="text-[14px] font-extrabold leading-tight text-white drop-shadow-sm sm:text-[15px]">
+                {t.catScan}
+              </h2>
+              <p className="mt-0.5 line-clamp-1 text-[10.5px] font-semibold text-[#F1F8E9]">
+                {t.heroScanSub}
+              </p>
+            </div>
+            <div className="mt-2.5">
+              <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[10.5px] font-extrabold text-[#14532D] shadow-sm">
+                {t.heroScanCta}
+                <ChevronRight className="h-3 w-3" />
+              </span>
             </div>
           </Link>
 
+          {/* Box 2: Weather */}
           <Link
             href="/weather"
-            className="relative flex min-h-[144px] flex-col justify-between overflow-hidden rounded-[22px] border border-[#2E7D32]/30 bg-gradient-to-br from-[#14532D] via-[#247233] to-[#4F9A36] p-4 text-white shadow-card transition hover:brightness-105 dark:border-[#26382E] sm:col-span-5 sm:min-h-[180px] sm:p-5"
+            className="relative flex min-h-[154px] flex-col justify-between overflow-hidden rounded-[22px] bg-gradient-to-br from-[#3D8B37] via-[#226E2F] to-[#0E421B] p-3.5 text-white shadow-card transition hover:-translate-y-0.5 hover:brightness-105 sm:min-h-[172px] sm:p-4"
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="rounded-full bg-[#A8E063] px-2.5 py-0.5 text-[11px] font-extrabold text-[#0B120E] shadow-sm">
-                {weather ? `${weather.temperature}°C` : t.noDataYet}
+            <div className="flex items-start justify-between gap-2">
+              <span className="rounded-full bg-[#A8E063] px-2.5 py-0.5 text-[10.5px] font-extrabold text-[#0B120E] shadow-sm">
+                {weather ? `${weather.temperature}°C` : t.catWeather}
               </span>
               {weatherCondition?.iconType === "rain" ||
               weatherCondition?.iconType === "storm" ? (
-                <CloudRain className="h-6 w-6 text-[#DCEDC8]" />
+                <CloudRain className="h-6 w-6 shrink-0 text-[#DCEDC8]" />
               ) : (
-                <Sun className="h-6 w-6 text-[#FDD835]" />
+                <Sun className="h-6 w-6 shrink-0 text-[#FDD835]" />
               )}
             </div>
-
             <div className="mt-2">
-              <h2 className="text-[14px] font-extrabold leading-snug text-white sm:text-[15px]">
+              <h2 className="text-[14px] font-extrabold leading-tight text-white drop-shadow-sm sm:text-[15px]">
                 {t.heroWeatherTitle}
               </h2>
-              <p className="mt-1 line-clamp-2 text-[11px] font-medium leading-snug text-[#E8F5E9]">
-                {irrigationAdvice.headline}
+              <p className="mt-0.5 line-clamp-1 text-[10.5px] font-semibold text-[#E8F5E9]">
+                {weather
+                  ? `${t.rainLabel}: ${weather.rainProbability}%`
+                  : irrigationAdvice.headline}
               </p>
             </div>
-
-            <div className="mt-2.5 flex items-center justify-between rounded-xl bg-black/20 px-3 py-1.5 text-[11px] font-bold text-white">
-              <span>
-                {weather ? `${t.rainLabel}: ${weather.rainProbability}%` : t.changeBtn}
+            <div className="mt-2.5">
+              <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[10.5px] font-extrabold text-[#14532D] shadow-sm">
+                {t.catWeather}
+                <ChevronRight className="h-3 w-3" />
               </span>
-              <ChevronRight className="h-4 w-4 shrink-0" />
+            </div>
+          </Link>
+
+          {/* Box 3: Mandi Price */}
+          <Link
+            href="/mandi"
+            className="relative flex min-h-[154px] flex-col justify-between overflow-hidden rounded-[22px] bg-gradient-to-br from-[#2B8242] via-[#1B602F] to-[#0D3E1C] p-3.5 text-white shadow-card transition hover:-translate-y-0.5 hover:brightness-105 sm:min-h-[172px] sm:p-4"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/20 text-white">
+                <TrendingUp className="h-4 w-4" />
+              </span>
+              <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-extrabold text-[#DCEDC8]">
+                APMC
+              </span>
+            </div>
+            <div className="mt-2">
+              <h2 className="text-[14px] font-extrabold leading-tight text-white drop-shadow-sm sm:text-[15px]">
+                {t.catMandi}
+              </h2>
+              <p className="mt-0.5 line-clamp-1 text-[10.5px] font-semibold text-[#E8F5E9]">
+                {latestMandi[0]
+                  ? `${latestMandi[0].commodity}: ₹${latestMandi[0].modal_price}`
+                  : t.mandiLiveSubtitle}
+              </p>
+            </div>
+            <div className="mt-2.5">
+              <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[10.5px] font-extrabold text-[#14532D] shadow-sm">
+                {t.seeAll}
+                <ChevronRight className="h-3 w-3" />
+              </span>
+            </div>
+          </Link>
+
+          {/* Box 4: AI Grading */}
+          <Link
+            href="/grade"
+            className="relative flex min-h-[154px] flex-col justify-between overflow-hidden rounded-[22px] bg-gradient-to-br from-[#519B34] via-[#2A7431] to-[#114C22] p-3.5 text-white shadow-card transition hover:-translate-y-0.5 hover:brightness-105 sm:min-h-[172px] sm:p-4"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/20 text-white">
+                <Award className="h-4 w-4" />
+              </span>
+              <span className="rounded-full bg-[#A8E063] px-2 py-0.5 text-[10px] font-extrabold text-[#0B120E]">
+                A / B / C
+              </span>
+            </div>
+            <div className="mt-2">
+              <h2 className="text-[14px] font-extrabold leading-tight text-white drop-shadow-sm sm:text-[15px]">
+                {t.catGrade}
+              </h2>
+              <p className="mt-0.5 line-clamp-1 text-[10.5px] font-semibold text-[#E8F5E9]">
+                {t.gradeHeroSub}
+              </p>
+            </div>
+            <div className="mt-2.5">
+              <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[10.5px] font-extrabold text-[#14532D] shadow-sm">
+                {t.catGrade}
+                <ChevronRight className="h-3 w-3" />
+              </span>
             </div>
           </Link>
         </div>
@@ -283,7 +348,7 @@ export default function HomePage() {
       </section>
 
       {/* Quick Category Icons */}
-      <section className="px-4 pt-5 lg:px-0">
+      <section className="px-4 pt-5 lg:px-6">
         <div className="grid grid-cols-5 gap-2 sm:gap-3 md:gap-4">
           {quickCategories.map((cat) => {
             const Icon = cat.icon;
@@ -293,7 +358,7 @@ export default function HomePage() {
                 href={cat.href}
                 className="group flex flex-col items-center text-center"
               >
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#DCE8D8] bg-white shadow-sm transition group-hover:-translate-y-0.5 group-hover:border-[#4F9A36] dark:border-[#26382E] dark:bg-[#16241C] sm:h-16 sm:w-full">
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#DCE8D8] bg-white shadow-card transition group-hover:-translate-y-0.5 group-hover:border-[#4F9A36] dark:border-[#26382E] dark:bg-[#16241C] sm:h-16 sm:w-full">
                   <div
                     className={`flex h-10 w-10 items-center justify-center rounded-xl ${cat.bg} ${cat.color}`}
                   >
@@ -311,7 +376,7 @@ export default function HomePage() {
 
       {/* Featured Crop Advisory (NO hardcoded prices!) */}
       <section className="pt-5">
-        <div className="flex items-center justify-between px-4 lg:px-0">
+        <div className="flex items-center justify-between px-4 lg:px-6">
           <h2 className="text-[16px] font-extrabold sm:text-lg">{t.featuredTitle}</h2>
           <Link
             href="/mandi"
@@ -321,7 +386,7 @@ export default function HomePage() {
           </Link>
         </div>
 
-        <div className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto px-4 lg:px-0">
+        <div className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto px-4 lg:px-6">
           {[
             { id: "all", label: `✨ ${t.catAllAtoZ}` },
             { id: "floriculture", label: `🌸 ${t.catFlowers}` },
@@ -345,7 +410,7 @@ export default function HomePage() {
           ))}
         </div>
 
-        <div className="no-scrollbar mt-3 flex gap-3 overflow-x-auto px-4 pb-1 md:grid md:grid-cols-3 md:overflow-visible lg:grid-cols-5 lg:px-0">
+        <div className="no-scrollbar mt-3 flex gap-3 overflow-x-auto px-4 pb-1 md:grid md:grid-cols-3 md:overflow-visible lg:grid-cols-5 lg:px-6">
           {filteredCrops.map((crop) => {
             const cropName = getCropText(crop.names);
             const liveMandi = latestMandi.find((m) =>
@@ -382,7 +447,7 @@ export default function HomePage() {
       </section>
 
       {/* Nearby Real Providers from Supabase */}
-      <section className="px-4 pt-5 pb-4 lg:px-0">
+      <section className="px-4 pt-5 pb-6 lg:px-6">
         <div className="flex items-center justify-between">
           <h2 className="text-[16px] font-extrabold sm:text-lg">{t.nearbyTitle}</h2>
           <Link
@@ -406,14 +471,20 @@ export default function HomePage() {
               <Link
                 key={p.id}
                 href="/bookings"
-                className="rounded-[20px] border border-[#DCE8D8] bg-white p-3.5 text-xs text-[#142815] shadow-card transition hover:-translate-y-0.5 dark:border-[#26382E] dark:bg-[#16241C] dark:text-[#F1F5F2]"
+                className="flex flex-col justify-between overflow-hidden rounded-[20px] border border-[#DCE8D8] bg-white text-xs text-[#142815] shadow-card transition hover:-translate-y-0.5 dark:border-[#26382E] dark:bg-[#16241C] dark:text-[#F1F5F2]"
               >
-                <span className="rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
-                  {p.type.replace("_", " ")}
-                </span>
-                <p className="mt-1.5 truncate font-extrabold text-[#142815] dark:text-[#F1F5F2]">{p.name}</p>
-                <p className="truncate text-[10.5px] text-gray-600 dark:text-gray-300">{p.village}</p>
-                <div className="mt-2 flex items-center justify-between font-bold text-[#1B5E20] dark:text-[#8BC34A]">
+                <div className="p-3">
+                  <span className="rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                    {p.type.replace("_", " ")}
+                  </span>
+                  <p className="mt-1.5 truncate text-[13px] font-extrabold text-[#142815] dark:text-[#F1F5F2]">
+                    {p.name}
+                  </p>
+                  <p className="truncate text-[10.5px] text-gray-600 dark:text-gray-300">
+                    {p.village}
+                  </p>
+                </div>
+                <div className="flex items-center justify-between bg-gradient-to-r from-[#226E2F] to-[#114C22] px-3 py-2 font-bold text-white dark:from-[#1B3A24] dark:to-[#0F2415]">
                   <span>{p.distanceKm !== null ? `${p.distanceKm} km` : "-"}</span>
                   <span>₹{p.rate}</span>
                 </div>

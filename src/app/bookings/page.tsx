@@ -7,6 +7,7 @@ import {
   X,
   Search,
   Plus,
+  Minus,
   Loader2,
   Phone,
   BadgeCheck,
@@ -15,6 +16,7 @@ import {
   Store,
   MessageCircle,
   Trash2,
+  CalendarCheck,
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import { BOOKING_CATEGORIES } from "@/data/bookings";
@@ -123,7 +125,7 @@ function emptyShopItemRow(): RegItemRow {
 }
 
 export default function BookingsPage() {
-  const { location, farmerName, accessToken, t, language } = useKisan();
+  const { location, farmerName, farmerPhone, supabaseUser, accessToken, t, language } = useKisan();
 
   const [selectedCat, setSelectedCat] = useState("all");
   const [availableOnly, setAvailableOnly] = useState(true);
@@ -142,11 +144,12 @@ export default function BookingsPage() {
     new Date(Date.now() + 86400000).toISOString().slice(0, 10)
   );
   const [acres, setAcres] = useState(1);
-  const [bookPhone, setBookPhone] = useState("");
+  const [bookName, setBookName] = useState(farmerName);
+  const [bookPhone, setBookPhone] = useState(farmerPhone || "");
   const [bookVillage, setBookVillage] = useState(location?.name || "");
   const [bookingBusy, setBookingBusy] = useState(false);
   const [bookingError, setBookingError] = useState<string | null>(null);
-  const [confirmedCode, setConfirmedCode] = useState<string | null>(null);
+  const [confirmedBooking, setConfirmedBooking] = useState<BookingRow | null>(null);
 
   // Unified Add Modal: Tractor / Drone / Harvester / Labor Crew / Krushi Seva Kendra
   const [listModalOpen, setListModalOpen] = useState(false);
@@ -315,9 +318,42 @@ export default function BookingsPage() {
     );
   });
 
+  const openBookingModal = (prov: ProviderRow) => {
+    setBookName(farmerName || "");
+    setBookPhone((prev) => prev || farmerPhone || "");
+    setBookVillage(location?.name || "");
+    setAcres(1);
+    setBookingError(null);
+    setModalProvider(prov);
+  };
+
+  const buildBookingWhatsAppUrl = (bk: BookingRow) => {
+    const provPhone = bk.providers?.phone ? bk.providers.phone.replace(/\D/g, "").slice(-10) : "";
+    const msg = [
+      `*Kisan OS Booking: ${bk.booking_code}*`,
+      `${bk.providers?.name || ""}`,
+      `${t.farmerLabel}: ${bk.farmer_name} (${bk.farmer_phone})`,
+      `${t.cityVillageLabel}: ${bk.village}`,
+      `${t.dateLabel}: ${bk.booking_date}`,
+      `${t.quantityLabel}: ${bk.acres} • Total: ₹${bk.estimated_amount}`,
+    ].join("\n");
+    return provPhone
+      ? `https://wa.me/91${provPhone}?text=${encodeURIComponent(msg)}`
+      : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+  };
+
   const handleConfirmBooking = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!modalProvider) return;
+    const cleanPhone = bookPhone.replace(/\D/g, "");
+    if (cleanPhone.length < 10) {
+      setBookingError(t.invalidMobileMsg);
+      return;
+    }
+    if (!bookVillage.trim()) {
+      setBookingError(t.onboardingLocationReq);
+      return;
+    }
     setBookingBusy(true);
     setBookingError(null);
     try {
@@ -329,8 +365,8 @@ export default function BookingsPage() {
         },
         body: JSON.stringify({
           provider_id: modalProvider.id,
-          farmer_name: farmerName,
-          farmer_phone: bookPhone.trim(),
+          farmer_name: bookName.trim() || farmerName,
+          farmer_phone: cleanPhone.slice(-10),
           village: bookVillage.trim() || location?.name || "",
           booking_date: bookingDate,
           acres,
@@ -347,8 +383,7 @@ export default function BookingsPage() {
         return next;
       });
       setModalProvider(null);
-      setConfirmedCode(json.booking.booking_code);
-      setTimeout(() => setConfirmedCode(null), 5000);
+      setConfirmedBooking(json.booking);
     } catch (err) {
       setBookingError(err instanceof Error ? err.message : "Booking failed");
     } finally {
@@ -517,54 +552,148 @@ export default function BookingsPage() {
       />
 
       <div className="space-y-4 px-4 pt-4 lg:px-0">
-        {confirmedCode && (
-          <div className="flex items-center gap-2 rounded-2xl border border-[#8BC34A] bg-[#E8F5E9] p-3 text-xs font-extrabold text-[#1B5E20] dark:border-[#2E7D32] dark:bg-[#16221B] dark:text-[#8BC34A]">
-            <CheckCircle2 className="h-5 w-5 shrink-0" />
-            <span>
-              {t.bookingConfirmedMsg}: {confirmedCode}
-            </span>
+        {confirmedBooking && (
+          <div className="rounded-[22px] border-2 border-[#8BC34A] bg-white p-4 text-xs shadow-card dark:border-[#2E7D32] dark:bg-[#16221B]">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2 text-[#1B5E20] dark:text-[#8BC34A]">
+                <CheckCircle2 className="h-5 w-5 shrink-0" />
+                <div>
+                  <p className="text-sm font-extrabold">
+                    {t.bookingConfirmedMsg}: {confirmedBooking.booking_code}
+                  </p>
+                  <p className="text-[11px] font-semibold text-gray-600 dark:text-gray-300">
+                    {confirmedBooking.providers?.name} • {confirmedBooking.booking_date} • ₹
+                    {confirmedBooking.estimated_amount}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmedBooking(null)}
+                aria-label="Close receipt"
+                className="rounded-full bg-gray-100 p-1 text-gray-600 dark:bg-[#0B120E] dark:text-gray-300"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {confirmedBooking.providers?.phone && (
+                <a
+                  href={`tel:+91${confirmedBooking.providers.phone}`}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#2E7D32] bg-[#F1F8E9] py-2 text-[11px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
+                >
+                  <Phone className="h-3.5 w-3.5" />
+                  {t.callNowBtn}
+                </a>
+              )}
+              <a
+                href={buildBookingWhatsAppUrl(confirmedBooking)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#25D366] py-2 text-[11px] font-extrabold text-white"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                WhatsApp
+              </a>
+            </div>
           </div>
         )}
 
         {/* Active Supabase Bookings */}
         {myBookings.length > 0 && (
           <div className="rounded-[22px] border border-[#A5D6A7] bg-[#F1F8E9] p-3.5 dark:border-[#26382E] dark:bg-[#16221B]">
-            <p className="text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+            <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+              <CalendarCheck className="h-4 w-4" />
               {t.activeBookings} ({myBookings.length})
             </p>
-            <div className="mt-2 space-y-2">
-              {myBookings.map((bk) => (
-                <div
-                  key={bk.id}
-                  className="rounded-xl bg-white p-2.5 text-xs shadow-sm dark:bg-[#0B120E]"
-                >
-                  <div className="flex items-center justify-between font-bold">
-                    <span>{bk.providers?.name || bk.booking_code}</span>
-                    <span className="uppercase text-[#1B5E20] dark:text-[#8BC34A]">
-                      {bk.status}
-                    </span>
-                  </div>
-                  <p className="text-[10.5px] text-gray-500">
-                    {bk.booking_code} • {bk.booking_date} • {bk.acres} • ₹{bk.estimated_amount}
-                  </p>
-                  {bk.status === "pending" && (
-                    <div className="mt-2 flex gap-2">
-                      <button
-                        onClick={() => handleBookingStatus(bk.id, "accepted")}
-                        className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[10px] font-bold text-white"
+            <div className="mt-2.5 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+              {myBookings.map((bk) => {
+                const isProviderOwner =
+                  Boolean(supabaseUser?.id) && bk.providers?.user_id === supabaseUser?.id;
+                const statusBadgeCls =
+                  bk.status === "accepted" || bk.status === "done"
+                    ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                    : bk.status === "cancelled" || bk.status === "rejected"
+                    ? "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+                    : "bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300";
+                return (
+                  <div
+                    key={bk.id}
+                    className="rounded-2xl border border-[#DCE8D8] bg-white p-3 text-xs shadow-sm dark:border-[#26382E] dark:bg-[#0B120E]"
+                  >
+                    <div className="flex items-start justify-between gap-2 font-bold">
+                      <div className="min-w-0">
+                        <p className="truncate font-extrabold text-[#142815] dark:text-[#F1F5F2]">
+                          {bk.providers?.name || bk.booking_code}
+                        </p>
+                        <p className="text-[10.5px] text-gray-500">
+                          #{bk.booking_code} • {bk.booking_date}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${statusBadgeCls}`}
                       >
-                        {t.acceptBtn}
-                      </button>
-                      <button
-                        onClick={() => handleBookingStatus(bk.id, "cancelled")}
-                        className="rounded-lg bg-rose-600 px-2.5 py-1 text-[10px] font-bold text-white"
-                      >
-                        {t.cancelBtn}
-                      </button>
+                        {bk.status}
+                      </span>
                     </div>
-                  )}
-                </div>
-              ))}
+
+                    <div className="mt-2 flex items-center justify-between rounded-xl bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-bold dark:bg-[#16221B]">
+                      <span>
+                        {bk.acres}{" "}
+                        {bk.providers?.rate_unit ? formatRateUnit(bk.providers.rate_unit) : ""}
+                      </span>
+                      <span className="text-[#1B5E20] dark:text-[#8BC34A]">
+                        ₹{bk.estimated_amount}
+                      </span>
+                    </div>
+
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {bk.providers?.phone && (
+                        <a
+                          href={`tel:+91${bk.providers.phone}`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#DCE8D8] bg-[#F5F7F5] px-2.5 py-1 text-[10.5px] font-bold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
+                        >
+                          <Phone className="h-3 w-3" />
+                          {t.callNowBtn}
+                        </a>
+                      )}
+                      <a
+                        href={buildBookingWhatsAppUrl(bk)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#25D366] px-2.5 py-1 text-[10.5px] font-bold text-white"
+                      >
+                        <MessageCircle className="h-3 w-3" />
+                        WhatsApp
+                      </a>
+                      {bk.status === "pending" && isProviderOwner && (
+                        <button
+                          onClick={() => handleBookingStatus(bk.id, "accepted")}
+                          className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[10.5px] font-bold text-white"
+                        >
+                          {t.acceptBtn}
+                        </button>
+                      )}
+                      {bk.status === "accepted" && isProviderOwner && (
+                        <button
+                          onClick={() => handleBookingStatus(bk.id, "done")}
+                          className="rounded-lg bg-[#1B5E20] px-2.5 py-1 text-[10.5px] font-bold text-white"
+                        >
+                          {t.markDeliveredBtn}
+                        </button>
+                      )}
+                      {bk.status === "pending" && (
+                        <button
+                          onClick={() => handleBookingStatus(bk.id, "cancelled")}
+                          className="rounded-lg bg-rose-600 px-2.5 py-1 text-[10.5px] font-bold text-white"
+                        >
+                          {t.cancelBtn}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
@@ -721,10 +850,7 @@ export default function BookingsPage() {
                     </p>
                   </div>
                   <button
-                    onClick={() => {
-                      setBookVillage(location?.name || "");
-                      setModalProvider(prov);
-                    }}
+                    onClick={() => openBookingModal(prov)}
                     className="rounded-full bg-white px-4 py-1.5 text-xs font-extrabold text-[#114C22] shadow-sm transition hover:bg-[#E8F5E9]"
                   >
                     {t.bookNow}
@@ -816,80 +942,146 @@ export default function BookingsPage() {
         )}
       </div>
 
-      {/* BOOKING MODAL */}
+      {/* BOOKING CHECKOUT MODAL */}
       {modalProvider && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center">
           <form
             onSubmit={handleConfirmBooking}
-            className="w-full max-w-md rounded-t-[28px] bg-white p-5 text-[#142815] dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] sm:rounded-[28px]"
+            className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-white p-5 text-[#142815] shadow-2xl dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] sm:rounded-[28px]"
           >
-            <div className="flex items-start justify-between">
+            <div className="flex items-start justify-between gap-2">
               <div>
-                <h3 className="text-base font-extrabold">{modalProvider.name}</h3>
-                <p className="text-xs text-gray-500">
-                  ₹{modalProvider.rate} / {formatRateUnit(modalProvider.rate_unit)}
+                <span className="inline-block rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                  {formatTypeLabel(modalProvider.type)}
+                </span>
+                <h3 className="mt-1 text-base font-extrabold">{modalProvider.name}</h3>
+                <p className="text-xs text-gray-600 dark:text-gray-300">
+                  {modalProvider.owner_name} • {modalProvider.village}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setModalProvider(null)}
-                className="rounded-full bg-gray-100 p-2 dark:bg-[#0B120E]"
+                className="rounded-full bg-gray-100 p-2 text-gray-700 dark:bg-[#0B120E] dark:text-gray-200"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="mt-3 space-y-2.5">
+            <div className="mt-4 space-y-3">
+              {/* Quantity / Acres / Hours Stepper (Checkout style) */}
+              <div className="flex items-center justify-between rounded-2xl border border-[#DCE8D8] bg-[#F7FBF7] p-3 text-xs dark:border-[#26382E] dark:bg-[#0B120E]">
+                <div>
+                  <p className="font-extrabold">
+                    {modalProvider.rate_unit === "per_person"
+                      ? t.numberOfPersonsLabel
+                      : t.acresHoursDaysLabel}
+                  </p>
+                  <p className="text-[11px] font-semibold text-[#1B5E20] dark:text-[#8BC34A]">
+                    ₹{modalProvider.rate} / {formatRateUnit(modalProvider.rate_unit)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAcres((a) => Math.max(1, Number((a - 1).toFixed(1))))}
+                    aria-label="Decrease quantity"
+                    className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#DCE8D8] bg-white font-extrabold text-[#142815] shadow-sm dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2]"
+                  >
+                    <Minus className="h-3.5 w-3.5" />
+                  </button>
+                  <input
+                    type="number"
+                    min="0.5"
+                    step="0.5"
+                    required
+                    value={acres}
+                    onChange={(e) => setAcres(Math.max(0.5, Number(e.target.value) || 1))}
+                    className="w-14 rounded-xl border border-[#DCE8D8] bg-white py-1.5 text-center text-xs font-extrabold text-[#142815] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setAcres((a) => Number((a + 1).toFixed(1)))}
+                    aria-label="Increase quantity"
+                    className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#226E2F] to-[#114C22] font-extrabold text-white shadow-sm"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="mb-1 block text-[10.5px] font-bold text-gray-600 dark:text-gray-300">
+                    {t.dateLabel}
+                  </label>
+                  <input
+                    type="date"
+                    min={new Date().toISOString().slice(0, 10)}
+                    required
+                    value={bookingDate}
+                    onChange={(e) => setBookingDate(e.target.value)}
+                    className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold text-[#142815] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#F1F5F2]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[10.5px] font-bold text-gray-600 dark:text-gray-300">
+                    {t.mobileLabel}
+                  </label>
+                  <input
+                    type="tel"
+                    maxLength={10}
+                    required
+                    value={bookPhone}
+                    onChange={(e) => setBookPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                    placeholder="98XXXXXXXX"
+                    className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold text-[#142815] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#F1F5F2]"
+                  />
+                </div>
+              </div>
+
               <input
-                type="date"
+                type="text"
                 required
-                value={bookingDate}
-                onChange={(e) => setBookingDate(e.target.value)}
-                className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                value={bookName}
+                onChange={(e) => setBookName(e.target.value)}
+                placeholder={t.farmerLabel}
+                className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold text-[#142815] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#F1F5F2]"
               />
-              <input
-                type="number"
-                min="1"
-                step="0.5"
-                required
-                value={acres}
-                onChange={(e) => setAcres(Number(e.target.value))}
-                placeholder={
-                  modalProvider.rate_unit === "per_person"
-                    ? t.numberOfPersonsLabel
-                    : t.acresHoursDaysLabel
-                }
-                className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
-              />
-              <input
-                type="tel"
-                required
-                value={bookPhone}
-                onChange={(e) => setBookPhone(e.target.value)}
-                placeholder={`${t.mobileLabel} (10)`}
-                className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
-              />
+
               <input
                 type="text"
                 required
                 value={bookVillage}
                 onChange={(e) => setBookVillage(e.target.value)}
                 placeholder={t.farmAddress}
-                className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold text-[#142815] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#F1F5F2]"
               />
 
               {bookingError && <p className="text-xs font-bold text-rose-600">{bookingError}</p>}
 
-              <div className="flex items-center justify-between rounded-xl bg-[#E8F5E9] p-3 text-xs font-extrabold text-[#1B5E20] dark:bg-[#0B120E] dark:text-[#8BC34A]">
-                <span>{t.totalPayable}</span>
-                <span>₹{modalProvider.rate * acres}</span>
+              {/* Invoice Summary Card */}
+              <div className="space-y-1.5 rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] p-3 text-xs dark:border-[#26382E] dark:bg-[#0B120E]">
+                <div className="flex items-center justify-between text-gray-600 dark:text-gray-300">
+                  <span>
+                    {t.rateLabel} ({acres} × ₹{modalProvider.rate})
+                  </span>
+                  <span className="font-bold">
+                    ₹{(modalProvider.rate * acres).toFixed(0)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between border-t border-[#DCE8D8] pt-1.5 text-sm font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:text-[#8BC34A]">
+                  <span>{t.totalPayable}</span>
+                  <span>₹{(modalProvider.rate * acres).toFixed(0)}</span>
+                </div>
               </div>
 
               <button
                 type="submit"
                 disabled={bookingBusy}
-                className="w-full rounded-2xl bg-[#1B5E20] py-3 text-xs font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3.5 text-xs font-extrabold text-white shadow-card transition hover:brightness-105 disabled:opacity-60"
               >
+                {bookingBusy && <Loader2 className="h-4 w-4 animate-spin" />}
                 {bookingBusy ? t.savingLabel : t.confirmBooking}
               </button>
             </div>

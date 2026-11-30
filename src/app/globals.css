@@ -52,3 +52,31 @@ html.dark body {
 .animate-scanline {
   animation: scanline 2.2s ease-in-out infinite;
 }
+
+@keyframes kisan-splash {
+  0% {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-kisan-splash {
+  animation: kisan-splash 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes kisan-bar {
+  0% {
+    transform: scaleX(0.12);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.animate-kisan-bar {
+  animation: kisan-bar 0.6s ease-out forwards;
+}

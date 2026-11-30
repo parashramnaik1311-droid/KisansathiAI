@@ -4,7 +4,6 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Sprout,
   Home,
   ScanLine,
   Droplets,
@@ -17,6 +16,8 @@ import { useKisan } from "@/context/KisanContext";
 import BottomNav from "./BottomNav";
 import HeaderControls from "./HeaderControls";
 import AuthOnboardingGate from "./AuthOnboardingGate";
+import KisanLogo from "./KisanLogo";
+import LaunchSplash from "./LaunchSplash";
 
 const PUBLIC_PATHS = ["/auth/callback", "/privacy-policy", "/terms"];
 
@@ -54,12 +55,17 @@ export default function MobileShell({ children }: { children: React.ReactNode })
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-gradient-to-br from-[#F4FAF0] via-white to-[#ECF6E7] text-[#142815] transition-colors duration-200 dark:from-[#050A07] dark:via-[#0B150F] dark:to-[#07110B] dark:text-[#F1F5F2]">
+      <LaunchSplash />
       {/* Global Sticky Top Brand Bar with Kisan OS Name */}
       <div className="sticky top-0 z-40 w-full border-b border-white/15 bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] text-white shadow-md dark:border-[#26382E] dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638]">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 py-2.5 sm:px-6">
           <Link href="/" className="flex shrink-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-[#14532D] shadow-sm dark:bg-[#9CCC65] dark:text-[#0B120E]">
-              <Sprout className="h-5 w-5" strokeWidth={2.4} />
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 p-1 ring-1 ring-white/25 backdrop-blur-sm dark:bg-[#0D2116]/60 dark:ring-[#8BC34A]/30">
+              <KisanLogo
+                className="h-full w-full drop-shadow-[0_1px_4px_rgba(255,255,255,0.45)]"
+                alt="Kisan OS"
+                glow={false}
+              />
             </div>
             <div className="leading-none">
               <span className="text-[16px] font-extrabold tracking-tight text-white sm:text-[17px]">

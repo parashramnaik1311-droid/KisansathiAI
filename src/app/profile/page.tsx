@@ -4,7 +4,6 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   MapPin,
-  Smartphone,
   Award,
   ScanLine,
   CalendarCheck,
@@ -23,6 +22,7 @@ import SafePhoto from "@/components/SafePhoto";
 import { useKisan } from "@/context/KisanContext";
 import LocationModal from "@/components/LocationModal";
 import SupabaseAuthBox from "@/components/SupabaseAuthBox";
+import KisanLogo from "@/components/KisanLogo";
 
 const FARMER_PHOTO =
   "https://images.unsplash.com/photo-1673538064334-72dcb3cbf181?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=NHwxMjA3fDA&ixlib=rb-4.1.0&q=80&w=800";
@@ -161,8 +161,12 @@ export default function ProfilePage() {
 
         <div className="rounded-[24px] bg-gradient-to-br from-[#14532D] via-[#226E2F] to-[#4F9A36] p-4 text-white shadow-card dark:border dark:border-[#26382E] dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638]">
           <div className="flex items-start gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15">
-              <Smartphone className="h-6 w-6 text-[#A5D6A7]" />
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 p-1.5 ring-1 ring-white/25 backdrop-blur-sm dark:bg-[#0D2116]/60 dark:ring-[#8BC34A]/30">
+              <KisanLogo
+                className="h-full w-full drop-shadow-[0_1px_5px_rgba(255,255,255,0.4)]"
+                alt="Kisan OS"
+                glow={false}
+              />
             </div>
             <div className="flex-1">
               <h3 className="text-sm font-extrabold">{t.installPwaTitle}</h3>

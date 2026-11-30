@@ -14,7 +14,11 @@ export const metadata: Metadata = {
     title: "किसान OS",
   },
   icons: {
-    icon: "/icons/icon-192.png",
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    shortcut: "/logo.png",
     apple: "/icons/icon-192.png",
   },
 };
@@ -34,6 +38,14 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="mr" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{if(localStorage.getItem('kisan_theme')==='dark'){document.documentElement.classList.add('dark');}}catch(e){}",
+          }}
+        />
+      </head>
       <body className="bg-[#F5FAF3] font-sans text-[#142815] antialiased dark:bg-[#060D09] dark:text-[#F1F5F2]">
         <KisanProvider>
           <MobileShell>{children}</MobileShell>

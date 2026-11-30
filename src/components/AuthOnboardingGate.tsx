@@ -4,7 +4,6 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Sprout,
   Loader2,
   MapPin,
   Navigation,
@@ -19,6 +18,7 @@ import {
 } from "lucide-react";
 import { useKisan, LocationItem } from "@/context/KisanContext";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
+import KisanLogo from "./KisanLogo";
 
 interface GeoResult {
   id: number;
@@ -92,9 +92,7 @@ export default function AuthOnboardingGate({
     return (
       <div className="flex min-h-[75vh] items-center justify-center p-6">
         <div className="text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#1B5E20] text-[#8BC34A] shadow-md">
-            <Sprout className="h-8 w-8" />
-          </div>
+          <KisanLogo className="mx-auto h-16 w-16" alt="Kisan OS" />
           <Loader2 className="mx-auto mt-4 h-6 w-6 animate-spin text-[#1B5E20] dark:text-[#8BC34A]" />
           <p className="mt-2 text-xs font-bold text-gray-500 dark:text-gray-400">
             Kisan OS...
@@ -128,8 +126,12 @@ export default function AuthOnboardingGate({
       <div className="flex min-h-[82vh] items-center justify-center px-4 py-8">
         <div className="w-full max-w-md overflow-hidden rounded-[28px] border border-[#DCE8D8] bg-white shadow-xl dark:border-[#26382E] dark:bg-[#15241C]">
           <div className="bg-gradient-to-br from-[#14532D] via-[#226E2F] to-[#4F9A36] px-6 py-7 text-center text-white dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638]">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-white text-[#14532D] shadow-lg dark:bg-[#9CCC65] dark:text-[#0B120E]">
-              <Sprout className="h-9 w-9" strokeWidth={2.4} />
+            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-white/15 p-2.5 ring-1 ring-white/25 backdrop-blur-sm dark:bg-[#0D2116]/60 dark:ring-[#8BC34A]/30">
+              <KisanLogo
+                className="h-full w-full drop-shadow-[0_2px_10px_rgba(255,255,255,0.45)]"
+                alt="Kisan OS"
+                glow={false}
+              />
             </div>
             <h1 className="mt-3 text-2xl font-extrabold tracking-tight">Kisan OS</h1>
             <p className="mt-1 text-xs font-medium text-[#DCEDC8]">
@@ -320,10 +322,19 @@ export default function AuthOnboardingGate({
     return (
       <div className="flex min-h-[82vh] items-center justify-center px-4 py-6">
         <div className="w-full max-w-lg overflow-hidden rounded-[28px] border border-[#DCE8D8] bg-white shadow-xl dark:border-[#26382E] dark:bg-[#15241C]">
-          <div className="flex items-center justify-between bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-5 py-4 text-white dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638]">
-            <div>
-              <h1 className="text-lg font-extrabold">{t.onboardingTitle}</h1>
-              <p className="text-[11px] text-[#DCEDC8]">{t.onboardingSubtitle}</p>
+          <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-5 py-4 text-white dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638]">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 p-1 ring-1 ring-white/25 backdrop-blur-sm dark:bg-[#0D2116]/60 dark:ring-[#8BC34A]/30">
+                <KisanLogo
+                  className="h-full w-full drop-shadow-[0_1px_5px_rgba(255,255,255,0.4)]"
+                  alt="Kisan OS"
+                  glow={false}
+                />
+              </div>
+              <div className="min-w-0">
+                <h1 className="truncate text-lg font-extrabold">{t.onboardingTitle}</h1>
+                <p className="truncate text-[11px] text-[#DCEDC8]">{t.onboardingSubtitle}</p>
+              </div>
             </div>
             <button
               type="button"

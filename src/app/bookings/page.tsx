@@ -15,6 +15,8 @@ import {
   AlertTriangle,
   Store,
   MessageCircle,
+  MessageSquare,
+  ShoppingBag,
   Trash2,
   CalendarCheck,
 } from "lucide-react";
@@ -104,11 +106,36 @@ interface OrderRow {
   id: string;
   order_code: string;
   farmer_name: string;
+  mobile?: string;
   village: string;
   total_amount: number;
   delivery_mode: string;
   status: string;
-  agro_shops?: { shop_name: string };
+  agro_shops?: { shop_name: string; phone?: string };
+}
+
+interface EnquiryRow {
+  id: string;
+  enquiry_code: string;
+  target_type: "provider" | "shop";
+  target_name: string;
+  seller_phone?: string;
+  buyer_name: string;
+  buyer_phone: string;
+  village: string;
+  message: string;
+  channel: string;
+  status: string;
+  created_at: string;
+}
+
+interface EnquiryTarget {
+  type: "provider" | "shop";
+  id: string;
+  name: string;
+  phone?: string;
+  whatsapp?: string;
+  village?: string;
 }
 
 function emptyShopItemRow(): RegItemRow {
@@ -138,6 +165,7 @@ export default function BookingsPage() {
 
   const [myBookings, setMyBookings] = useState<BookingRow[]>([]);
   const [myOrders, setMyOrders] = useState<OrderRow[]>([]);
+  const [myEnquiries, setMyEnquiries] = useState<EnquiryRow[]>([]);
 
   const [modalProvider, setModalProvider] = useState<ProviderRow | null>(null);
   const [bookingDate, setBookingDate] = useState(
@@ -150,6 +178,28 @@ export default function BookingsPage() {
   const [bookingBusy, setBookingBusy] = useState(false);
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [confirmedBooking, setConfirmedBooking] = useState<BookingRow | null>(null);
+
+  // Buyer Online Enquiry Modal (for both Providers & Agro Shops)
+  const [enquiryTarget, setEnquiryTarget] = useState<EnquiryTarget | null>(null);
+  const [enqName, setEnqName] = useState(farmerName);
+  const [enqPhone, setEnqPhone] = useState(farmerPhone || "");
+  const [enqVillage, setEnqVillage] = useState(location?.name || "");
+  const [enqMessage, setEnqMessage] = useState("");
+  const [enqBusy, setEnqBusy] = useState(false);
+  const [enqError, setEnqError] = useState<string | null>(null);
+  const [confirmedEnquiry, setConfirmedEnquiry] = useState<EnquiryRow | null>(null);
+
+  // Buyer Online Shop Order Checkout Modal
+  const [orderShop, setOrderShop] = useState<AgroShopRow | null>(null);
+  const [shopCartQty, setShopCartQty] = useState<Record<string, number>>({});
+  const [customOrderNote, setCustomOrderNote] = useState("");
+  const [orderDeliveryMode, setOrderDeliveryMode] = useState<"delivery" | "pickup">("delivery");
+  const [orderName, setOrderName] = useState(farmerName);
+  const [orderPhone, setOrderPhone] = useState(farmerPhone || "");
+  const [orderVillage, setOrderVillage] = useState(location?.name || "");
+  const [orderBusy, setOrderBusy] = useState(false);
+  const [orderError, setOrderError] = useState<string | null>(null);
+  const [confirmedOrder, setConfirmedOrder] = useState<OrderRow | null>(null);
 
   // Unified Add Modal: Tractor / Drone / Harvester / Labor Crew / Krushi Seva Kendra
   const [listModalOpen, setListModalOpen] = useState(false);
@@ -261,14 +311,17 @@ export default function BookingsPage() {
   const loadMyRecords = useCallback(async () => {
     if (accessToken) {
       try {
-        const [bkRes, ordRes] = await Promise.all([
+        const [bkRes, ordRes, enqRes] = await Promise.all([
           fetch("/api/bookings", { headers: { Authorization: `Bearer ${accessToken}` } }),
           fetch("/api/orders", { headers: { Authorization: `Bearer ${accessToken}` } }),
+          fetch("/api/enquiries", { headers: { Authorization: `Bearer ${accessToken}` } }),
         ]);
         const bkJson = await bkRes.json();
         const ordJson = await ordRes.json();
+        const enqJson = await enqRes.json();
         if (bkRes.ok && Array.isArray(bkJson.bookings)) setMyBookings(bkJson.bookings);
         if (ordRes.ok && Array.isArray(ordJson.orders)) setMyOrders(ordJson.orders);
+        if (enqRes.ok && Array.isArray(enqJson.enquiries)) setMyEnquiries(enqJson.enquiries);
       } catch {}
     } else {
       try {
@@ -276,9 +329,22 @@ export default function BookingsPage() {
         if (cachedBk) setMyBookings(JSON.parse(cachedBk));
         const cachedOrd = localStorage.getItem("kisan_orders_cache_v2");
         if (cachedOrd) setMyOrders(JSON.parse(cachedOrd));
+        const cachedEnq = localStorage.getItem("kisan_enquiries_cache_v1");
+        if (cachedEnq) setMyEnquiries(JSON.parse(cachedEnq));
       } catch {}
     }
   }, [accessToken]);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get("add") === "1") {
+        setPLat(location?.lat ? String(location.lat) : "");
+        setPLng(location?.lon ? String(location.lon) : "");
+        setListModalOpen(true);
+      }
+    }
+  }, [location?.lat, location?.lon]);
 
   useEffect(() => {
     loadListings();
@@ -340,6 +406,162 @@ export default function BookingsPage() {
     return provPhone
       ? `https://wa.me/91${provPhone}?text=${encodeURIComponent(msg)}`
       : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+  };
+
+  const openEnquiryModal = (target: EnquiryTarget) => {
+    setEnqName(farmerName || "");
+    setEnqPhone((prev) => prev || farmerPhone || "");
+    setEnqVillage(location?.name || "");
+    setEnqMessage("");
+    setEnqError(null);
+    setEnquiryTarget(target);
+  };
+
+  const handleSubmitEnquiry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!enquiryTarget) return;
+    const cleanPhone = enqPhone.replace(/\D/g, "");
+    if (cleanPhone.length < 10) {
+      setEnqError(t.invalidMobileMsg);
+      return;
+    }
+    if (!enqVillage.trim()) {
+      setEnqError(t.onboardingLocationReq);
+      return;
+    }
+    if (!enqMessage.trim()) {
+      setEnqError(t.enquiryMsgLabel);
+      return;
+    }
+    setEnqBusy(true);
+    setEnqError(null);
+    try {
+      const res = await fetch("/api/enquiries", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
+        body: JSON.stringify({
+          ...(enquiryTarget.type === "shop"
+            ? { shop_id: enquiryTarget.id }
+            : { provider_id: enquiryTarget.id }),
+          target_name: enquiryTarget.name,
+          buyer_name: enqName.trim() || farmerName,
+          buyer_phone: cleanPhone.slice(-10),
+          village: enqVillage.trim(),
+          message: enqMessage.trim(),
+          channel: "online",
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || "Failed to send enquiry");
+      setMyEnquiries((prev) => {
+        const next = [json.enquiry, ...prev];
+        try {
+          localStorage.setItem("kisan_enquiries_cache_v1", JSON.stringify(next.slice(0, 20)));
+        } catch {}
+        return next;
+      });
+      setEnquiryTarget(null);
+      setConfirmedEnquiry(json.enquiry);
+    } catch (err) {
+      setEnqError(err instanceof Error ? err.message : "Failed to send enquiry");
+    } finally {
+      setEnqBusy(false);
+    }
+  };
+
+  const openShopCheckoutModal = (shop: AgroShopRow) => {
+    setOrderName(farmerName || "");
+    setOrderPhone((prev) => prev || farmerPhone || "");
+    setOrderVillage(location?.name || "");
+    setCustomOrderNote("");
+    setOrderDeliveryMode("delivery");
+    setOrderError(null);
+    const initialQty: Record<string, number> = {};
+    if (Array.isArray(shop.products) && shop.products.length > 0) {
+      initialQty[shop.products[0].id] = 1;
+    }
+    setShopCartQty(initialQty);
+    setOrderShop(shop);
+  };
+
+  const handleConfirmShopOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!orderShop) return;
+    const cleanPhone = orderPhone.replace(/\D/g, "");
+    if (cleanPhone.length < 10) {
+      setOrderError(t.invalidMobileMsg);
+      return;
+    }
+    if (!orderVillage.trim()) {
+      setOrderError(t.onboardingLocationReq);
+      return;
+    }
+    const chosenItems = (orderShop.products || [])
+      .filter((p) => (shopCartQty[p.id] || 0) > 0)
+      .map((p) => ({
+        id: p.id,
+        name: p.name,
+        technical_name: p.technical_name,
+        pack_size: p.pack_size,
+        quantity: shopCartQty[p.id],
+        price: Number(p.price),
+      }));
+
+    if (chosenItems.length === 0 && !customOrderNote.trim()) {
+      setOrderError("Select at least one item or enter your order requirement.");
+      return;
+    }
+
+    const finalItems =
+      chosenItems.length > 0
+        ? chosenItems
+        : [
+            {
+              name: customOrderNote.trim(),
+              technical_name: "Custom Request",
+              pack_size: "1 Unit",
+              quantity: 1,
+              price: 0,
+            },
+          ];
+
+    setOrderBusy(true);
+    setOrderError(null);
+    try {
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
+        body: JSON.stringify({
+          farmer_name: orderName.trim() || farmerName,
+          mobile: cleanPhone.slice(-10),
+          village: orderVillage.trim(),
+          shop_id: orderShop.id,
+          delivery_mode: orderDeliveryMode,
+          items: finalItems,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || "Failed to place order");
+      setMyOrders((prev) => {
+        const next = [json.order, ...prev];
+        try {
+          localStorage.setItem("kisan_orders_cache_v2", JSON.stringify(next.slice(0, 20)));
+        } catch {}
+        return next;
+      });
+      setOrderShop(null);
+      setConfirmedOrder(json.order);
+    } catch (err) {
+      setOrderError(err instanceof Error ? err.message : "Failed to place order");
+    } finally {
+      setOrderBusy(false);
+    }
   };
 
   const handleConfirmBooking = async (e: React.FormEvent) => {
@@ -599,6 +821,59 @@ export default function BookingsPage() {
           </div>
         )}
 
+        {confirmedOrder && (
+          <div className="rounded-[22px] border-2 border-[#8BC34A] bg-white p-4 text-xs shadow-card dark:border-[#2E7D32] dark:bg-[#16221B]">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2 text-[#1B5E20] dark:text-[#8BC34A]">
+                <CheckCircle2 className="h-5 w-5 shrink-0" />
+                <div>
+                  <p className="text-sm font-extrabold">
+                    {t.orderConfirmedMsg}: {confirmedOrder.order_code}
+                  </p>
+                  <p className="text-[11px] font-semibold text-gray-600 dark:text-gray-300">
+                    {confirmedOrder.agro_shops?.shop_name} • {confirmedOrder.delivery_mode} • ₹
+                    {confirmedOrder.total_amount}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmedOrder(null)}
+                aria-label="Close order receipt"
+                className="rounded-full bg-gray-100 p-1 text-gray-600 dark:bg-[#0B120E] dark:text-gray-300"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {confirmedEnquiry && (
+          <div className="rounded-[22px] border-2 border-[#8BC34A] bg-white p-4 text-xs shadow-card dark:border-[#2E7D32] dark:bg-[#16221B]">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2 text-[#1B5E20] dark:text-[#8BC34A]">
+                <MessageSquare className="h-5 w-5 shrink-0" />
+                <div>
+                  <p className="text-sm font-extrabold">
+                    {t.enquirySentMsg} ({confirmedEnquiry.enquiry_code})
+                  </p>
+                  <p className="text-[11px] font-semibold text-gray-600 dark:text-gray-300">
+                    {confirmedEnquiry.target_name} • “{confirmedEnquiry.message}”
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmedEnquiry(null)}
+                aria-label="Close enquiry receipt"
+                className="rounded-full bg-gray-100 p-1 text-gray-600 dark:bg-[#0B120E] dark:text-gray-300"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Active Supabase Bookings */}
         {myBookings.length > 0 && (
           <div className="rounded-[22px] border border-[#A5D6A7] bg-[#F1F8E9] p-3.5 dark:border-[#26382E] dark:bg-[#16221B]">
@@ -727,6 +1002,36 @@ export default function BookingsPage() {
           </div>
         )}
 
+        {/* Sent Buyer Enquiries */}
+        {myEnquiries.length > 0 && (
+          <div className="rounded-[22px] border border-[#CBE0C4] bg-[#F8FCF6] p-3.5 dark:border-[#26382E] dark:bg-[#16221B]">
+            <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+              <MessageSquare className="h-4 w-4" />
+              {t.myEnquiriesHeading} ({myEnquiries.length})
+            </p>
+            <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
+              {myEnquiries.slice(0, 6).map((enq) => (
+                <div
+                  key={enq.id}
+                  className="flex items-start justify-between gap-2 rounded-xl border border-[#DCE8D8] bg-white p-2.5 text-xs dark:border-[#26382E] dark:bg-[#0B120E]"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-extrabold">
+                      {enq.enquiry_code} • {enq.target_name}
+                    </p>
+                    <p className="line-clamp-1 text-[10.5px] text-gray-500">
+                      “{enq.message}”
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                    {enq.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         <button
           onClick={() => {
             setPLat(location?.lat ? String(location.lat) : "");
@@ -840,6 +1145,44 @@ export default function BookingsPage() {
                       {prov.phone}
                     </a>
                   </div>
+
+                  {/* Buyer quick contact: Enquiry + WhatsApp + Call */}
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openEnquiryModal({
+                          type: "provider",
+                          id: prov.id,
+                          name: prov.name,
+                          phone: prov.phone,
+                          village: prov.village,
+                        })
+                      }
+                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#2E7D32] bg-white py-1.5 text-[11px] font-extrabold text-[#1B5E20] transition hover:bg-[#E8F5E9] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5" />
+                      {t.sendEnquiryBtn}
+                    </button>
+                    <a
+                      href={`https://wa.me/91${prov.phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(
+                        `नमस्कार ${prov.owner_name}, Kisan OS वरून "${prov.name}" (₹${prov.rate}/${formatRateUnit(prov.rate_unit)}) बद्दल माहिती हवी आहे.`
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#25D366] py-1.5 text-[11px] font-extrabold text-white"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      WhatsApp
+                    </a>
+                    <a
+                      href={`tel:+91${prov.phone.replace(/\D/g, "").slice(-10)}`}
+                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-extrabold text-[#142815] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#F1F5F2]"
+                    >
+                      <Phone className="h-3.5 w-3.5" />
+                      {t.callNowBtn}
+                    </a>
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-between bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-4 py-2.5 text-white dark:from-[#0F2A1B] dark:to-[#1F5638]">
@@ -853,7 +1196,7 @@ export default function BookingsPage() {
                     onClick={() => openBookingModal(prov)}
                     className="rounded-full bg-white px-4 py-1.5 text-xs font-extrabold text-[#114C22] shadow-sm transition hover:bg-[#E8F5E9]"
                   >
-                    {t.bookNow}
+                    {t.bookOnlineBtn}
                   </button>
                 </div>
               </div>
@@ -862,78 +1205,118 @@ export default function BookingsPage() {
             {/* Registered Krushi Seva Kendra Shops */}
             {filteredShops.map((shop) => {
               const mapUrl = `https://www.google.com/maps/search/?api=1&query=${shop.lat},${shop.lng}`;
+              const cleanWa = String(shop.whatsapp || shop.phone || "")
+                .replace(/\D/g, "")
+                .slice(-10);
               return (
                 <div
                   key={shop.id}
-                  className="overflow-hidden rounded-[22px] border border-[#DCE8D8] bg-gradient-to-br from-white via-[#F7FCF7] to-[#EAF5EB] p-3.5 shadow-card dark:border-[#26382E] dark:from-[#16241C] dark:to-[#101A14]"
+                  className="flex flex-col justify-between overflow-hidden rounded-[22px] border border-[#DCE8D8] bg-gradient-to-br from-white via-[#F7FCF7] to-[#EAF5EB] shadow-card dark:border-[#26382E] dark:from-[#16241C] dark:to-[#101A14]"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[10px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
-                      <Store className="h-3 w-3" />
-                      {t.agroShopOption}
-                    </span>
-                    {shop.verified && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[10px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
-                        <BadgeCheck className="h-3 w-3" />
-                        {t.verifiedBadge}
+                  <div className="p-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[10px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                        <Store className="h-3 w-3" />
+                        {t.agroShopOption}
                       </span>
-                    )}
-                  </div>
-                  <h3 className="mt-1.5 text-sm font-extrabold">{shop.shop_name}</h3>
-                  <p className="text-xs text-gray-500">
-                    {shop.owner_name} • {shop.village}
-                    {shop.district ? `, ${shop.district}` : ""}
-                  </p>
-                  {shop.distanceKm !== null && (
-                    <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-[#1B5E20] dark:text-[#8BC34A]">
-                      <MapPin className="h-3.5 w-3.5" />
-                      {shop.distanceKm} km
-                    </p>
-                  )}
-
-                  {Array.isArray(shop.products) && shop.products.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {shop.products.slice(0, 6).map((prod) => (
-                        <span
-                          key={prod.id}
-                          className="rounded-lg border border-[#DCE8D8] bg-[#F5F7F5] px-2 py-0.5 text-[10px] font-bold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
-                        >
-                          💊 {prod.name} • ₹{prod.price}/{prod.pack_size}
+                      {shop.verified && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[10px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                          <BadgeCheck className="h-3 w-3" />
+                          {t.verifiedBadge}
                         </span>
-                      ))}
+                      )}
                     </div>
-                  )}
-
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {shop.phone && (
-                      <a
-                        href={`tel:+91${shop.phone}`}
-                        className="flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#2E7D32] bg-[#F5F7F5] py-2 text-[11px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
-                      >
-                        <Phone className="h-3.5 w-3.5" />
-                        {t.callNowBtn}
-                      </a>
+                    <h3 className="mt-1.5 text-sm font-extrabold">{shop.shop_name}</h3>
+                    <p className="text-xs text-gray-500">
+                      {shop.owner_name} • {shop.village}
+                      {shop.district ? `, ${shop.district}` : ""}
+                    </p>
+                    {shop.distanceKm !== null && (
+                      <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-[#1B5E20] dark:text-[#8BC34A]">
+                        <MapPin className="h-3.5 w-3.5" />
+                        {shop.distanceKm} km
+                      </p>
                     )}
-                    {shop.whatsapp && (
+
+                    {Array.isArray(shop.products) && shop.products.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {shop.products.slice(0, 6).map((prod) => (
+                          <span
+                            key={prod.id}
+                            className="rounded-lg border border-[#DCE8D8] bg-[#F5F7F5] px-2 py-0.5 text-[10px] font-bold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
+                          >
+                            💊 {prod.name} • ₹{prod.price}/{prod.pack_size}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openEnquiryModal({
+                            type: "shop",
+                            id: shop.id,
+                            name: shop.shop_name,
+                            phone: shop.phone,
+                            whatsapp: shop.whatsapp,
+                            village: shop.village,
+                          })
+                        }
+                        className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#2E7D32] bg-white py-1.5 text-[11px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
+                      >
+                        <MessageSquare className="h-3.5 w-3.5" />
+                        {t.sendEnquiryBtn}
+                      </button>
+                      {cleanWa && (
+                        <a
+                          href={`https://wa.me/91${cleanWa}?text=${encodeURIComponent(
+                            `नमस्कार ${shop.owner_name}, Kisan OS वरून "${shop.shop_name}" मधून औषधे/बियाणे बद्दल चौकशी करायची आहे.`
+                          )}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#25D366] py-1.5 text-[11px] font-extrabold text-white"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" />
+                          WhatsApp
+                        </a>
+                      )}
+                      {shop.phone && (
+                        <a
+                          href={`tel:+91${shop.phone.replace(/\D/g, "").slice(-10)}`}
+                          className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-extrabold dark:border-[#26382E] dark:bg-[#0B120E]"
+                        >
+                          <Phone className="h-3.5 w-3.5" />
+                          {t.callNowBtn}
+                        </a>
+                      )}
                       <a
-                        href={`https://wa.me/91${shop.whatsapp}`}
+                        href={mapUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#25D366] py-2 text-[11px] font-extrabold text-white"
+                        className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-extrabold dark:bg-[#0B120E]"
                       >
-                        <MessageCircle className="h-3.5 w-3.5" />
-                        {t.orderWhatsAppBtn}
+                        <MapPin className="h-3.5 w-3.5" />
                       </a>
-                    )}
-                    <a
-                      href={mapUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-center gap-1 rounded-xl bg-[#F5F7F5] px-3 py-2 text-[11px] font-extrabold dark:bg-[#0B120E]"
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-4 py-2.5 text-white dark:from-[#0F2A1B] dark:to-[#1F5638]">
+                    <div>
+                      <span className="text-[10px] text-[#DCEDC8]">
+                        {shop.products?.length || 0} Products
+                      </span>
+                      <p className="text-xs font-extrabold">{t.shopDeliveryTag || "Online Order"}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openShopCheckoutModal(shop)}
+                      className="inline-flex items-center gap-1 rounded-full bg-white px-4 py-1.5 text-xs font-extrabold text-[#114C22] shadow-sm transition hover:bg-[#E8F5E9]"
                     >
-                      <MapPin className="h-3.5 w-3.5" />
-                      {t.directionsBtn}
-                    </a>
+                      <ShoppingBag className="h-3.5 w-3.5" />
+                      {t.orderOnlineBtn}
+                    </button>
                   </div>
                 </div>
               );
@@ -1529,6 +1912,294 @@ export default function BookingsPage() {
                 className="w-full rounded-2xl bg-[#1B5E20] py-3 text-xs font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
               >
                 {listBusy ? t.savingLabel : t.submitListingBtn}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* BUYER ONLINE ENQUIRY MODAL */}
+      {enquiryTarget && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center">
+          <form
+            onSubmit={handleSubmitEnquiry}
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-white p-5 text-[#142815] shadow-2xl dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] sm:rounded-[28px]"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <span className="inline-block rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                  {enquiryTarget.type === "shop" ? t.agroShopOption : "Service Enquiry"}
+                </span>
+                <h3 className="mt-1 text-base font-extrabold">{t.enquiryModalTitle}</h3>
+                <p className="text-xs text-gray-500">{enquiryTarget.name}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEnquiryTarget(null)}
+                className="rounded-full bg-gray-100 p-1.5 text-gray-600 dark:bg-[#0B120E] dark:text-gray-300"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="text-xs font-bold">{t.farmerNameFieldLabel}</label>
+                <input
+                  type="text"
+                  required
+                  value={enqName}
+                  onChange={(e) => setEnqName(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2.5 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="text-xs font-bold">{t.mobileLabel}</label>
+                  <input
+                    type="tel"
+                    required
+                    maxLength={10}
+                    value={enqPhone}
+                    onChange={(e) => setEnqPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                    className="mt-1 w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2.5 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold">{t.cityVillageLabel}</label>
+                  <input
+                    type="text"
+                    required
+                    value={enqVillage}
+                    onChange={(e) => setEnqVillage(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2.5 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="text-xs font-bold">{t.enquiryMsgLabel}</label>
+                <textarea
+                  rows={3}
+                  required
+                  value={enqMessage}
+                  onChange={(e) => setEnqMessage(e.target.value)}
+                  placeholder={t.enquiryMsgPlaceholder}
+                  className="mt-1 w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2.5 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                />
+              </div>
+
+              {enqError && (
+                <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
+                  {enqError}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={enqBusy}
+                className="w-full rounded-2xl bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 text-xs font-extrabold text-white shadow-card disabled:opacity-60"
+              >
+                {enqBusy ? t.savingLabel : t.submitEnquiryBtn}
+              </button>
+
+              {(enquiryTarget.whatsapp || enquiryTarget.phone) && (
+                <div className="flex gap-2 pt-1">
+                  {enquiryTarget.phone && (
+                    <a
+                      href={`tel:+91${enquiryTarget.phone.replace(/\D/g, "").slice(-10)}`}
+                      className="flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#DCE8D8] py-2 text-[11px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:text-[#8BC34A]"
+                    >
+                      <Phone className="h-3.5 w-3.5" />
+                      {t.callNowBtn}
+                    </a>
+                  )}
+                  <a
+                    href={`https://wa.me/91${(enquiryTarget.whatsapp || enquiryTarget.phone || "")
+                      .replace(/\D/g, "")
+                      .slice(-10)}?text=${encodeURIComponent(
+                      enqMessage.trim() ||
+                        `नमस्कार, Kisan OS वरून "${enquiryTarget.name}" बद्दल माहिती हवी आहे.`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#25D366] py-2 text-[11px] font-extrabold text-white"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    WhatsApp
+                  </a>
+                </div>
+              )}
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* BUYER ONLINE AGRO SHOP CHECKOUT MODAL */}
+      {orderShop && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center">
+          <form
+            onSubmit={handleConfirmShopOrder}
+            className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-white p-5 text-[#142815] shadow-2xl dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] sm:rounded-[28px]"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <span className="inline-block rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                  {t.agroShopOption}
+                </span>
+                <h3 className="mt-1 text-base font-extrabold">{orderShop.shop_name}</h3>
+                <p className="text-xs text-gray-500">
+                  {orderShop.owner_name} • {orderShop.village}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOrderShop(null)}
+                className="rounded-full bg-gray-100 p-1.5 text-gray-600 dark:bg-[#0B120E] dark:text-gray-300"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              {Array.isArray(orderShop.products) && orderShop.products.length > 0 && (
+                <div className="space-y-2">
+                  {orderShop.products.map((prod) => {
+                    const qty = shopCartQty[prod.id] || 0;
+                    return (
+                      <div
+                        key={prod.id}
+                        className="flex items-center justify-between gap-2 rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] p-2.5 text-xs dark:border-[#26382E] dark:bg-[#0B120E]"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-extrabold">{prod.name}</p>
+                          <p className="text-[10.5px] text-gray-500">
+                            ₹{prod.price} / {prod.pack_size}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setShopCartQty((prev) => ({
+                                ...prev,
+                                [prod.id]: Math.max(0, (prev[prod.id] || 0) - 1),
+                              }))
+                            }
+                            className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#DCE8D8] bg-white font-extrabold dark:border-[#26382E] dark:bg-[#16221B]"
+                          >
+                            <Minus className="h-3.5 w-3.5" />
+                          </button>
+                          <span className="w-6 text-center font-extrabold">{qty}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setShopCartQty((prev) => ({
+                                ...prev,
+                                [prod.id]: (prev[prod.id] || 0) + 1,
+                              }))
+                            }
+                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#1B5E20] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div>
+                <label className="text-xs font-bold">
+                  {orderShop.products?.length
+                    ? "Note / Custom Item (Optional)"
+                    : "Item / Medicine Name & Quantity *"}
+                </label>
+                <input
+                  type="text"
+                  value={customOrderNote}
+                  onChange={(e) => setCustomOrderNote(e.target.value)}
+                  placeholder="e.g. Neem Oil 1L × 2"
+                  className="mt-1 w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setOrderDeliveryMode("delivery")}
+                  className={`rounded-xl py-2 text-xs font-extrabold transition ${
+                    orderDeliveryMode === "delivery"
+                      ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                      : "bg-[#F5F7F5] dark:bg-[#0B120E]"
+                  }`}
+                >
+                  {t.homeDeliveryOption}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOrderDeliveryMode("pickup")}
+                  className={`rounded-xl py-2 text-xs font-extrabold transition ${
+                    orderDeliveryMode === "pickup"
+                      ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                      : "bg-[#F5F7F5] dark:bg-[#0B120E]"
+                  }`}
+                >
+                  {t.selfPickupOption}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  required
+                  value={orderName}
+                  onChange={(e) => setOrderName(e.target.value)}
+                  placeholder={t.farmerNameLabel}
+                  className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                />
+                <input
+                  type="tel"
+                  required
+                  maxLength={10}
+                  value={orderPhone}
+                  onChange={(e) => setOrderPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                  placeholder={t.mobileLabel}
+                  className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                />
+              </div>
+              <input
+                type="text"
+                required
+                value={orderVillage}
+                onChange={(e) => setOrderVillage(e.target.value)}
+                placeholder={t.cityVillageLabel}
+                className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+              />
+
+              <div className="flex items-center justify-between rounded-2xl bg-[#E8F5E9] px-3.5 py-2.5 text-sm font-extrabold text-[#1B5E20] dark:border dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]">
+                <span>{t.totalLabel || "Total"}</span>
+                <span>
+                  ₹
+                  {(orderShop.products || []).reduce(
+                    (sum, p) => sum + (shopCartQty[p.id] || 0) * Number(p.price || 0),
+                    0
+                  )}
+                </span>
+              </div>
+
+              {orderError && (
+                <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
+                  {orderError}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={orderBusy}
+                className="w-full rounded-2xl bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 text-xs font-extrabold text-white shadow-card disabled:opacity-60"
+              >
+                {orderBusy ? t.savingLabel : t.placeShopOrderBtn}
               </button>
             </div>
           </form>

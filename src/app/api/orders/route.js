@@ -21,14 +21,42 @@ export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const shopId = (searchParams.get("shopId") || "").trim();
   const orderCode = (searchParams.get("orderCode") || "").trim();
+  const scope = (searchParams.get("scope") || "").trim();
 
   let query = supabase
     .from("orders")
     .select("*, agro_shops(id, shop_name, owner_user_id, phone, village)")
+    .not("order_code", "like", "ENQ-%")
     .order("created_at", { ascending: false })
     .limit(50);
 
-  if (user) {
+  if (scope === "seller") {
+    if (!user) {
+      return NextResponse.json(
+        { error: "Sign in required for Seller Hub orders.", code: "UNAUTHORIZED" },
+        { status: 401 }
+      );
+    }
+    const { data: ownedShops, error: shopErr } = await supabase
+      .from("agro_shops")
+      .select("id")
+      .eq("owner_user_id", user.id);
+    if (shopErr) {
+      return NextResponse.json(
+        { error: "Failed to load seller shops", code: "DB_ERROR", details: shopErr.message },
+        { status: 500 }
+      );
+    }
+    const shopIds = (ownedShops || []).map((s) => s.id);
+    if (shopIds.length === 0) {
+      return NextResponse.json({
+        source: "Supabase Seller Orders",
+        updated_at: new Date().toISOString(),
+        orders: [],
+      });
+    }
+    query = query.in("shop_id", shopIds);
+  } else if (user) {
     if (shopId) {
       const { data: ownedShop } = await supabase
         .from("agro_shops")

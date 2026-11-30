@@ -20,14 +20,42 @@ export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const providerId = (searchParams.get("providerId") || "").trim();
   const bookingCode = (searchParams.get("bookingCode") || "").trim();
+  const scope = (searchParams.get("scope") || "").trim();
 
   let q = supabase
     .from("bookings")
     .select("*, providers(id, name, type, owner_name, phone, village, rate, rate_unit, user_id)")
+    .not("booking_code", "like", "ENQ-%")
     .order("created_at", { ascending: false })
     .limit(50);
 
-  if (user) {
+  if (scope === "seller") {
+    if (!user) {
+      return NextResponse.json(
+        { error: "Sign in required for Seller Hub bookings.", code: "UNAUTHORIZED" },
+        { status: 401 }
+      );
+    }
+    const { data: ownedProviders, error: provErr } = await supabase
+      .from("providers")
+      .select("id")
+      .eq("user_id", user.id);
+    if (provErr) {
+      return NextResponse.json(
+        { error: "Failed to load seller providers", code: "DB_ERROR", details: provErr.message },
+        { status: 500 }
+      );
+    }
+    const provIds = (ownedProviders || []).map((p) => p.id);
+    if (provIds.length === 0) {
+      return NextResponse.json({
+        source: "Supabase Seller Bookings",
+        updated_at: new Date().toISOString(),
+        bookings: [],
+      });
+    }
+    q = q.in("provider_id", provIds);
+  } else if (user) {
     if (providerId) {
       const { data: prov } = await supabase
         .from("providers")

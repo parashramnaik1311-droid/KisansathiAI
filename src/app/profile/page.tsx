@@ -16,6 +16,7 @@ import {
   FileText,
   Trash2,
   LogOut,
+  Store,
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import SafePhoto from "@/components/SafePhoto";
@@ -23,6 +24,7 @@ import { useKisan } from "@/context/KisanContext";
 import LocationModal from "@/components/LocationModal";
 import SupabaseAuthBox from "@/components/SupabaseAuthBox";
 import KisanLogo from "@/components/KisanLogo";
+import SellerHubPanel from "@/components/SellerHubPanel";
 
 const FARMER_PHOTO =
   "https://images.unsplash.com/photo-1673538064334-72dcb3cbf181?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=NHwxMjA3fDA&ixlib=rb-4.1.0&q=80&w=800";
@@ -140,6 +142,9 @@ export default function ProfilePage() {
 
         <SupabaseAuthBox />
 
+        {/* Flipkart-Style Kisan Seller Hub directly inside Profile */}
+        <SellerHubPanel compact />
+
         <div className="grid grid-cols-2 gap-2.5">
           <div className="rounded-2xl bg-[#E8F5E9] p-3 text-center dark:border dark:border-[#26382E] dark:bg-[#16221B]">
             <p className="text-xl font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
@@ -196,6 +201,7 @@ export default function ProfilePage() {
               { href: "/scan", icon: ScanLine, label: t.scanTitle },
               { href: "/weather", icon: Droplets, label: t.weatherTitle },
               { href: "/grade", icon: Award, label: t.gradeTitle },
+              { href: "/seller", icon: Store, label: t.sellerHubTitle },
               { href: "/bookings", icon: CalendarCheck, label: t.bookingsTitle },
               { href: "/mandi", icon: TrendingUp, label: t.mandiTitle },
             ].map((item) => {

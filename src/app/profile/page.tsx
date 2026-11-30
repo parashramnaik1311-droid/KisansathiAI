@@ -19,6 +19,7 @@ import {
   Store,
   BellRing,
   ShoppingBag,
+  Plus,
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import SafePhoto from "@/components/SafePhoto";
@@ -216,8 +217,23 @@ export default function ProfilePage() {
           )}
         </div>
 
-        {/* Shop & Service Details Editor inside Profile (leads moved to Seller Hub) */}
-        <SellerHubPanel listingsOnly />
+        {/* Shop & Service Details Editor ONLY when switched to Seller Mode */}
+        {isSeller && appMode === "seller" ? (
+          <SellerHubPanel listingsOnly />
+        ) : !isSeller ? (
+          <div className="rounded-[24px] border border-dashed border-[#A5D6A7] bg-[#F8FCF6] p-4 text-center dark:border-[#26382E] dark:bg-[#16241C]">
+            <p className="text-xs font-bold text-[#142815] dark:text-[#F1F5F2]">
+              {t.noSellerListingsYet}
+            </p>
+            <Link
+              href="/bookings?add=1"
+              className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-4 py-2 text-xs font-extrabold text-white shadow-sm"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {t.addSellerListingBtn}
+            </Link>
+          </div>
+        ) : null}
 
         <div className="grid grid-cols-2 gap-2.5">
           <div className="rounded-2xl bg-[#E8F5E9] p-3 text-center dark:border dark:border-[#26382E] dark:bg-[#16221B]">
@@ -275,7 +291,9 @@ export default function ProfilePage() {
               { href: "/scan", icon: ScanLine, label: t.scanTitle },
               { href: "/weather", icon: Droplets, label: t.weatherTitle },
               { href: "/grade", icon: Award, label: t.gradeTitle },
-              { href: "/seller", icon: Store, label: t.sellerHubTitle },
+              ...(isSeller && appMode === "seller"
+                ? [{ href: "/seller", icon: Store, label: t.sellerHubTitle }]
+                : []),
               { href: "/bookings", icon: CalendarCheck, label: t.bookingsTitle },
               { href: "/mandi", icon: TrendingUp, label: t.mandiTitle },
             ].map((item) => {

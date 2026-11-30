@@ -1,0 +1,1039 @@
+"use client";
+
+import React, { useRef, useState } from "react";
+import {
+  Camera,
+  Upload,
+  Sparkles,
+  ShieldCheck,
+  AlertTriangle,
+  Leaf,
+  FlaskConical,
+  Clock,
+  RotateCcw,
+  ScanLine,
+  Sprout,
+  BookOpen,
+  HelpCircle,
+  Droplets,
+  ShieldAlert,
+  MessageCircle,
+  WifiOff,
+  RefreshCw,
+  Check,
+  X,
+  Plus,
+  Info,
+} from "lucide-react";
+import SafePhoto from "@/components/SafePhoto";
+import MedicineAndShopsSection from "@/components/MedicineAndShopsSection";
+import { scanLeaf } from "@/utils/smartLeafAnalyzer";
+import { CROP_CHIP_LIST, CROP_PROFILES } from "@/data/cropDiseaseDB";
+import { useKisan } from "@/context/KisanContext";
+
+const SAMPLE_HEALTHY_LEAF =
+  "https://images.unsplash.com/photo-1580133318324-f2f76d987dd8?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=NHwxMjA3fDA&ixlib=rb-4.1.0&q=80&w=800";
+const SAMPLE_BLIGHT_LEAF =
+  "https://images.unsplash.com/photo-1633546472720-022ecd5eb196?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=NHwxMjA3fDA&ixlib=rb-4.1.0&q=80&w=800";
+
+export default function DiseaseScanner() {
+  const { addScanRecord, scanHistory, t, language, location } = useKisan();
+  const fileInputRef = useRef(null);
+  const videoRef = useRef(null);
+  const imgRefs = useRef([null, null, null]);
+
+  // Up to 3 photos: [wholeLeaf, spotCloseup, underside]
+  const [photos, setPhotos] = useState([null, null, null]);
+  const [activeSlot, setActiveSlot] = useState(0);
+  const [selectedCrop, setSelectedCrop] = useState("auto");
+  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraError, setCameraError] = useState(null);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [result, setResult] = useState(null);
+
+  // Crop confirmation & mismatch states
+  const [cropConfirmed, setCropConfirmed] = useState(false);
+  const [pickingCorrectionCrop, setPickingCorrectionCrop] = useState(false);
+  const [mismatchDismissed, setMismatchDismissed] = useState(false);
+
+  const hasAnyPhoto = photos.some(Boolean);
+
+  const stopCamera = () => {
+    if (videoRef.current && videoRef.current.srcObject) {
+      const stream = videoRef.current.srcObject;
+      stream.getTracks().forEach((track) => track.stop());
+      videoRef.current.srcObject = null;
+    }
+    setCameraActive(false);
+  };
+
+  const resetScanner = () => {
+    stopCamera();
+    setPhotos([null, null, null]);
+    setActiveSlot(0);
+    setResult(null);
+    setCameraError(null);
+    setAnalyzing(false);
+    setCropConfirmed(false);
+    setPickingCorrectionCrop(false);
+    setMismatchDismissed(false);
+  };
+
+  const startCameraForSlot = async (slotIdx) => {
+    setActiveSlot(slotIdx);
+    setCameraError(null);
+    setResult(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment" },
+        audio: false,
+      });
+      setCameraActive(true);
+      setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          videoRef.current.play().catch(() => {});
+        }
+      }, 100);
+    } catch {
+      setCameraError(t.scanSubPrompt);
+    }
+  };
+
+  const captureFromCamera = () => {
+    if (!videoRef.current) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = videoRef.current.videoWidth || 480;
+    canvas.height = videoRef.current.videoHeight || 480;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.9);
+    stopCamera();
+    setResult(null);
+    setCameraError(null);
+    setPhotos((prev) => {
+      const next = [...prev];
+      next[activeSlot] = dataUrl;
+      return next;
+    });
+  };
+
+  const triggerFileForSlot = (slotIdx) => {
+    setActiveSlot(slotIdx);
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    stopCamera();
+    setResult(null);
+    setCameraError(null);
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setPhotos((prev) => {
+          const next = [...prev];
+          next[activeSlot] = reader.result;
+          return next;
+        });
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
+  const runAnalysisWithCrop = async (cropOverride) => {
+    const targetCrop = cropOverride ?? selectedCrop;
+    const loadedImgs = imgRefs.current.filter((el, idx) => Boolean(photos[idx] && el));
+    if (loadedImgs.length === 0) return;
+
+    setAnalyzing(true);
+    setResult(null);
+    setCameraError(null);
+    setCropConfirmed(false);
+    setPickingCorrectionCrop(false);
+    setMismatchDismissed(false);
+
+    try {
+      await Promise.all(
+        loadedImgs.map((el) =>
+          el.complete && el.naturalWidth > 0
+            ? Promise.resolve()
+            : new Promise((resolve) => {
+                el.onload = () => resolve(null);
+                el.onerror = () => resolve(null);
+              })
+        )
+      );
+
+      const scanRes = await scanLeaf(loadedImgs, targetCrop, language);
+      setResult(scanRes);
+
+      if (scanRes.mode === "gemini_vision" && scanRes.isPlantLeaf) {
+        addScanRecord({
+          cropName: scanRes.cropName,
+          diseaseName: scanRes.diseaseName,
+          severity: scanRes.severity,
+          confidenceLevel: scanRes.diseaseConfidence,
+          thumbnail: scanRes.thumbnailUrl,
+          isOfflineFallback: false,
+          engine: "Gemini Vision AI",
+        });
+      }
+    } catch {
+      setCameraError(t.scanSubPrompt);
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const getLocalizedErrorTitle = (errType) => {
+    switch (errType) {
+      case "NO_API_KEY":
+        return t.errApiKeyMissing;
+      case "BAD_MODEL":
+      case "GEMINI_ERROR":
+        return t.errModelError;
+      case "RATE_LIMIT":
+        return t.errRateLimit;
+      case "IMAGE_TOO_LARGE":
+        return t.errImageTooLarge;
+      case "NETWORK_OFFLINE":
+      case "NETWORK_ERROR":
+        return t.errNetworkOffline;
+      default:
+        return t.errModelError;
+    }
+  };
+
+  const getConfidenceBadge = (level) => {
+    const l = String(level || "medium").toLowerCase();
+    if (l === "high") return { label: t.confHigh, cls: "bg-[#8BC34A] text-[#0B120E]" };
+    if (l === "low") return { label: t.confLow, cls: "bg-amber-300 text-amber-950" };
+    return { label: t.confMedium, cls: "bg-white/25 text-white" };
+  };
+
+  const severityBadgeClass = (sev) => {
+    if (sev === "Low")
+      return "bg-[#E8F5E9] text-[#1B5E20] border-[#8BC34A] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A] dark:border-[#2E7D32]";
+    if (sev === "Moderate")
+      return "bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800";
+    return "bg-rose-50 text-rose-800 border-rose-300 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800";
+  };
+
+  const shareOnWhatsApp = () => {
+    if (!result || result.mode !== "gemini_vision") return;
+    const locName =
+      location
+        ? language === "mr" && location.localName
+          ? location.localName
+          : location.name
+        : "";
+    const firstOrg = result.organicRemedies?.[0];
+    const firstChem = result.chemicalRemedies?.[0];
+
+    const lines = [
+      `*${t.appTitle} — Crop Diagnosis Report*`,
+      `📍 ${locName}`,
+      `🌱 *${t.cropDetectedLabel}:* ${result.cropName} (${result.cropConfidence})`,
+      `📅 *${t.cropAgeStageLabel}:* ${result.growthStage}`,
+      `🔬 *${t.diseaseDetectedLabel}:* ${result.diseaseName} (${result.diseaseConfidence})`,
+      `⚠️ *Severity:* ${result.severity}`,
+      firstOrg ? `🌿 *${t.tabOrganic}:* ${firstOrg.name} (${firstOrg.dosage_per_litre})` : "",
+      firstChem
+        ? `🧪 *${t.tabChemical}:* ${firstChem.technical_name} (${firstChem.dosage_per_litre} / ${firstChem.dosage_per_15L_pump})`
+        : "",
+      `⚠️ ${t.pesticideDisclaimer}`,
+    ].filter(Boolean);
+
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(lines.join("\n"))}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
+  };
+
+  const selectedCropLabel =
+    selectedCrop === "auto"
+      ? t.autoDetectChip
+      : CROP_PROFILES[selectedCrop]?.names[language] || selectedCrop;
+
+  const isLowConfidence =
+    result?.mode === "gemini_vision" &&
+    (result.cropConfidence === "low" || result.diseaseConfidence === "low");
+
+  const slotLabels = [t.photoSlot1, t.photoSlot2, t.photoSlot3];
+
+  return (
+    <div className="space-y-4 px-4 pt-4">
+      {/* Photo Tips Before Scanning */}
+      <div className="flex items-start gap-2.5 rounded-2xl border border-[#A5D6A7] bg-[#E8F5E9]/70 p-3 text-xs dark:border-[#26382E] dark:bg-[#16221B]">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
+        <div>
+          <p className="font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+            {t.photoTipsTitle}
+          </p>
+          <p className="mt-0.5 text-[11px] leading-relaxed text-gray-700 dark:text-gray-300">
+            {t.photoTipsDesc}
+          </p>
+        </div>
+      </div>
+
+      {/* Crop Selector Pills (Recommended) */}
+      <div>
+        <p className="text-[11px] font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+          {t.selectCropOptional}:
+        </p>
+        <div className="no-scrollbar mt-1.5 flex gap-2 overflow-x-auto pb-1">
+          {CROP_CHIP_LIST.map((cid) => {
+            const active = selectedCrop === cid;
+            const profile = CROP_PROFILES[cid];
+            const label =
+              cid === "auto"
+                ? `✨ ${t.autoDetectChip}`
+                : `${profile.emoji} ${profile.names[language] || profile.names.en}`;
+
+            return (
+              <button
+                key={cid}
+                type="button"
+                onClick={() => setSelectedCrop(cid)}
+                className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
+                  active
+                    ? "bg-[#1B5E20] text-white shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                    : "border border-gray-200 bg-[#F5F7F5] text-gray-700 dark:border-[#26382E] dark:bg-[#16221B] dark:text-gray-200"
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Primary Scanner Frame */}
+      <div className="relative overflow-hidden rounded-[24px] border-2 border-dashed border-[#A5D6A7] bg-[#F5F7F5] p-3 dark:border-[#26382E] dark:bg-[#16221B]">
+        {cameraActive ? (
+          <div className="relative overflow-hidden rounded-[18px] bg-black">
+            <video
+              ref={videoRef}
+              playsInline
+              muted
+              className="h-60 w-full object-cover"
+            />
+            <div className="animate-scanline pointer-events-none absolute inset-x-6 top-0 h-0.5 bg-[#8BC34A] shadow-[0_0_12px_#8BC34A]" />
+            <div className="absolute inset-x-0 bottom-3 flex justify-center gap-3">
+              <button
+                onClick={captureFromCamera}
+                className="rounded-full bg-[#8BC34A] px-5 py-2 text-xs font-extrabold text-[#0B120E] shadow-lg"
+              >
+                {t.capturePhoto}
+              </button>
+              <button
+                onClick={stopCamera}
+                className="rounded-full bg-black/70 px-4 py-2 text-xs font-bold text-white"
+              >
+                {t.cancel}
+              </button>
+            </div>
+          </div>
+        ) : photos[0] ? (
+          <div className="relative overflow-hidden rounded-[18px] bg-black/5 dark:bg-[#0B120E]">
+            <SafePhoto
+              imgRef={(el) => {
+                imgRefs.current[0] = el;
+              }}
+              src={photos[0]}
+              alt={t.photoSlot1}
+              crossOrigin="anonymous"
+              className="h-56 w-full object-cover"
+            />
+            {analyzing && (
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-[#0B120E]/55 backdrop-blur-[1.5px]">
+                <div className="animate-scanline absolute inset-x-4 h-1 rounded-full bg-[#8BC34A] shadow-[0_0_16px_#8BC34A]" />
+                <div className="rounded-full bg-[#1B5E20]/95 px-4 py-2 text-xs font-extrabold text-white shadow-lg">
+                  {t.analyzing}
+                </div>
+              </div>
+            )}
+            <button
+              onClick={resetScanner}
+              aria-label="Reset"
+              className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-black/65 text-white"
+            >
+              <RotateCcw className="h-4 w-4" />
+            </button>
+          </div>
+        ) : (
+          <div className="flex h-48 flex-col items-center justify-center text-center">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#E8F5E9] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+              <Camera className="h-8 w-8" />
+            </div>
+            <p className="mt-3 text-sm font-extrabold">{t.scanPrompt}</p>
+            <p className="mt-1 max-w-[260px] text-xs text-gray-500 dark:text-gray-400">
+              {t.scanSubPrompt}
+            </p>
+          </div>
+        )}
+
+        {/* Up to 3 Photos Strip (Whole Leaf, Close-up of Spot, Leaf Underside) */}
+        {photos[0] && !cameraActive && (
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {[0, 1, 2].map((idx) => {
+              const p = photos[idx];
+              return (
+                <div
+                  key={idx}
+                  className="relative overflow-hidden rounded-xl border border-[#DCE8D8] bg-white p-1 text-center dark:border-[#26382E] dark:bg-[#0B120E]"
+                >
+                  {p ? (
+                    <div className="relative">
+                      {idx > 0 && (
+                        <SafePhoto
+                          imgRef={(el) => {
+                            imgRefs.current[idx] = el;
+                          }}
+                          src={p}
+                          alt={slotLabels[idx]}
+                          crossOrigin="anonymous"
+                          className="h-16 w-full rounded-lg object-cover"
+                        />
+                      )}
+                      {idx === 0 && (
+                        <img
+                          src={p}
+                          alt={slotLabels[0]}
+                          className="h-16 w-full rounded-lg object-cover"
+                        />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPhotos((prev) => {
+                            const next = [...prev];
+                            next[idx] = null;
+                            return next;
+                          })
+                        }
+                        className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => triggerFileForSlot(idx)}
+                      className="flex h-16 w-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-[#A5D6A7] text-[10px] font-bold text-[#1B5E20] dark:border-[#26382E] dark:text-[#8BC34A]"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span className="line-clamp-1 px-1">{slotLabels[idx]}</span>
+                    </button>
+                  )}
+                  <p className="mt-1 truncate text-[9.5px] font-bold text-gray-500 dark:text-gray-400">
+                    {slotLabels[idx]}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {cameraError && (
+          <p className="mt-2 text-center text-xs font-semibold text-rose-500">
+            {cameraError}
+          </p>
+        )}
+      </div>
+
+      {/* Camera / Upload Controls */}
+      <div className="grid grid-cols-2 gap-3">
+        <button
+          onClick={() => startCameraForSlot(photos[0] ? (photos[1] ? 2 : 1) : 0)}
+          className="flex items-center justify-center gap-2 rounded-2xl bg-[#1B5E20] py-3 text-xs font-extrabold text-white shadow-sm transition active:scale-[0.98] dark:bg-[#2E7D32]"
+        >
+          <Camera className="h-4 w-4" />
+          {t.startCamera}
+        </button>
+
+        <button
+          onClick={() => triggerFileForSlot(photos[0] ? (photos[1] ? 2 : 1) : 0)}
+          className="flex items-center justify-center gap-2 rounded-2xl border border-[#8BC34A] bg-[#F1F8E9] py-3 text-xs font-extrabold text-[#1B5E20] transition active:scale-[0.98] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
+        >
+          <Upload className="h-4 w-4" />
+          {t.uploadPhoto}
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={handleFileChange}
+          className="hidden"
+        />
+      </div>
+
+      {/* Sample Photos */}
+      {!result && (
+        <div className="rounded-2xl bg-[#F5F7F5] p-3 dark:border dark:border-[#26382E] dark:bg-[#16221B]">
+          <p className="text-[11px] font-bold text-gray-600 dark:text-gray-300">
+            {t.sampleLabel}
+          </p>
+          <div className="mt-2 grid grid-cols-2 gap-2.5">
+            <button
+              onClick={() => {
+                stopCamera();
+                setResult(null);
+                setCameraError(null);
+                setPhotos([SAMPLE_HEALTHY_LEAF, null, null]);
+              }}
+              className="flex items-center gap-2 rounded-xl border border-[#A5D6A7] bg-white p-2 text-left text-xs font-bold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
+            >
+              <SafePhoto
+                src={SAMPLE_HEALTHY_LEAF}
+                alt={t.sampleHealthy}
+                className="h-9 w-9 rounded-lg object-cover"
+              />
+              <span>{t.sampleHealthy}</span>
+            </button>
+            <button
+              onClick={() => {
+                stopCamera();
+                setResult(null);
+                setCameraError(null);
+                setPhotos([SAMPLE_BLIGHT_LEAF, null, null]);
+              }}
+              className="flex items-center gap-2 rounded-xl border border-amber-200 bg-white p-2 text-left text-xs font-bold text-amber-800 dark:border-[#26382E] dark:bg-[#0B120E] dark:text-amber-300"
+            >
+              <SafePhoto
+                src={SAMPLE_BLIGHT_LEAF}
+                alt={t.sampleBlight}
+                className="h-9 w-9 rounded-lg object-cover"
+              />
+              <span>{t.sampleBlight}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Analyze CTA */}
+      {hasAnyPhoto && !result && (
+        <button
+          onClick={() => runAnalysisWithCrop()}
+          disabled={analyzing}
+          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#8BC34A] to-[#7CB342] py-3.5 text-sm font-extrabold text-[#0B120E] shadow-card transition active:scale-[0.99] disabled:opacity-70"
+        >
+          <Sparkles className="h-4 w-4" />
+          {analyzing ? t.analyzing : t.analyzeCta}
+        </button>
+      )}
+
+      {/* ============================================================
+          OFFLINE ONLY MODE (ONLY when navigator.onLine === false)
+          Shows ONLY green/yellow/brown percentages — ZERO crop guessing
+          ============================================================ */}
+      {result?.mode === "offline_only" && (
+        <div className="space-y-3 rounded-[24px] border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-800 dark:bg-amber-950/35 dark:text-amber-100">
+          <div className="flex items-start gap-2.5">
+            <WifiOff className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-300" />
+            <div>
+              <h3 className="text-sm font-extrabold">{t.errNetworkOffline}</h3>
+              <p className="mt-1 text-xs leading-relaxed">{t.offlineSpotOnlyMsg}</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <div className="rounded-xl bg-white/85 p-2.5 text-center dark:bg-[#0B120E]">
+              <p className="text-[10px] font-bold text-gray-500">{t.chlorophyllLabel}</p>
+              <p className="mt-0.5 text-base font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                {result.spotStats.greenPct}%
+              </p>
+            </div>
+            <div className="rounded-xl bg-white/85 p-2.5 text-center dark:bg-[#0B120E]">
+              <p className="text-[10px] font-bold text-gray-500">{t.chlorosisLabel}</p>
+              <p className="mt-0.5 text-base font-extrabold text-amber-600">
+                {result.spotStats.yellowPct}%
+              </p>
+            </div>
+            <div className="rounded-xl bg-white/85 p-2.5 text-center dark:bg-[#0B120E]">
+              <p className="text-[10px] font-bold text-gray-500">{t.necroticLabel}</p>
+              <p className="mt-0.5 text-base font-extrabold text-rose-600">
+                {result.spotStats.brownPct}%
+              </p>
+            </div>
+          </div>
+
+          <button
+            onClick={() => runAnalysisWithCrop()}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-amber-700 py-3 text-xs font-extrabold text-white"
+          >
+            <RefreshCw className="h-4 w-4" />
+            {t.retryBtn}
+          </button>
+        </div>
+      )}
+
+      {/* ============================================================
+          REAL SERVER API ERROR DISPLAY (NEVER disguised as offline)
+          ============================================================ */}
+      {result?.mode === "api_error" && (
+        <div className="space-y-3 rounded-[24px] border-2 border-rose-300 bg-rose-50 p-4 text-rose-950 dark:border-rose-800 dark:bg-rose-950/35 dark:text-rose-100">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" />
+            <div>
+              <h3 className="text-sm font-extrabold">
+                {getLocalizedErrorTitle(result.errorType)}
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed opacity-90">
+                {result.errorDetails}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => runAnalysisWithCrop()}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-rose-600 py-3 text-xs font-extrabold text-white"
+          >
+            <RefreshCw className="h-4 w-4" />
+            {t.retryBtn}
+          </button>
+        </div>
+      )}
+
+      {/* ============================================================
+          NON-LEAF REJECTION
+          ============================================================ */}
+      {result?.mode === "gemini_vision" && !result.isPlantLeaf && (
+        <div className="space-y-3 rounded-[24px] border-2 border-rose-300 bg-rose-50 p-4 text-rose-950 dark:border-rose-800 dark:bg-rose-950/35 dark:text-rose-100">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" />
+            <div>
+              <h3 className="text-sm font-extrabold">{t.notALeafMsg}</h3>
+              <p className="mt-1 text-xs opacity-85">{t.photoTipsDesc}</p>
+            </div>
+          </div>
+          <button
+            onClick={resetScanner}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-rose-600 py-3 text-xs font-extrabold text-white"
+          >
+            <Camera className="h-4 w-4" />
+            {t.scanAnother}
+          </button>
+        </div>
+      )}
+
+      {/* ============================================================
+          CROP MISMATCH WARNING (crop_mismatch === true)
+          ============================================================ */}
+      {result?.mode === "gemini_vision" &&
+        result.isPlantLeaf &&
+        result.cropMismatch &&
+        !mismatchDismissed && (
+          <div className="space-y-3 rounded-[22px] border-2 border-amber-400 bg-amber-50 p-4 text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
+            <p className="text-xs font-extrabold leading-relaxed">
+              ⚠️ {t.mismatchYouSelected} <strong>{selectedCropLabel}</strong>{" "}
+              {t.mismatchLooksLike} <strong>{result.detectedCropName}</strong>.{" "}
+              {t.mismatchQuestion}
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={() => {
+                  const nextCrop = result.detectedCropId || "auto";
+                  setSelectedCrop(nextCrop);
+                  setMismatchDismissed(true);
+                  runAnalysisWithCrop(nextCrop);
+                }}
+                className="flex items-center justify-center gap-1 rounded-xl bg-[#1B5E20] py-2.5 text-xs font-extrabold text-white"
+              >
+                <Check className="h-4 w-4" />
+                {t.cropConfirmYes} ({result.detectedCropName})
+              </button>
+              <button
+                onClick={() => setMismatchDismissed(true)}
+                className="flex items-center justify-center gap-1 rounded-xl border border-amber-600 bg-white py-2.5 text-xs font-extrabold text-amber-900 dark:bg-[#0B120E] dark:text-amber-200"
+              >
+                <X className="h-4 w-4" />
+                {t.cropConfirmNo}
+              </button>
+            </div>
+          </div>
+        )}
+
+      {/* ============================================================
+          CROP CONFIRMATION STEP BEFORE FULL REPORT
+          ============================================================ */}
+      {result?.mode === "gemini_vision" &&
+        result.isPlantLeaf &&
+        !cropConfirmed &&
+        (!result.cropMismatch || mismatchDismissed) && (
+          <div className="space-y-3 rounded-[24px] border-2 border-[#8BC34A] bg-[#F1F8E9] p-4 dark:border-[#2E7D32] dark:bg-[#16221B]">
+            <div className="flex items-center gap-2 text-sm font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+              <Sprout className="h-5 w-5" />
+              <span>
+                {result.cropName} {t.cropConfirmSuffix}
+              </span>
+            </div>
+
+            {!pickingCorrectionCrop ? (
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  onClick={() => setCropConfirmed(true)}
+                  className="flex items-center justify-center gap-1.5 rounded-xl bg-[#1B5E20] py-3 text-xs font-extrabold text-white shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                >
+                  <Check className="h-4 w-4" />
+                  ✅ {t.cropConfirmYes}
+                </button>
+                <button
+                  onClick={() => setPickingCorrectionCrop(true)}
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-rose-300 bg-white py-3 text-xs font-extrabold text-rose-700 dark:border-rose-800 dark:bg-[#0B120E] dark:text-rose-300"
+                >
+                  <X className="h-4 w-4" />
+                  ❌ {t.cropConfirmNo}
+                </button>
+              </div>
+            ) : (
+              <div>
+                <p className="text-xs font-bold text-gray-700 dark:text-gray-200">
+                  {t.pickCropToRescan}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {CROP_CHIP_LIST.filter((c) => c !== "auto").map((cid) => {
+                    const profile = CROP_PROFILES[cid];
+                    return (
+                      <button
+                        key={cid}
+                        onClick={() => {
+                          setSelectedCrop(cid);
+                          runAnalysisWithCrop(cid);
+                        }}
+                        className="rounded-full border border-[#8BC34A] bg-white px-3 py-1.5 text-[11px] font-bold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
+                      >
+                        {profile.emoji} {profile.names[language] || profile.names.en}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+      {/* ============================================================
+          FULL DIAGNOSIS REPORT (AFTER CROP CONFIRMATION)
+          ============================================================ */}
+      {result?.mode === "gemini_vision" && result.isPlantLeaf && cropConfirmed && (
+        <div className="space-y-3.5">
+          {result.imageQuality !== "good" && (
+            <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-amber-950 dark:border-amber-800 dark:bg-amber-950/35 dark:text-amber-100">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-xs font-extrabold">
+                    {t.qualityRetakeTitle} ({result.imageQuality})
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed opacity-90">
+                    {t.qualityRetakeTips}
+                  </p>
+                </div>
+                <button
+                  onClick={resetScanner}
+                  className="shrink-0 rounded-xl bg-amber-700 px-2.5 py-1.5 text-[10.5px] font-extrabold text-white"
+                >
+                  {t.retryBtn}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {isLowConfidence && (
+            <div className="rounded-2xl border border-yellow-400 bg-yellow-50 p-3.5 text-yellow-950 dark:border-yellow-700 dark:bg-yellow-950/40 dark:text-yellow-100">
+              <p className="text-xs font-extrabold">⚠️ {t.lowConfidenceWarn}</p>
+            </div>
+          )}
+
+          {result.isHealthy && (
+            <div className="flex items-center gap-2 rounded-2xl border border-[#8BC34A] bg-[#E8F5E9] p-3 text-xs font-extrabold text-[#1B5E20] dark:border-[#2E7D32] dark:bg-[#16221B] dark:text-[#8BC34A]">
+              <ShieldCheck className="h-4 w-4 shrink-0" />
+              <span>{t.healthyLeafBanner}</span>
+            </div>
+          )}
+
+          {/* Identity Header Card */}
+          <div className="overflow-hidden rounded-[24px] border border-[#A5D6A7] bg-white shadow-card dark:border-[#26382E] dark:bg-[#16221B]">
+            <div className="bg-gradient-to-br from-[#1B5E20] via-[#246A28] to-[#2E7D32] p-4 text-white dark:from-[#101A14] dark:to-[#16221B]">
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold ${
+                    getConfidenceBadge(result.diseaseConfidence).cls
+                  }`}
+                >
+                  <Sprout className="h-3.5 w-3.5" />
+                  {t.aiMatchLabel}: {getConfidenceBadge(result.diseaseConfidence).label}
+                </span>
+
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-extrabold ${severityBadgeClass(
+                    result.severity
+                  )}`}
+                >
+                  {result.severity === "Low" ? (
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                  ) : (
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                  )}
+                  {result.severity}
+                </span>
+              </div>
+
+              <div className="mt-3">
+                <p className="text-[10.5px] font-semibold uppercase tracking-wide text-[#A5D6A7]">
+                  {t.diseaseDetectedLabel}
+                </p>
+                <h2 className="mt-0.5 text-[18px] font-extrabold leading-snug">
+                  {result.diseaseName}
+                </h2>
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <div className="rounded-xl bg-white/10 p-2.5">
+                  <p className="text-[10px] text-[#DCEDC8]">{t.cropDetectedLabel}</p>
+                  <p className="mt-0.5 text-xs font-extrabold text-white">
+                    {result.cropName}
+                  </p>
+                  <p className="text-[10px] text-[#A5D6A7]">
+                    {getConfidenceBadge(result.cropConfidence).label}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-white/10 p-2.5">
+                  <p className="text-[10px] text-[#DCEDC8]">{t.cropAgeStageLabel}</p>
+                  <p className="mt-0.5 text-[11px] font-bold leading-snug text-white">
+                    {result.growthStage}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Always show Top-3 Candidate Alternatives */}
+          {result.alternatives && result.alternatives.length > 0 && (
+            <div className="rounded-[22px] border border-amber-200 bg-amber-50/60 p-3.5 dark:border-amber-900 dark:bg-[#16221B]">
+              <p className="text-xs font-extrabold text-amber-900 dark:text-amber-300">
+                {t.alternativesLabel}:
+              </p>
+              <div className="mt-2 space-y-1.5">
+                {result.alternatives.slice(0, 3).map((alt, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-xl bg-white p-2.5 text-xs dark:bg-[#0B120E]"
+                  >
+                    <p className="font-bold">
+                      {idx + 1}. {alt.disease_name}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-gray-600 dark:text-gray-300">
+                      {alt.reason}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Visible Symptoms */}
+          {result.visibleSymptoms?.length > 0 && (
+            <div className="rounded-[22px] border border-[#DCE8D8] bg-[#F5F7F5] p-4 dark:border-[#26382E] dark:bg-[#16221B]">
+              <div className="flex items-center gap-2 text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                <BookOpen className="h-4 w-4" />
+                <h3>{t.symptomsLabel}</h3>
+              </div>
+              <ul className="mt-2 space-y-1.5">
+                {result.visibleSymptoms.map((sym, idx) => (
+                  <li
+                    key={idx}
+                    className="flex items-start gap-2 text-xs leading-relaxed text-[#142815] dark:text-[#F1F5F2]"
+                  >
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#2E7D32]" />
+                    <span>{sym}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Root Causes */}
+          {result.rootCauses?.length > 0 && (
+            <div className="rounded-[22px] border border-[#DCE8D8] bg-white p-4 shadow-sm dark:border-[#26382E] dark:bg-[#16221B]">
+              <div className="flex items-center gap-2 text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                <HelpCircle className="h-4 w-4" />
+                <h3>{t.sectionRootCauses}</h3>
+              </div>
+              <ul className="mt-2.5 space-y-1.5">
+                {result.rootCauses.map((cause, idx) => (
+                  <li
+                    key={idx}
+                    className="flex items-start gap-2 text-xs leading-relaxed text-gray-700 dark:text-gray-300"
+                  >
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#8BC34A]" />
+                    <span>{cause}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Dual Treatments */}
+          <div className="space-y-3 rounded-[22px] border border-[#A5D6A7] bg-white p-4 shadow-card dark:border-[#26382E] dark:bg-[#16221B]">
+            <h3 className="text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+              {t.sectionTreatmentPlan}
+            </h3>
+
+            {result.organicRemedies?.map((org, idx) => (
+              <div
+                key={idx}
+                className="space-y-1.5 rounded-2xl border border-[#A5D6A7] bg-[#E8F5E9]/70 p-3.5 dark:border-[#2E7D32] dark:bg-[#0B120E]"
+              >
+                <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                  <Leaf className="h-4 w-4" />
+                  <span>🌿 {t.tabOrganic}</span>
+                </div>
+                <p className="text-sm font-extrabold text-[#142815] dark:text-[#F1F5F2]">
+                  {org.name}
+                </p>
+                <p className="text-[11.5px] font-semibold text-[#1B5E20] dark:text-[#8BC34A]">
+                  💧 {org.dosage_per_litre}
+                </p>
+              </div>
+            ))}
+
+            {result.chemicalRemedies?.map((chem, idx) => (
+              <div
+                key={idx}
+                className="space-y-1.5 rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5 dark:border-amber-900 dark:bg-[#0B120E]"
+              >
+                <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-900 dark:text-amber-300">
+                  <FlaskConical className="h-4 w-4" />
+                  <span>🧪 {t.tabChemical}</span>
+                </div>
+                <p className="text-sm font-extrabold text-amber-950 dark:text-[#F1F5F2]">
+                  {chem.technical_name}
+                </p>
+                <p className="text-[11.5px] text-amber-950 dark:text-gray-200">
+                  💧 <strong>{chem.dosage_per_litre}</strong>
+                </p>
+                <p className="text-[11.5px] font-semibold text-amber-900 dark:text-amber-300">
+                  🎒 {chem.dosage_per_15L_pump}
+                </p>
+                <div className="flex items-center gap-1.5 rounded-xl bg-white/80 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900 dark:bg-[#16221B] dark:text-amber-200">
+                  <Clock className="h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    {t.repeatSprayLabel}: {chem.repeat_interval_days} days
+                  </span>
+                </div>
+                <p className="text-[10.5px] font-bold text-rose-700 dark:text-rose-300">
+                  ⚠️ {t.pesticideDisclaimer}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          {/* Spraying Protocol */}
+          {result.sprayingProtocol?.length > 0 && (
+            <div className="rounded-[22px] border border-[#DCE8D8] bg-[#F5F7F5] p-4 dark:border-[#26382E] dark:bg-[#16221B]">
+              <div className="flex items-center gap-2 text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                <Droplets className="h-4 w-4" />
+                <h3>{t.sectionHowToSpray}</h3>
+              </div>
+              <ol className="mt-2.5 space-y-2">
+                {result.sprayingProtocol.map((step, idx) => (
+                  <li
+                    key={idx}
+                    className="flex items-start gap-2.5 text-xs leading-relaxed text-gray-700 dark:text-gray-300"
+                  >
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1B5E20] text-[10px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
+                      {idx + 1}
+                    </span>
+                    <span>{step}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
+          {/* Safety Note */}
+          <div className="rounded-[22px] border-2 border-rose-300 bg-rose-50/85 p-4 dark:border-rose-800 dark:bg-rose-950/30">
+            <div className="flex items-center gap-2 text-xs font-extrabold text-rose-800 dark:text-rose-300">
+              <ShieldAlert className="h-4 w-4 shrink-0" />
+              <h3>{t.sectionSafetyNote}</h3>
+            </div>
+            <p className="mt-2 text-[11.5px] leading-relaxed text-rose-950 dark:text-rose-100">
+              {result.safetyNote}
+            </p>
+            <p className="mt-1.5 text-[11px] font-extrabold text-rose-800 dark:text-rose-300">
+              • {t.pesticideDisclaimer}
+            </p>
+          </div>
+
+          {/* Medicine Order & Nearby Krushi Seva Kendra */}
+          <MedicineAndShopsSection
+            diagnosisResult={result.medicineReport}
+            language={language}
+            t={t}
+          />
+
+          {/* WhatsApp Share & Scan Another */}
+          <div className="space-y-2.5 pt-1">
+            <button
+              onClick={shareOnWhatsApp}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#16A34A] py-3.5 text-xs font-extrabold text-white shadow-sm transition active:scale-[0.98]"
+            >
+              <MessageCircle className="h-4 w-4" />
+              {t.shareWhatsApp}
+            </button>
+
+            <button
+              onClick={resetScanner}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#1B5E20] bg-white py-3 text-xs font-extrabold text-[#1B5E20] transition active:scale-[0.98] dark:border-[#8BC34A] dark:bg-[#16221B] dark:text-[#8BC34A]"
+            >
+              <ScanLine className="h-4 w-4" />
+              {t.scanAnother}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Cached Last 20 Scans with Thumbnails */}
+      {scanHistory.length > 0 && (
+        <div className="pt-1">
+          <h3 className="text-sm font-extrabold">
+            {t.recentScans} ({scanHistory.length})
+          </h3>
+          <div className="mt-2 space-y-2">
+            {scanHistory.slice(0, 5).map((item) => (
+              <div
+                key={item.id}
+                className="flex items-center gap-3 rounded-2xl border border-gray-100 bg-[#F5F7F5] px-3 py-2.5 dark:border-[#26382E] dark:bg-[#16221B]"
+              >
+                {item.thumbnail && (
+                  <img
+                    src={item.thumbnail}
+                    alt={item.diseaseName}
+                    className="h-10 w-10 shrink-0 rounded-xl object-cover"
+                  />
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-bold">{item.diseaseName}</p>
+                  <p className="text-[10.5px] text-gray-500 dark:text-gray-400">
+                    {item.cropName ? `${item.cropName} • ` : ""}
+                    {item.date}
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-full bg-[#E8F5E9] px-2.5 py-1 text-[10px] font-bold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                  {item.confidenceLevel || item.severity}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

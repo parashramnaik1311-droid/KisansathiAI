@@ -1,0 +1,245 @@
+import { NextResponse } from "next/server";
+import { checkRateLimit } from "@/lib/rateLimit";
+import { normalizeIndianPhone } from "@/lib/geo";
+import { isBannedPesticide } from "@/lib/pesticideSafety";
+import {
+  getAuthUserFromRequest,
+  getSupabaseAdminClient,
+  missingSupabaseResponse,
+} from "@/lib/supabase";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(request) {
+  const limit = checkRateLimit(request, { keyPrefix: "orders-get", max: 30 });
+  if (!limit.allowed) return limit.response;
+
+  const supabase = getSupabaseAdminClient();
+  if (!supabase) return missingSupabaseResponse("Orders");
+
+  const { user } = await getAuthUserFromRequest(request);
+  const { searchParams } = new URL(request.url);
+  const shopId = (searchParams.get("shopId") || "").trim();
+  const orderCode = (searchParams.get("orderCode") || "").trim();
+
+  let query = supabase
+    .from("orders")
+    .select("*, agro_shops(id, shop_name, owner_user_id, phone, village)")
+    .order("created_at", { ascending: false })
+    .limit(50);
+
+  if (user) {
+    if (shopId) {
+      const { data: ownedShop } = await supabase
+        .from("agro_shops")
+        .select("id, owner_user_id")
+        .eq("id", shopId)
+        .single();
+      if (!ownedShop || ownedShop.owner_user_id !== user.id) {
+        return NextResponse.json(
+          { error: "Forbidden for this shop", code: "FORBIDDEN" },
+          { status: 403 }
+        );
+      }
+      query = query.eq("shop_id", shopId);
+    } else {
+      query = query.eq("farmer_user_id", user.id);
+    }
+  } else if (orderCode) {
+    query = query.eq("order_code", orderCode);
+  } else if (shopId) {
+    // Allow shop-scoped read only if shop has no bound auth owner yet
+    const { data: shop } = await supabase
+      .from("agro_shops")
+      .select("id, owner_user_id")
+      .eq("id", shopId)
+      .single();
+    if (!shop || shop.owner_user_id) {
+      return NextResponse.json(
+        { error: "Sign in required to view shop orders.", code: "UNAUTHORIZED" },
+        { status: 401 }
+      );
+    }
+    query = query.eq("shop_id", shopId);
+  } else {
+    return NextResponse.json(
+      { error: "Sign in or provide orderCode to view orders.", code: "UNAUTHORIZED" },
+      { status: 401 }
+    );
+  }
+
+  const { data, error } = await query;
+  if (error) {
+    return NextResponse.json(
+      { error: "Failed to load orders", code: "DB_ERROR", details: error.message },
+      { status: 500 }
+    );
+  }
+
+  return NextResponse.json({
+    source: "Supabase Orders",
+    updated_at: new Date().toISOString(),
+    orders: data || [],
+  });
+}
+
+export async function POST(request) {
+  const limit = checkRateLimit(request, { keyPrefix: "orders-post", max: 15 });
+  if (!limit.allowed) return limit.response;
+
+  const supabase = getSupabaseAdminClient();
+  if (!supabase) return missingSupabaseResponse("Medicine orders");
+
+  const { user } = await getAuthUserFromRequest(request);
+
+  try {
+    const body = await request.json();
+    const farmer_name = String(body?.farmer_name || "").trim();
+    const mobile = normalizeIndianPhone(body?.mobile);
+    const village = String(body?.village || "").trim();
+    const shop_id = String(body?.shop_id || "").trim();
+    const delivery_mode = body?.delivery_mode === "pickup" ? "pickup" : "delivery";
+    const items = Array.isArray(body?.items) ? body.items : [];
+
+    if (!farmer_name || !mobile || !village || !shop_id || items.length === 0) {
+      return NextResponse.json(
+        {
+          error: "farmer_name, 10-digit mobile, village, shop_id, and at least one item are required.",
+          code: "VALIDATION_ERROR",
+        },
+        { status: 400 }
+      );
+    }
+
+    for (const item of items) {
+      if (isBannedPesticide(item?.name) || isBannedPesticide(item?.technical_name)) {
+        return NextResponse.json(
+          { error: "Banned pesticides cannot be ordered.", code: "BANNED_PESTICIDE" },
+          { status: 400 }
+        );
+      }
+    }
+
+    const { data: shop, error: shopErr } = await supabase
+      .from("agro_shops")
+      .select("id, shop_name")
+      .eq("id", shop_id)
+      .single();
+
+    if (shopErr || !shop) {
+      return NextResponse.json(
+        { error: "Selected Krushi Seva Kendra not found in database.", code: "NOT_FOUND" },
+        { status: 404 }
+      );
+    }
+
+    const total_amount = items.reduce((sum, it) => {
+      const qty = Math.max(1, Number(it.quantity || 1));
+      const unitPrice = Math.max(0, Number(it.price || 0));
+      return sum + qty * unitPrice;
+    }, 0);
+
+    const order_code = `ORD-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+
+    const { data, error } = await supabase
+      .from("orders")
+      .insert({
+        order_code,
+        farmer_user_id: user?.id || null,
+        farmer_name,
+        mobile,
+        village,
+        shop_id,
+        items,
+        total_amount,
+        delivery_mode,
+        status: "pending",
+      })
+      .select("*, agro_shops(id, shop_name, phone, village)")
+      .single();
+
+    if (error) {
+      return NextResponse.json(
+        { error: "Failed to save order", code: "DB_ERROR", details: error.message },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json(
+      {
+        ok: true,
+        source: "Supabase Orders",
+        updated_at: data.created_at,
+        order: data,
+      },
+      { status: 201 }
+    );
+  } catch (err) {
+    return NextResponse.json(
+      { error: "Invalid order request", code: "BAD_REQUEST", details: String(err) },
+      { status: 400 }
+    );
+  }
+}
+
+export async function PATCH(request) {
+  const limit = checkRateLimit(request, { keyPrefix: "orders-patch", max: 20 });
+  if (!limit.allowed) return limit.response;
+
+  const supabase = getSupabaseAdminClient();
+  if (!supabase) return missingSupabaseResponse("Orders");
+
+  const { user } = await getAuthUserFromRequest(request);
+
+  try {
+    const body = await request.json();
+    const id = String(body?.id || "").trim();
+    const status = String(body?.status || "").trim();
+    if (!id || !["accepted", "rejected", "delivered", "cancelled"].includes(status)) {
+      return NextResponse.json(
+        { error: "Valid order id and status required.", code: "VALIDATION_ERROR" },
+        { status: 400 }
+      );
+    }
+
+    const { data: existing } = await supabase
+      .from("orders")
+      .select("*, agro_shops(owner_user_id)")
+      .eq("id", id)
+      .single();
+
+    if (!existing) {
+      return NextResponse.json({ error: "Order not found", code: "NOT_FOUND" }, { status: 404 });
+    }
+
+    const ownerId = existing.agro_shops?.owner_user_id;
+    const farmerId = existing.farmer_user_id;
+    if ((ownerId || farmerId) && (!user || (user.id !== ownerId && user.id !== farmerId))) {
+      return NextResponse.json(
+        { error: "Not authorized to update this order.", code: "FORBIDDEN" },
+        { status: 403 }
+      );
+    }
+
+    const { data, error } = await supabase
+      .from("orders")
+      .update({ status, updated_at: new Date().toISOString() })
+      .eq("id", id)
+      .select("*, agro_shops(id, shop_name, phone, village)")
+      .single();
+
+    if (error) {
+      return NextResponse.json(
+        { error: "Failed to update order status", code: "DB_ERROR", details: error.message },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({ ok: true, order: data });
+  } catch (err) {
+    return NextResponse.json(
+      { error: "Invalid update payload", code: "BAD_REQUEST", details: String(err) },
+      { status: 400 }
+    );
+  }
+}

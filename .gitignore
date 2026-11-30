@@ -1,0 +1,16 @@
+# Dependencies & Next.js build output
+node_modules/
+.next/
+out/
+dist/
+
+# Environment secrets (NEVER commit .env.local)
+.env
+.env.local
+.env.*.local
+
+# OS & TypeScript artifacts
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*

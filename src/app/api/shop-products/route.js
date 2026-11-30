@@ -1,0 +1,188 @@
+import { NextResponse } from "next/server";
+import { checkRateLimit } from "@/lib/rateLimit";
+import { isBannedPesticide } from "@/lib/pesticideSafety";
+import {
+  getAuthUserFromRequest,
+  getSupabaseAdminClient,
+  missingSupabaseResponse,
+} from "@/lib/supabase";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(request) {
+  const limit = checkRateLimit(request, { keyPrefix: "shop-products-get", max: 30 });
+  if (!limit.allowed) return limit.response;
+
+  const supabase = getSupabaseAdminClient();
+  if (!supabase) return missingSupabaseResponse("Product catalog");
+
+  const { searchParams } = new URL(request.url);
+  const shopId = (searchParams.get("shopId") || "").trim();
+
+  const { data: catalog, error: catErr } = await supabase
+    .from("products")
+    .select("*")
+    .eq("banned", false)
+    .order("name", { ascending: true });
+
+  if (catErr) {
+    return NextResponse.json(
+      { error: "Failed to fetch product catalog", code: "DB_ERROR", details: catErr.message },
+      { status: 500 }
+    );
+  }
+
+  let shopProducts = [];
+  if (shopId) {
+    const { data, error } = await supabase
+      .from("shop_products")
+      .select("*, products(*)")
+      .eq("shop_id", shopId)
+      .order("updated_at", { ascending: false });
+    if (error) {
+      return NextResponse.json(
+        { error: "Failed to fetch shop inventory", code: "DB_ERROR", details: error.message },
+        { status: 500 }
+      );
+    }
+    shopProducts = (data || []).filter(
+      (item) => item.products && !item.products.banned && !isBannedPesticide(item.products.technical_name)
+    );
+  }
+
+  return NextResponse.json({
+    source: "Supabase Products & Shop Inventory",
+    updated_at: new Date().toISOString(),
+    catalog: (catalog || []).filter((p) => !isBannedPesticide(p.technical_name)),
+    shopProducts,
+  });
+}
+
+export async function POST(request) {
+  const limit = checkRateLimit(request, { keyPrefix: "shop-products-post", max: 20 });
+  if (!limit.allowed) return limit.response;
+
+  const supabase = getSupabaseAdminClient();
+  if (!supabase) return missingSupabaseResponse("Shop inventory");
+
+  const { user } = await getAuthUserFromRequest(request);
+
+  try {
+    const body = await request.json();
+    const shop_id = String(body?.shop_id || "").trim();
+    let product_id = String(body?.product_id || "").trim();
+    const price = Number(body?.price);
+    const in_stock = body?.in_stock !== false;
+
+    if (!shop_id || !Number.isFinite(price) || price <= 0) {
+      return NextResponse.json(
+        { error: "Valid shop_id and positive price are required.", code: "VALIDATION_ERROR" },
+        { status: 400 }
+      );
+    }
+
+    const { data: shop, error: shopErr } = await supabase
+      .from("agro_shops")
+      .select("id, owner_user_id")
+      .eq("id", shop_id)
+      .single();
+
+    if (shopErr || !shop) {
+      return NextResponse.json(
+        { error: "Shop not found", code: "NOT_FOUND" },
+        { status: 404 }
+      );
+    }
+
+    if (shop.owner_user_id && (!user || user.id !== shop.owner_user_id)) {
+      return NextResponse.json(
+        { error: "Only the shop owner can manage this shop's inventory.", code: "FORBIDDEN" },
+        { status: 403 }
+      );
+    }
+
+    if (!product_id) {
+      const name = String(body?.name || "").trim();
+      const technical_name = String(body?.technical_name || "").trim();
+      const type = body?.type === "organic" ? "organic" : "chemical";
+      const pack_size = String(body?.pack_size || "").trim();
+
+      if (!name || !technical_name || !pack_size) {
+        return NextResponse.json(
+          { error: "Select a product_id or provide name, technical_name, and pack_size.", code: "VALIDATION_ERROR" },
+          { status: 400 }
+        );
+      }
+
+      if (isBannedPesticide(name) || isBannedPesticide(technical_name)) {
+        return NextResponse.json(
+          { error: "Banned pesticides in India cannot be listed.", code: "BANNED_PESTICIDE" },
+          { status: 400 }
+        );
+      }
+
+      const { data: createdProd, error: prodErr } = await supabase
+        .from("products")
+        .upsert(
+          { name, technical_name, type, pack_size, banned: false },
+          { onConflict: "technical_name" }
+        )
+        .select()
+        .single();
+
+      if (prodErr) {
+        return NextResponse.json(
+          { error: "Failed to save product", code: "DB_ERROR", details: prodErr.message },
+          { status: 500 }
+        );
+      }
+      product_id = createdProd.id;
+    } else {
+      const { data: prod } = await supabase
+        .from("products")
+        .select("id, name, technical_name, banned")
+        .eq("id", product_id)
+        .single();
+      if (!prod || prod.banned || isBannedPesticide(prod.technical_name)) {
+        return NextResponse.json(
+          { error: "Product is unavailable or banned.", code: "BANNED_PESTICIDE" },
+          { status: 400 }
+        );
+      }
+    }
+
+    const { data, error } = await supabase
+      .from("shop_products")
+      .upsert(
+        {
+          shop_id,
+          product_id,
+          price,
+          in_stock,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "shop_id,product_id" }
+      )
+      .select("*, products(*)")
+      .single();
+
+    if (error) {
+      return NextResponse.json(
+        { error: "Failed to update shop product", code: "DB_ERROR", details: error.message },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      ok: true,
+      source: "Supabase Shop Inventory",
+      updated_at: data.updated_at,
+      item: data,
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: "Invalid request", code: "BAD_REQUEST", details: String(err) },
+      { status: 400 }
+    );
+  }
+}

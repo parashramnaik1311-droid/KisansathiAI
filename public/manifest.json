@@ -1,0 +1,40 @@
+{
+  "id": "/",
+  "name": "किसान OS - स्मार्ट शेतकरी सहाय्यक",
+  "short_name": "किसान OS",
+  "description": "शेतकऱ्यांसाठी AI रोग निदान, हवामान व पाणी सल्ला, प्रतवारी आणि बाजारभाव PWA अ‍ॅप",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFFFFF",
+  "theme_color": "#1B5E20",
+  "lang": "mr-IN",
+  "categories": ["agriculture", "productivity", "weather"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

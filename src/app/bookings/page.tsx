@@ -1,0 +1,1350 @@
+"use client";
+
+import React, { useEffect, useState, useCallback } from "react";
+import {
+  MapPin,
+  CheckCircle2,
+  X,
+  Search,
+  Plus,
+  Loader2,
+  Phone,
+  BadgeCheck,
+  Navigation,
+  AlertTriangle,
+  Store,
+  MessageCircle,
+  Trash2,
+} from "lucide-react";
+import PageHeader from "@/components/PageHeader";
+import SupabaseAuthBox from "@/components/SupabaseAuthBox";
+import { BOOKING_CATEGORIES } from "@/data/bookings";
+import { useKisan } from "@/context/KisanContext";
+
+interface ProviderRow {
+  id: string;
+  user_id?: string | null;
+  type: "tractor" | "drone" | "harvester" | "labor_team";
+  name: string;
+  owner_name: string;
+  phone: string;
+  village: string;
+  district: string;
+  lat: number;
+  lng: number;
+  distanceKm: number | null;
+  rate: number;
+  rate_unit: "per_day" | "per_acre" | "per_hour" | "per_person";
+  available: boolean;
+  verified: boolean;
+}
+
+interface ShopProductRow {
+  id: string;
+  name: string;
+  technical_name: string;
+  type: string;
+  pack_size: string;
+  price: number;
+  in_stock: boolean;
+}
+
+interface AgroShopRow {
+  id: string;
+  shop_name: string;
+  owner_name: string;
+  phone: string;
+  whatsapp?: string;
+  village: string;
+  district: string;
+  lat: number;
+  lng: number;
+  distanceKm: number | null;
+  verified: boolean;
+  isOsmUnverified?: boolean;
+  listingNote?: string;
+  products: ShopProductRow[];
+}
+
+interface CatalogProduct {
+  id: string;
+  name: string;
+  technical_name: string;
+  type: "organic" | "chemical";
+  pack_size: string;
+}
+
+interface RegItemRow {
+  isCustom: boolean;
+  categoryTag: "medicine" | "organic" | "fertilizer" | "tool";
+  product_id: string;
+  name: string;
+  technical_name: string;
+  pack_size: string;
+  price: string;
+  in_stock: boolean;
+}
+
+interface BookingRow {
+  id: string;
+  booking_code: string;
+  provider_id: string;
+  farmer_name: string;
+  farmer_phone: string;
+  village: string;
+  booking_date: string;
+  acres: number;
+  estimated_amount: number;
+  status: string;
+  providers?: ProviderRow;
+}
+
+interface OrderRow {
+  id: string;
+  order_code: string;
+  farmer_name: string;
+  village: string;
+  total_amount: number;
+  delivery_mode: string;
+  status: string;
+  agro_shops?: { shop_name: string };
+}
+
+function emptyShopItemRow(): RegItemRow {
+  return {
+    isCustom: false,
+    categoryTag: "medicine",
+    product_id: "",
+    name: "",
+    technical_name: "",
+    pack_size: "500 g",
+    price: "",
+    in_stock: true,
+  };
+}
+
+export default function BookingsPage() {
+  const { location, farmerName, accessToken, t, language } = useKisan();
+
+  const [selectedCat, setSelectedCat] = useState("all");
+  const [availableOnly, setAvailableOnly] = useState(true);
+  const [search, setSearch] = useState("");
+  const [providers, setProviders] = useState<ProviderRow[]>([]);
+  const [shops, setShops] = useState<AgroShopRow[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sourceInfo, setSourceInfo] = useState("");
+
+  const [myBookings, setMyBookings] = useState<BookingRow[]>([]);
+  const [myOrders, setMyOrders] = useState<OrderRow[]>([]);
+
+  const [modalProvider, setModalProvider] = useState<ProviderRow | null>(null);
+  const [bookingDate, setBookingDate] = useState(
+    new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+  );
+  const [acres, setAcres] = useState(1);
+  const [bookPhone, setBookPhone] = useState("");
+  const [bookVillage, setBookVillage] = useState(location?.name || "");
+  const [bookingBusy, setBookingBusy] = useState(false);
+  const [bookingError, setBookingError] = useState<string | null>(null);
+  const [confirmedCode, setConfirmedCode] = useState<string | null>(null);
+
+  // Unified Add Modal: Tractor / Drone / Harvester / Labor Crew / Krushi Seva Kendra
+  const [listModalOpen, setListModalOpen] = useState(false);
+  const [listBusy, setListBusy] = useState(false);
+  const [listError, setListError] = useState<string | null>(null);
+  const [pType, setPType] = useState<
+    "tractor" | "drone" | "harvester" | "labor_team" | "agro"
+  >("tractor");
+  const [pName, setPName] = useState("");
+  const [pSpecs, setPSpecs] = useState("");
+  const [pServices, setPServices] = useState<string[]>([]);
+  const [pOwner, setPOwner] = useState("");
+  const [pPhone, setPPhone] = useState("");
+  const [pVillage, setPVillage] = useState("");
+  const [pDistrict, setPDistrict] = useState("");
+  const [pRate, setPRate] = useState("");
+  const [pUnit, setPUnit] = useState<
+    "per_acre" | "per_day" | "per_hour" | "per_person"
+  >("per_acre");
+  const [pAvailable, setPAvailable] = useState(true);
+  const [pLat, setPLat] = useState(location?.lat ? String(location.lat) : "");
+  const [pLng, setPLng] = useState(location?.lon ? String(location.lon) : "");
+
+  // Extra fields when registering Krushi Seva Kendra inside /bookings
+  const [shopAddress, setShopAddress] = useState("");
+  const [shopTaluka, setShopTaluka] = useState("");
+  const [shopLicense, setShopLicense] = useState("");
+  const [catalog, setCatalog] = useState<CatalogProduct[]>([]);
+  const [shopItems, setShopItems] = useState<RegItemRow[]>([emptyShopItemRow()]);
+
+  const formatRateUnit = (unit: ProviderRow["rate_unit"]) => {
+    if (unit === "per_acre") return t.perAcreLabel;
+    if (unit === "per_day") return t.perDayLabel;
+    if (unit === "per_hour") return t.perHourLabel;
+    return t.perPersonLabel;
+  };
+
+  const formatTypeLabel = (type: ProviderRow["type"]) => {
+    if (type === "tractor") return t.tractorOption;
+    if (type === "drone") return t.droneOption;
+    if (type === "harvester") return t.harvesterOption;
+    return t.laborOption;
+  };
+
+  const loadListings = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const provParams = new URLSearchParams();
+      if (selectedCat !== "all" && selectedCat !== "agro") {
+        provParams.set("type", selectedCat);
+      }
+      if (availableOnly) provParams.set("availableOnly", "true");
+      if (location?.lat && location?.lon) {
+        provParams.set("lat", String(location.lat));
+        provParams.set("lng", String(location.lon));
+      }
+
+      const shopParams = new URLSearchParams({ includeOsm: "false" });
+      if (location?.lat && location?.lon) {
+        shopParams.set("lat", String(location.lat));
+        shopParams.set("lng", String(location.lon));
+      }
+
+      const [provRes, shopsRes] = await Promise.all([
+        selectedCat === "agro"
+          ? Promise.resolve(null)
+          : fetch(`/api/providers?${provParams.toString()}`, {
+              headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+            }),
+        selectedCat === "all" || selectedCat === "agro"
+          ? fetch(`/api/shops?${shopParams.toString()}`, {
+              headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+            })
+          : Promise.resolve(null),
+      ]);
+
+      if (provRes) {
+        const provJson = await provRes.json();
+        if (!provRes.ok) throw new Error(provJson?.error || `Error (${provRes.status})`);
+        setProviders(Array.isArray(provJson.providers) ? provJson.providers : []);
+        setSourceInfo(`${provJson.source} • ${new Date(provJson.updated_at).toLocaleTimeString()}`);
+      } else {
+        setProviders([]);
+      }
+
+      if (shopsRes) {
+        const shopsJson = await shopsRes.json();
+        if (shopsRes.ok && Array.isArray(shopsJson.shops)) {
+          setShops(shopsJson.shops);
+          if (!provRes) {
+            setSourceInfo(
+              `${shopsJson.source} • ${new Date(shopsJson.updated_at).toLocaleTimeString()}`
+            );
+          }
+        }
+      } else {
+        setShops([]);
+      }
+    } catch (err) {
+      setProviders([]);
+      setShops([]);
+      setError(err instanceof Error ? err.message : "Failed to load");
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedCat, availableOnly, location, accessToken]);
+
+  const loadMyRecords = useCallback(async () => {
+    if (accessToken) {
+      try {
+        const [bkRes, ordRes] = await Promise.all([
+          fetch("/api/bookings", { headers: { Authorization: `Bearer ${accessToken}` } }),
+          fetch("/api/orders", { headers: { Authorization: `Bearer ${accessToken}` } }),
+        ]);
+        const bkJson = await bkRes.json();
+        const ordJson = await ordRes.json();
+        if (bkRes.ok && Array.isArray(bkJson.bookings)) setMyBookings(bkJson.bookings);
+        if (ordRes.ok && Array.isArray(ordJson.orders)) setMyOrders(ordJson.orders);
+      } catch {}
+    } else {
+      try {
+        const cachedBk = localStorage.getItem("kisan_bookings_cache_v2");
+        if (cachedBk) setMyBookings(JSON.parse(cachedBk));
+        const cachedOrd = localStorage.getItem("kisan_orders_cache_v2");
+        if (cachedOrd) setMyOrders(JSON.parse(cachedOrd));
+      } catch {}
+    }
+  }, [accessToken]);
+
+  useEffect(() => {
+    loadListings();
+  }, [loadListings]);
+
+  useEffect(() => {
+    loadMyRecords();
+  }, [loadMyRecords]);
+
+  useEffect(() => {
+    if (!listModalOpen || pType !== "agro" || catalog.length > 0) return;
+    fetch("/api/shop-products")
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d?.catalog)) setCatalog(d.catalog);
+      })
+      .catch(() => {});
+  }, [listModalOpen, pType, catalog.length]);
+
+  const qLower = search.trim().toLowerCase();
+  const filteredProviders = providers.filter((p) => {
+    if (!qLower) return true;
+    return (
+      p.name.toLowerCase().includes(qLower) ||
+      p.owner_name.toLowerCase().includes(qLower) ||
+      p.village.toLowerCase().includes(qLower)
+    );
+  });
+
+  const filteredShops = shops.filter((s) => {
+    if (!qLower) return true;
+    return (
+      s.shop_name.toLowerCase().includes(qLower) ||
+      s.owner_name.toLowerCase().includes(qLower) ||
+      s.village.toLowerCase().includes(qLower) ||
+      (s.products || []).some((pr) => pr.name.toLowerCase().includes(qLower))
+    );
+  });
+
+  const handleConfirmBooking = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!modalProvider) return;
+    setBookingBusy(true);
+    setBookingError(null);
+    try {
+      const res = await fetch("/api/bookings", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
+        body: JSON.stringify({
+          provider_id: modalProvider.id,
+          farmer_name: farmerName,
+          farmer_phone: bookPhone.trim(),
+          village: bookVillage.trim() || location?.name || "",
+          booking_date: bookingDate,
+          acres,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || "Booking failed");
+
+      setMyBookings((prev) => {
+        const next = [json.booking, ...prev];
+        try {
+          localStorage.setItem("kisan_bookings_cache_v2", JSON.stringify(next.slice(0, 20)));
+        } catch {}
+        return next;
+      });
+      setModalProvider(null);
+      setConfirmedCode(json.booking.booking_code);
+      setTimeout(() => setConfirmedCode(null), 5000);
+    } catch (err) {
+      setBookingError(err instanceof Error ? err.message : "Booking failed");
+    } finally {
+      setBookingBusy(false);
+    }
+  };
+
+  const handleSubmitListing = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setListBusy(true);
+    setListError(null);
+    try {
+      const latNum = Number(pLat || location?.lat);
+      const lngNum = Number(pLng || location?.lon);
+
+      if (pType === "agro") {
+        const preparedProducts = shopItems
+          .filter(
+            (item) =>
+              Number(item.price) > 0 &&
+              (item.product_id || (item.name.trim() && item.technical_name.trim()))
+          )
+          .map((item) => {
+            const prefix =
+              item.categoryTag === "tool"
+                ? `[${t.itemCategoryTool}] `
+                : item.categoryTag === "fertilizer"
+                ? `[${t.itemCategoryFertilizer}] `
+                : "";
+            return {
+              product_id: item.isCustom ? "" : item.product_id,
+              name: item.isCustom ? `${prefix}${item.name.trim()}` : item.name.trim(),
+              technical_name: item.technical_name.trim(),
+              type: item.categoryTag === "organic" ? "organic" : "chemical",
+              pack_size: item.pack_size.trim() || "1 Pack",
+              price: Number(item.price),
+              in_stock: item.in_stock,
+            };
+          });
+
+        const res = await fetch("/api/shops", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          },
+          body: JSON.stringify({
+            shop_name: pName.trim(),
+            owner_name: pOwner.trim(),
+            phone: pPhone.trim(),
+            address: shopAddress.trim() || pVillage.trim(),
+            village: pVillage.trim(),
+            taluka: shopTaluka.trim(),
+            district: pDistrict.trim() || location?.district || pVillage.trim(),
+            lat: latNum,
+            lng: lngNum,
+            license_no: shopLicense.trim(),
+            products: preparedProducts,
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json?.error || "Failed to register shop");
+      } else {
+        const res = await fetch("/api/providers", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          },
+          body: JSON.stringify({
+            type: pType,
+            name: pName.trim(),
+            specs: pSpecs.trim(),
+            services: pServices,
+            owner_name: pOwner.trim(),
+            phone: pPhone.trim(),
+            village: pVillage.trim(),
+            district: pDistrict.trim() || location?.district || pVillage.trim(),
+            lat: latNum,
+            lng: lngNum,
+            rate: Number(pRate),
+            rate_unit: pUnit,
+            available: pAvailable,
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json?.error || "Failed to list provider");
+      }
+
+      setListModalOpen(false);
+      setPName("");
+      setPSpecs("");
+      setPServices([]);
+      setPOwner("");
+      setPPhone("");
+      setPVillage("");
+      setPDistrict("");
+      setPRate("");
+      setShopAddress("");
+      setShopTaluka("");
+      setShopLicense("");
+      setShopItems([emptyShopItemRow()]);
+      await loadListings();
+    } catch (err) {
+      setListError(err instanceof Error ? err.message : "Failed to save listing");
+    } finally {
+      setListBusy(false);
+    }
+  };
+
+  const handleBookingStatus = async (id: string, status: string) => {
+    try {
+      const res = await fetch("/api/bookings", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
+        body: JSON.stringify({ id, status }),
+      });
+      const json = await res.json();
+      if (res.ok && json.booking) {
+        setMyBookings((prev) => prev.map((b) => (b.id === id ? json.booking : b)));
+      }
+    } catch {}
+  };
+
+  const getTagOptions = () => {
+    if (pType === "tractor") {
+      return [
+        t.implRotavator,
+        t.implPlough,
+        t.implCultivator,
+        t.implSeedDrill,
+        t.implTrolley,
+        t.implDriverFuel,
+      ];
+    }
+    if (pType === "drone") {
+      return [t.capCertifiedPilot, t.capPesticideSpray, t.capNanoUrea, t.capBattery];
+    }
+    if (pType === "harvester") {
+      return [t.harvSoybean, t.harvWheat, t.harvPaddy, t.harvCleanGrain];
+    }
+    return [t.workWeeding, t.workHarvesting, t.workTransplanting, t.workSpraying];
+  };
+
+  return (
+    <div className="bg-white dark:bg-[#0B120E]">
+      <PageHeader
+        title={t.bookingsTitle}
+        subtitle={t.bookingsSubtitle}
+        rightSlot={
+          <button
+            onClick={() => {
+              setPLat(location?.lat ? String(location.lat) : "");
+              setPLng(location?.lon ? String(location.lon) : "");
+              setListModalOpen(true);
+            }}
+            className="inline-flex items-center gap-1 rounded-full bg-[#8BC34A] px-3 py-1.5 text-[11px] font-extrabold text-[#0B120E]"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            {t.addBtn}
+          </button>
+        }
+      />
+
+      <div className="space-y-4 px-4 pt-4">
+        <SupabaseAuthBox compact />
+
+        {confirmedCode && (
+          <div className="flex items-center gap-2 rounded-2xl border border-[#8BC34A] bg-[#E8F5E9] p-3 text-xs font-extrabold text-[#1B5E20] dark:border-[#2E7D32] dark:bg-[#16221B] dark:text-[#8BC34A]">
+            <CheckCircle2 className="h-5 w-5 shrink-0" />
+            <span>
+              {t.bookingConfirmedMsg}: {confirmedCode}
+            </span>
+          </div>
+        )}
+
+        {/* Active Supabase Bookings */}
+        {myBookings.length > 0 && (
+          <div className="rounded-[22px] border border-[#A5D6A7] bg-[#F1F8E9] p-3.5 dark:border-[#26382E] dark:bg-[#16221B]">
+            <p className="text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+              {t.activeBookings} ({myBookings.length})
+            </p>
+            <div className="mt-2 space-y-2">
+              {myBookings.map((bk) => (
+                <div
+                  key={bk.id}
+                  className="rounded-xl bg-white p-2.5 text-xs shadow-sm dark:bg-[#0B120E]"
+                >
+                  <div className="flex items-center justify-between font-bold">
+                    <span>{bk.providers?.name || bk.booking_code}</span>
+                    <span className="uppercase text-[#1B5E20] dark:text-[#8BC34A]">
+                      {bk.status}
+                    </span>
+                  </div>
+                  <p className="text-[10.5px] text-gray-500">
+                    {bk.booking_code} • {bk.booking_date} • {bk.acres} • ₹{bk.estimated_amount}
+                  </p>
+                  {bk.status === "pending" && (
+                    <div className="mt-2 flex gap-2">
+                      <button
+                        onClick={() => handleBookingStatus(bk.id, "accepted")}
+                        className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[10px] font-bold text-white"
+                      >
+                        {t.acceptBtn}
+                      </button>
+                      <button
+                        onClick={() => handleBookingStatus(bk.id, "cancelled")}
+                        className="rounded-lg bg-rose-600 px-2.5 py-1 text-[10px] font-bold text-white"
+                      >
+                        {t.cancelBtn}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Active Medicine Orders */}
+        {myOrders.length > 0 && (
+          <div className="rounded-[22px] border border-[#A5D6A7] bg-[#E8F5E9]/70 p-3.5 dark:border-[#26382E] dark:bg-[#16221B]">
+            <p className="text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+              {t.medOrdersHeading} ({myOrders.length})
+            </p>
+            <div className="mt-2 space-y-2">
+              {myOrders.map((ord) => (
+                <div
+                  key={ord.id}
+                  className="flex items-center justify-between rounded-xl bg-white p-2.5 text-xs shadow-sm dark:bg-[#0B120E]"
+                >
+                  <div>
+                    <p className="font-bold">
+                      {ord.order_code} • {ord.agro_shops?.shop_name || t.agroShopOption}
+                    </p>
+                    <p className="text-[10.5px] text-gray-500">
+                      ₹{ord.total_amount} • {ord.delivery_mode}
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                    {ord.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <button
+          onClick={() => {
+            setPLat(location?.lat ? String(location.lat) : "");
+            setPLng(location?.lon ? String(location.lon) : "");
+            setListModalOpen(true);
+          }}
+          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#8BC34A] bg-[#F1F8E9] py-2.5 text-xs font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
+        >
+          <Plus className="h-4 w-4" />
+          {t.listMachineBtn} / {t.agroShopOption}
+        </button>
+
+        {/* Search + Filter */}
+        <div className="flex items-center gap-2 rounded-2xl bg-[#F5F7F5] px-3.5 py-2.5 dark:border dark:border-[#26382E] dark:bg-[#16221B]">
+          <Search className="h-4 w-4 text-gray-500" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t.searchBookings}
+            className="w-full bg-transparent text-xs font-medium focus:outline-none"
+          />
+          <label className="flex shrink-0 items-center gap-1 text-[10.5px] font-bold">
+            <input
+              type="checkbox"
+              checked={availableOnly}
+              onChange={(e) => setAvailableOnly(e.target.checked)}
+            />
+            {t.availableLabel}
+          </label>
+        </div>
+
+        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+          {BOOKING_CATEGORIES.map((cat) => {
+            const label = cat.labels[language as keyof typeof cat.labels] || cat.labels.en;
+            return (
+              <button
+                key={cat.id}
+                onClick={() => setSelectedCat(cat.id)}
+                className={`shrink-0 rounded-full px-3.5 py-2 text-xs font-bold ${
+                  selectedCat === cat.id
+                    ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                    : "bg-[#F5F7F5] text-gray-700 dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-gray-200"
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+
+        {sourceInfo && (
+          <p className="text-[10.5px] font-semibold text-gray-500">
+            {t.sourceLabel}: {sourceInfo}
+          </p>
+        )}
+
+        {error && (
+          <div className="flex items-center gap-2 rounded-2xl bg-rose-50 p-3 text-xs font-bold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {loading ? (
+          <div className="flex items-center justify-center gap-2 p-8 text-xs font-bold">
+            <Loader2 className="h-5 w-5 animate-spin text-[#1B5E20]" />
+            <span>{t.loadingProvidersLabel}</span>
+          </div>
+        ) : filteredProviders.length === 0 && filteredShops.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-[#A5D6A7] bg-[#F5F7F5] p-6 text-center text-xs font-bold text-gray-500 dark:border-[#26382E] dark:bg-[#16221B]">
+            {t.noDataYet}
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {/* Machinery & Labor Providers */}
+            {filteredProviders.map((prov) => (
+              <div
+                key={prov.id}
+                className="overflow-hidden rounded-[22px] border border-[#DCE8D8] bg-white shadow-card dark:border-[#26382E] dark:bg-[#16221B]"
+              >
+                <div className="p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[10px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                      {formatTypeLabel(prov.type)}
+                    </span>
+                    {prov.verified && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[10px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                        <BadgeCheck className="h-3 w-3" />
+                        {t.verifiedBadge}
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="mt-1.5 text-sm font-extrabold">{prov.name}</h3>
+                  <p className="text-xs text-gray-500">
+                    {prov.owner_name} • {prov.village}
+                    {prov.district ? `, ${prov.district}` : ""}
+                  </p>
+                  <div className="mt-2 flex items-center gap-3 text-[11px] font-bold">
+                    {prov.distanceKm !== null && (
+                      <span className="inline-flex items-center gap-1 text-[#1B5E20] dark:text-[#8BC34A]">
+                        <MapPin className="h-3.5 w-3.5" />
+                        {prov.distanceKm} km
+                      </span>
+                    )}
+                    <a
+                      href={`tel:+91${prov.phone}`}
+                      className="inline-flex items-center gap-1 text-[#2E7D32] dark:text-[#8BC34A]"
+                    >
+                      <Phone className="h-3.5 w-3.5" />
+                      {prov.phone}
+                    </a>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between bg-gradient-to-r from-[#2E7D32] to-[#1B5E20] px-4 py-2.5 text-white dark:from-[#101A14] dark:to-[#101A14]">
+                  <div>
+                    <span className="text-[10px] text-[#DCEDC8]">{t.rateLabel}</span>
+                    <p className="text-sm font-extrabold">
+                      ₹{prov.rate} / {formatRateUnit(prov.rate_unit)}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setBookVillage(location?.name || "");
+                      setModalProvider(prov);
+                    }}
+                    className="rounded-full bg-[#8BC34A] px-4 py-1.5 text-xs font-extrabold text-[#0B120E]"
+                  >
+                    {t.bookNow}
+                  </button>
+                </div>
+              </div>
+            ))}
+
+            {/* Registered Krushi Seva Kendra Shops */}
+            {filteredShops.map((shop) => {
+              const mapUrl = `https://www.google.com/maps/search/?api=1&query=${shop.lat},${shop.lng}`;
+              return (
+                <div
+                  key={shop.id}
+                  className="overflow-hidden rounded-[22px] border border-[#DCE8D8] bg-white p-3.5 shadow-card dark:border-[#26382E] dark:bg-[#16221B]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[10px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                      <Store className="h-3 w-3" />
+                      {t.agroShopOption}
+                    </span>
+                    {shop.verified && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[10px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                        <BadgeCheck className="h-3 w-3" />
+                        {t.verifiedBadge}
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="mt-1.5 text-sm font-extrabold">{shop.shop_name}</h3>
+                  <p className="text-xs text-gray-500">
+                    {shop.owner_name} • {shop.village}
+                    {shop.district ? `, ${shop.district}` : ""}
+                  </p>
+                  {shop.distanceKm !== null && (
+                    <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-[#1B5E20] dark:text-[#8BC34A]">
+                      <MapPin className="h-3.5 w-3.5" />
+                      {shop.distanceKm} km
+                    </p>
+                  )}
+
+                  {Array.isArray(shop.products) && shop.products.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {shop.products.slice(0, 6).map((prod) => (
+                        <span
+                          key={prod.id}
+                          className="rounded-lg border border-[#DCE8D8] bg-[#F5F7F5] px-2 py-0.5 text-[10px] font-bold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
+                        >
+                          💊 {prod.name} • ₹{prod.price}/{prod.pack_size}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {shop.phone && (
+                      <a
+                        href={`tel:+91${shop.phone}`}
+                        className="flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#2E7D32] bg-[#F5F7F5] py-2 text-[11px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
+                      >
+                        <Phone className="h-3.5 w-3.5" />
+                        {t.callNowBtn}
+                      </a>
+                    )}
+                    {shop.whatsapp && (
+                      <a
+                        href={`https://wa.me/91${shop.whatsapp}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#25D366] py-2 text-[11px] font-extrabold text-white"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        {t.orderWhatsAppBtn}
+                      </a>
+                    )}
+                    <a
+                      href={mapUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-center gap-1 rounded-xl bg-[#F5F7F5] px-3 py-2 text-[11px] font-extrabold dark:bg-[#0B120E]"
+                    >
+                      <MapPin className="h-3.5 w-3.5" />
+                      {t.directionsBtn}
+                    </a>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* BOOKING MODAL */}
+      {modalProvider && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center">
+          <form
+            onSubmit={handleConfirmBooking}
+            className="w-full max-w-md rounded-t-[28px] bg-white p-5 dark:border dark:border-[#26382E] dark:bg-[#16221B] sm:rounded-[28px]"
+          >
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="text-base font-extrabold">{modalProvider.name}</h3>
+                <p className="text-xs text-gray-500">
+                  ₹{modalProvider.rate} / {formatRateUnit(modalProvider.rate_unit)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalProvider(null)}
+                className="rounded-full bg-gray-100 p-2 dark:bg-[#0B120E]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-3 space-y-2.5">
+              <input
+                type="date"
+                required
+                value={bookingDate}
+                onChange={(e) => setBookingDate(e.target.value)}
+                className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+              />
+              <input
+                type="number"
+                min="1"
+                step="0.5"
+                required
+                value={acres}
+                onChange={(e) => setAcres(Number(e.target.value))}
+                placeholder={
+                  modalProvider.rate_unit === "per_person"
+                    ? t.numberOfPersonsLabel
+                    : t.acresHoursDaysLabel
+                }
+                className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+              />
+              <input
+                type="tel"
+                required
+                value={bookPhone}
+                onChange={(e) => setBookPhone(e.target.value)}
+                placeholder={`${t.mobileLabel} (10)`}
+                className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+              />
+              <input
+                type="text"
+                required
+                value={bookVillage}
+                onChange={(e) => setBookVillage(e.target.value)}
+                placeholder={t.farmAddress}
+                className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+              />
+
+              {bookingError && <p className="text-xs font-bold text-rose-600">{bookingError}</p>}
+
+              <div className="flex items-center justify-between rounded-xl bg-[#E8F5E9] p-3 text-xs font-extrabold text-[#1B5E20] dark:bg-[#0B120E] dark:text-[#8BC34A]">
+                <span>{t.totalPayable}</span>
+                <span>₹{modalProvider.rate * acres}</span>
+              </div>
+
+              <button
+                type="submit"
+                disabled={bookingBusy}
+                className="w-full rounded-2xl bg-[#1B5E20] py-3 text-xs font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+              >
+                {bookingBusy ? t.savingLabel : t.confirmBooking}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* UNIFIED LIST MACHINE / LABOR / KRUSHI SEVA KENDRA MODAL */}
+      {listModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center">
+          <form
+            onSubmit={handleSubmitListing}
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-white p-5 dark:border dark:border-[#26382E] dark:bg-[#16221B] sm:rounded-[28px]"
+          >
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="text-base font-extrabold">
+                  {pType === "agro" ? t.registerShopTitle : t.listMachineBtn}
+                </h3>
+                <p className="text-[11px] text-gray-500">{t.savedSupabaseNote}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setListModalOpen(false)}
+                className="rounded-full bg-gray-100 p-2 dark:bg-[#0B120E]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-3 space-y-2.5">
+              <select
+                value={pType}
+                onChange={(e) => {
+                  const val = e.target.value as
+                    | "tractor"
+                    | "drone"
+                    | "harvester"
+                    | "labor_team"
+                    | "agro";
+                  setPType(val);
+                  setPServices([]);
+                }}
+                className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-bold dark:border-[#26382E] dark:bg-[#0B120E]"
+              >
+                <option value="tractor">{t.tractorOption}</option>
+                <option value="drone">{t.droneOption}</option>
+                <option value="harvester">{t.harvesterOption}</option>
+                <option value="labor_team">{t.laborOption}</option>
+                <option value="agro">{t.agroShopOption}</option>
+              </select>
+
+              <input
+                type="text"
+                required
+                value={pName}
+                onChange={(e) => setPName(e.target.value)}
+                placeholder={
+                  pType === "agro"
+                    ? t.shopNameLabel
+                    : pType === "tractor"
+                    ? t.tractorModelPlaceholder
+                    : pType === "drone"
+                    ? t.droneModelPlaceholder
+                    : pType === "harvester"
+                    ? t.harvesterModelPlaceholder
+                    : t.crewNamePlaceholder
+                }
+                className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+              />
+
+              {pType !== "agro" ? (
+                <>
+                  <input
+                    type="text"
+                    value={pSpecs}
+                    onChange={(e) => setPSpecs(e.target.value)}
+                    placeholder={
+                      pType === "tractor"
+                        ? t.hpSpecsPlaceholder
+                        : pType === "drone"
+                        ? t.tankSpecsPlaceholder
+                        : pType === "harvester"
+                        ? t.harvesterSpecsPlaceholder
+                        : t.crewSpecsPlaceholder
+                    }
+                    className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                  />
+
+                  <div className="rounded-xl border border-[#DCE8D8] bg-[#F1F8E9] p-2.5 dark:border-[#26382E] dark:bg-[#0B120E]">
+                    <p className="text-[11px] font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                      {pType === "tractor"
+                        ? t.selectImplementsLabel
+                        : pType === "drone"
+                        ? t.droneCapabilitiesLabel
+                        : pType === "harvester"
+                        ? t.harvesterFeaturesLabel
+                        : t.laborWorkLabel}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {getTagOptions().map((tag) => {
+                        const active = pServices.includes(tag);
+                        return (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() =>
+                              setPServices((prev) =>
+                                prev.includes(tag)
+                                  ? prev.filter((x) => x !== tag)
+                                  : [...prev, tag]
+                              )
+                            }
+                            className={`rounded-full px-2.5 py-1 text-[10.5px] font-bold ${
+                              active
+                                ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                                : "border border-gray-200 bg-white text-gray-700 dark:border-[#26382E] dark:bg-[#16221B] dark:text-gray-300"
+                            }`}
+                          >
+                            {active ? "✓ " : "+ "}
+                            {tag}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <input
+                    type="text"
+                    required
+                    value={shopAddress}
+                    onChange={(e) => setShopAddress(e.target.value)}
+                    placeholder={t.shopAddressLabel}
+                    className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={shopLicense}
+                    onChange={(e) => setShopLicense(e.target.value)}
+                    placeholder={t.licenseNoLabel}
+                    className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                  />
+                </>
+              )}
+
+              <input
+                type="text"
+                required
+                value={pOwner}
+                onChange={(e) => setPOwner(e.target.value)}
+                placeholder={t.ownerNameLabel}
+                className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+              />
+              <input
+                type="tel"
+                required
+                value={pPhone}
+                onChange={(e) => setPPhone(e.target.value)}
+                placeholder={`${t.mobileLabel} (10)`}
+                className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+              />
+
+              <div className={`grid gap-2 ${pType === "agro" ? "grid-cols-3" : "grid-cols-2"}`}>
+                <input
+                  type="text"
+                  required
+                  value={pVillage}
+                  onChange={(e) => setPVillage(e.target.value)}
+                  placeholder={t.cityVillageLabel}
+                  className="rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                />
+                {pType === "agro" && (
+                  <input
+                    type="text"
+                    value={shopTaluka}
+                    onChange={(e) => setShopTaluka(e.target.value)}
+                    placeholder={t.talukaLabel}
+                    className="rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                  />
+                )}
+                <input
+                  type="text"
+                  required
+                  value={pDistrict}
+                  onChange={(e) => setPDistrict(e.target.value)}
+                  placeholder={t.districtOnlyLabel}
+                  className="rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                />
+              </div>
+
+              {pType === "agro" ? (
+                <div className="rounded-2xl border border-[#A5D6A7] bg-[#F1F8E9] p-3 dark:border-[#26382E] dark:bg-[#0B120E]">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                      {t.toolsAndMedsHeading}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShopItems((prev) => [...prev, emptyShopItemRow()])
+                      }
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#1B5E20] px-2.5 py-1 text-[10px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                    >
+                      <Plus className="h-3 w-3" />
+                      {t.addRowBtn}
+                    </button>
+                  </div>
+
+                  <div className="mt-2 space-y-2">
+                    {shopItems.map((row, idx) => (
+                      <div
+                        key={idx}
+                        className="space-y-1.5 rounded-xl border border-[#DCE8D8] bg-white p-2.5 dark:border-[#26382E] dark:bg-[#16221B]"
+                      >
+                        <div className="flex items-center justify-between">
+                          <label className="flex items-center gap-1.5 text-[10.5px] font-bold">
+                            <input
+                              type="checkbox"
+                              checked={row.isCustom}
+                              onChange={(e) =>
+                                setShopItems((prev) =>
+                                  prev.map((r, i) =>
+                                    i === idx
+                                      ? { ...r, isCustom: e.target.checked, product_id: "" }
+                                      : r
+                                  )
+                                )
+                              }
+                            />
+                            {t.customItemLabel}
+                          </label>
+                          {shopItems.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setShopItems((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="text-rose-600"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+
+                        {!row.isCustom ? (
+                          <select
+                            value={row.product_id}
+                            onChange={(e) =>
+                              setShopItems((prev) =>
+                                prev.map((r, i) =>
+                                  i === idx ? { ...r, product_id: e.target.value } : r
+                                )
+                              )
+                            }
+                            className="w-full rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-bold dark:border-[#26382E] dark:bg-[#0B120E]"
+                          >
+                            <option value="">{t.selectCatalogOpt}</option>
+                            {catalog.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.name} ({p.technical_name} • {p.pack_size})
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <div className="space-y-1.5">
+                            <select
+                              value={row.categoryTag}
+                              onChange={(e) =>
+                                setShopItems((prev) =>
+                                  prev.map((r, i) =>
+                                    i === idx
+                                      ? {
+                                          ...r,
+                                          categoryTag: e.target.value as RegItemRow["categoryTag"],
+                                        }
+                                      : r
+                                  )
+                                )
+                              }
+                              className="w-full rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-bold dark:border-[#26382E] dark:bg-[#0B120E]"
+                            >
+                              <option value="medicine">{t.itemCategoryMedicine}</option>
+                              <option value="organic">{t.itemCategoryOrganic}</option>
+                              <option value="fertilizer">{t.itemCategoryFertilizer}</option>
+                              <option value="tool">{t.itemCategoryTool}</option>
+                            </select>
+                            <input
+                              type="text"
+                              value={row.name}
+                              onChange={(e) =>
+                                setShopItems((prev) =>
+                                  prev.map((r, i) =>
+                                    i === idx ? { ...r, name: e.target.value } : r
+                                  )
+                                )
+                              }
+                              placeholder={t.itemNameLabel}
+                              className="w-full rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                            />
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <input
+                                type="text"
+                                value={row.technical_name}
+                                onChange={(e) =>
+                                  setShopItems((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx
+                                        ? { ...r, technical_name: e.target.value }
+                                        : r
+                                    )
+                                  )
+                                }
+                                placeholder={t.technicalOrBrandLabel}
+                                className="rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                              />
+                              <input
+                                type="text"
+                                value={row.pack_size}
+                                onChange={(e) =>
+                                  setShopItems((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx ? { ...r, pack_size: e.target.value } : r
+                                    )
+                                  )
+                                }
+                                placeholder={t.packSizeLabel}
+                                className="rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <input
+                            type="number"
+                            min="1"
+                            value={row.price}
+                            onChange={(e) =>
+                              setShopItems((prev) =>
+                                prev.map((r, i) =>
+                                  i === idx ? { ...r, price: e.target.value } : r
+                                )
+                              )
+                            }
+                            placeholder={t.priceInrLabel}
+                            className="rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                          />
+                          <label className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-bold dark:border-[#26382E] dark:bg-[#0B120E]">
+                            <input
+                              type="checkbox"
+                              checked={row.in_stock}
+                              onChange={(e) =>
+                                setShopItems((prev) =>
+                                  prev.map((r, i) =>
+                                    i === idx ? { ...r, in_stock: e.target.checked } : r
+                                  )
+                                )
+                              }
+                            />
+                            {t.inStockLabel}
+                          </label>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 gap-2">
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={pRate}
+                    onChange={(e) => setPRate(e.target.value)}
+                    placeholder={t.priceInrLabel}
+                    className="rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                  />
+                  <select
+                    value={pUnit}
+                    onChange={(e) =>
+                      setPUnit(
+                        e.target.value as "per_acre" | "per_day" | "per_hour" | "per_person"
+                      )
+                    }
+                    className="rounded-xl border border-gray-200 bg-[#F5F7F5] px-2 py-2 text-xs font-bold dark:border-[#26382E] dark:bg-[#0B120E]"
+                  >
+                    <option value="per_acre">{t.perAcreLabel}</option>
+                    <option value="per_day">{t.perDayLabel}</option>
+                    <option value="per_hour">{t.perHourLabel}</option>
+                    <option value="per_person">{t.perPersonLabel}</option>
+                  </select>
+                  <label className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-[#F5F7F5] px-2.5 py-2 text-[11px] font-bold dark:border-[#26382E] dark:bg-[#0B120E]">
+                    <input
+                      type="checkbox"
+                      checked={pAvailable}
+                      onChange={(e) => setPAvailable(e.target.checked)}
+                    />
+                    {t.availableLabel}
+                  </label>
+                </div>
+              )}
+
+              <div className="grid grid-cols-3 gap-2">
+                <input
+                  type="number"
+                  step="any"
+                  required
+                  value={pLat}
+                  onChange={(e) => setPLat(e.target.value)}
+                  placeholder="GPS Lat"
+                  className="rounded-xl border border-gray-200 bg-[#F5F7F5] px-2.5 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                />
+                <input
+                  type="number"
+                  step="any"
+                  required
+                  value={pLng}
+                  onChange={(e) => setPLng(e.target.value)}
+                  placeholder="GPS Lng"
+                  className="rounded-xl border border-gray-200 bg-[#F5F7F5] px-2.5 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigator.geolocation?.getCurrentPosition((pos) => {
+                      setPLat(pos.coords.latitude.toFixed(6));
+                      setPLng(pos.coords.longitude.toFixed(6));
+                    })
+                  }
+                  className="flex items-center justify-center gap-1 rounded-xl bg-[#E8F5E9] text-[11px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]"
+                >
+                  <Navigation className="h-3.5 w-3.5" />
+                  {t.gpsBtn}
+                </button>
+              </div>
+
+              {listError && <p className="text-xs font-bold text-rose-600">{listError}</p>}
+
+              <button
+                type="submit"
+                disabled={listBusy}
+                className="w-full rounded-2xl bg-[#1B5E20] py-3 text-xs font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+              >
+                {listBusy ? t.savingLabel : t.submitListingBtn}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

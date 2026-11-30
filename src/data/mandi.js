@@ -1,0 +1,135 @@
+/**
+ * Canonical Agmarknet commodity choices (NO fake prices or histories).
+ * Live prices come from `/api/mandi` (data.gov.in + Supabase cache).
+ */
+export const MANDI_COMMODITIES = [
+  {
+    id: "All",
+    agmarknet: "",
+    names: {
+      mr: "सर्व पिके",
+      en: "All Crops",
+      hi: "सभी फसलें",
+      kn: "ಎಲ್ಲಾ ಬೆಳೆಗಳು",
+      bn: "সব ফসল",
+      te: "అన్ని పంటలు",
+      ta: "அனைத்து பயிர்கள்",
+      gu: "બધા પાકો",
+    },
+  },
+  {
+    id: "Onion",
+    agmarknet: "Onion",
+    names: {
+      mr: "कांदा",
+      en: "Onion",
+      hi: "प्याज",
+      kn: "ಈರುಳ್ಳಿ",
+      bn: "পেঁয়াজ",
+      te: "ఉల్లిపాయ",
+      ta: "வெங்காயம்",
+      gu: "ડુંગળી",
+    },
+  },
+  {
+    id: "Tomato",
+    agmarknet: "Tomato",
+    names: {
+      mr: "टोमॅटो",
+      en: "Tomato",
+      hi: "टमाटर",
+      kn: "ಟೊಮೆಟೊ",
+      bn: "টমেটো",
+      te: "టమోటా",
+      ta: "தக்காளி",
+      gu: "ટામેટા",
+    },
+  },
+  {
+    id: "Chilli",
+    agmarknet: "Chilli",
+    altQueries: ["Chilli", "Green Chilli", "Chilli Red"],
+    names: {
+      mr: "मिरची",
+      en: "Chilli",
+      hi: "मिर्च",
+      kn: "ಮೆಣಸಿನಕಾಯಿ",
+      bn: "মরিচ",
+      te: "మిరప",
+      ta: "மிளகாய்",
+      gu: "મરચા",
+    },
+  },
+  {
+    id: "Soyabean",
+    agmarknet: "Soyabean",
+    names: {
+      mr: "सोयाबीन",
+      en: "Soybean",
+      hi: "सोयाबीन",
+      kn: "ಸೋಯಾಬೀನ್",
+      bn: "সয়াবিন",
+      te: "సోయాబీన్",
+      ta: "சோயாபೀன்",
+      gu: "સોયાબીન",
+    },
+  },
+  {
+    id: "Pomegranate",
+    agmarknet: "Pomegranate",
+    names: {
+      mr: "डाळिंब",
+      en: "Pomegranate",
+      hi: "अनार",
+      kn: "ದಾಳಿಂಬೆ",
+      bn: "ডালিম",
+      te: "దానిమ్మ",
+      ta: "மாதுளை",
+      gu: "દાડમ",
+    },
+  },
+  {
+    id: "Turmeric",
+    agmarknet: "Turmeric",
+    names: {
+      mr: "हळद",
+      en: "Turmeric",
+      hi: "हल्दी",
+      kn: "ಅರಿಶಿನ",
+      bn: "হলুদ",
+      te: "పసుపు",
+      ta: "மஞ்சள்",
+      gu: "હળદર",
+    },
+  },
+  {
+    id: "Cotton",
+    agmarknet: "Cotton",
+    names: {
+      mr: "कापूस",
+      en: "Cotton",
+      hi: "कपास",
+      kn: "ಹತ್ತಿ",
+      bn: "তুলা",
+      te: "పత్తి",
+      ta: "பருத்தி",
+      gu: "કપાસ",
+    },
+  },
+  {
+    id: "Wheat",
+    agmarknet: "Wheat",
+    names: {
+      mr: "गहू",
+      en: "Wheat",
+      hi: "गेहूं",
+      kn: "ಗೋಧಿ",
+      bn: "গম",
+      te: "గోధుమ",
+      ta: "கோதுமை",
+      gu: "ઘઉં",
+    },
+  },
+];
+
+export const MANDI_FORECASTS = [];

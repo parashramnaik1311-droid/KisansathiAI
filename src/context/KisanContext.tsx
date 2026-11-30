@@ -1,0 +1,512 @@
+"use client";
+
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useCallback,
+} from "react";
+import type { User, Session } from "@supabase/supabase-js";
+import { getTranslation } from "@/data/translations";
+import { WeatherData } from "@/lib/weatherUtils";
+import { getSupabaseBrowserClient } from "@/lib/supabase";
+
+export interface LocationItem {
+  id: string;
+  name: string;
+  localName?: string;
+  district: string;
+  state?: string;
+  lat: number;
+  lon: number;
+  source: "gps" | "geocoding";
+}
+
+export interface ScanRecord {
+  id: string;
+  cropName?: string;
+  diseaseName: string;
+  diseaseEnglish?: string;
+  severity: string;
+  confidenceLevel: string;
+  thumbnail?: string;
+  isOfflineFallback?: boolean;
+  date: string;
+  engine: string;
+}
+
+export interface GradeCertificate {
+  certificate_code: string;
+  crop: string;
+  grade: "A" | "B" | "C";
+  size_uniformity: string;
+  color_uniformity: string;
+  defects: string[];
+  reason: string;
+  confidence: "high" | "medium" | "low";
+  disclaimer: string;
+  village: string;
+  created_at: string;
+}
+
+export interface MandiRecordSummary {
+  commodity: string;
+  market: string;
+  district: string;
+  state: string;
+  modal_price: number;
+  min_price: number;
+  max_price: number;
+  arrival_date: string;
+  source: string;
+}
+
+interface KisanContextValue {
+  language: string;
+  setLanguage: (lang: string) => void;
+  t: ReturnType<typeof getTranslation>;
+  darkMode: boolean;
+  toggleDarkMode: () => void;
+  location: LocationItem | null;
+  setLocation: (loc: LocationItem) => void;
+  detectGpsLocation: () => void;
+  gpsLoading: boolean;
+  gpsError: string | null;
+  weather: WeatherData | null;
+  weatherLoading: boolean;
+  weatherError: string | null;
+  refreshWeather: (force?: boolean) => void;
+  scanHistory: ScanRecord[];
+  addScanRecord: (record: Omit<ScanRecord, "id" | "date">) => void;
+  certificates: GradeCertificate[];
+  addCertificate: (cert: GradeCertificate) => void;
+  latestMandi: MandiRecordSummary[];
+  setLatestMandi: (rows: MandiRecordSummary[]) => void;
+  favorites: string[];
+  toggleFavorite: (id: string) => void;
+  farmerName: string;
+  customFarmerName: string;
+  setFarmerName: (name: string) => void;
+  supabaseUser: User | null;
+  accessToken: string | null;
+  supabaseConfigured: boolean;
+  signOutSupabase: () => Promise<void>;
+}
+
+const WEATHER_CACHE_TTL_MS = 30 * 60 * 1000;
+const WEATHER_CACHE_KEY = "kisan_weather_cache_v2";
+
+const KisanContext = createContext<KisanContextValue | undefined>(undefined);
+
+export function KisanProvider({ children }: { children: React.ReactNode }) {
+  const [language, setLanguageState] = useState<string>("mr");
+  const [darkMode, setDarkMode] = useState<boolean>(false);
+  const [location, setLocationState] = useState<LocationItem | null>(null);
+  const [weather, setWeather] = useState<WeatherData | null>(null);
+  const [weatherLoading, setWeatherLoading] = useState<boolean>(false);
+  const [weatherError, setWeatherError] = useState<string | null>(null);
+  const [gpsLoading, setGpsLoading] = useState<boolean>(false);
+  const [gpsError, setGpsError] = useState<string | null>(null);
+  const [scanHistory, setScanHistory] = useState<ScanRecord[]>([]);
+  const [certificates, setCertificates] = useState<GradeCertificate[]>([]);
+  const [latestMandi, setLatestMandiState] = useState<MandiRecordSummary[]>([]);
+  const [favorites, setFavorites] = useState<string[]>([]);
+  const [customFarmerName, setCustomFarmerName] = useState<string>("");
+  const [supabaseUser, setSupabaseUser] = useState<User | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [supabaseConfigured, setSupabaseConfigured] = useState<boolean>(false);
+
+  const setLocation = useCallback((loc: LocationItem) => {
+    setLocationState(loc);
+    setGpsError(null);
+    try {
+      localStorage.setItem("kisan_location_v2", JSON.stringify(loc));
+    } catch {}
+  }, []);
+
+  const detectGpsLocation = useCallback(() => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setGpsError("GPS unsupported on this device. Search your village below.");
+      return;
+    }
+    setGpsLoading(true);
+    setGpsError(null);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        let placeName = `GPS (${lat.toFixed(3)}, ${lon.toFixed(3)})`;
+        let district = "";
+        let state = "";
+
+        try {
+          const revRes = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}`,
+            { signal: AbortSignal.timeout(4000) }
+          );
+          if (revRes.ok) {
+            const rev = await revRes.json();
+            const addr = rev.address || {};
+            const village =
+              addr.village ||
+              addr.town ||
+              addr.city ||
+              addr.suburb ||
+              addr.county;
+            district = addr.state_district || addr.county || "";
+            state = addr.state || "";
+            if (village) {
+              placeName = district ? `${village}, ${district}` : village;
+            }
+          }
+        } catch {
+          // Reverse geocoding optional; coordinates remain real
+        }
+
+        setLocation({
+          id: "gps",
+          name: placeName,
+          district,
+          state,
+          lat,
+          lon,
+          source: "gps",
+        });
+        setGpsLoading(false);
+      },
+      (err) => {
+        setGpsLoading(false);
+        setGpsError(
+          err.code === 1
+            ? "GPS permission denied. Please search your village or district."
+            : "Unable to get GPS fix. Please search your village or district."
+        );
+      },
+      { enableHighAccuracy: false, timeout: 8000 }
+    );
+  }, [setLocation]);
+
+  useEffect(() => {
+    let hasSavedLocation = false;
+    try {
+      const savedLang = localStorage.getItem("kisan_lang");
+      if (savedLang) setLanguageState(savedLang);
+
+      const savedTheme = localStorage.getItem("kisan_theme");
+      if (savedTheme === "dark") {
+        setDarkMode(true);
+        document.documentElement.classList.add("dark");
+      }
+
+      const savedLoc = localStorage.getItem("kisan_location_v2");
+      if (savedLoc) {
+        setLocationState(JSON.parse(savedLoc));
+        hasSavedLocation = true;
+      }
+
+      const cachedWeatherRaw = localStorage.getItem(WEATHER_CACHE_KEY);
+      if (cachedWeatherRaw) {
+        const parsed = JSON.parse(cachedWeatherRaw);
+        if (parsed?.data) {
+          setWeather({ ...parsed.data, isCached: true });
+        }
+      }
+
+      const savedScans = localStorage.getItem("kisan_scans");
+      if (savedScans) setScanHistory(JSON.parse(savedScans));
+
+      const savedCerts = localStorage.getItem("kisan_certs_v2");
+      if (savedCerts) setCertificates(JSON.parse(savedCerts));
+
+      const savedMandi = localStorage.getItem("kisan_latest_mandi_v2");
+      if (savedMandi) setLatestMandiState(JSON.parse(savedMandi));
+
+      const savedFavs = localStorage.getItem("kisan_favs");
+      if (savedFavs) setFavorites(JSON.parse(savedFavs));
+
+      const savedName = localStorage.getItem("kisan_farmer_name");
+      if (savedName) setCustomFarmerName(savedName);
+    } catch {}
+
+    if (!hasSavedLocation) {
+      detectGpsLocation();
+    }
+
+    if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker
+        .register("/sw.js")
+        .then((reg) => reg.update().catch(() => {}))
+        .catch(() => {});
+    }
+
+    const sb = getSupabaseBrowserClient();
+    if (sb) {
+      setSupabaseConfigured(true);
+      sb.auth.getSession().then(({ data }: { data: { session: Session | null } }) => {
+        setSupabaseUser(data?.session?.user || null);
+        setAccessToken(data?.session?.access_token || null);
+      });
+      const { data: authSub } = sb.auth.onAuthStateChange(
+        (_evt: string, session: Session | null) => {
+          setSupabaseUser(session?.user || null);
+          setAccessToken(session?.access_token || null);
+        }
+      );
+      return () => {
+        authSub?.subscription?.unsubscribe();
+      };
+    }
+  }, [detectGpsLocation]);
+
+  const fetchWeather = useCallback(
+    async (lat: number, lon: number, force = false) => {
+      try {
+        if (!force) {
+          const cachedRaw = localStorage.getItem(WEATHER_CACHE_KEY);
+          if (cachedRaw) {
+            const cached = JSON.parse(cachedRaw);
+            const sameSpot =
+              Math.abs(Number(cached.lat) - lat) < 0.02 &&
+              Math.abs(Number(cached.lon) - lon) < 0.02;
+            const fresh = Date.now() - Number(cached.fetchedAt || 0) < WEATHER_CACHE_TTL_MS;
+            if (sameSpot && fresh && cached.data) {
+              setWeather({ ...cached.data, isCached: false });
+              setWeatherError(null);
+              return;
+            }
+          }
+        }
+      } catch {}
+
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        setWeatherError("Network offline. Showing last cached weather if available.");
+        return;
+      }
+
+      setWeatherLoading(true);
+      setWeatherError(null);
+      try {
+        const url =
+          `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
+          `&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation,weather_code` +
+          `&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,wind_speed_10m,soil_moisture_0_to_1cm,et0_fao_evapotranspiration` +
+          `&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,et0_fao_evapotranspiration,weather_code` +
+          `&timezone=Asia%2FKolkata&forecast_days=7`;
+
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`Open-Meteo HTTP ${res.status}`);
+        const data = await res.json();
+
+        const current = data.current || {};
+        const hourlyRaw = data.hourly || {};
+        const dailyRaw = data.daily || {};
+
+        const hourly = (hourlyRaw.time || []).slice(0, 24).map((t: string, i: number) => ({
+          time: t,
+          temperature: hourlyRaw.temperature_2m?.[i] ?? null,
+          humidity: hourlyRaw.relative_humidity_2m?.[i] ?? null,
+          rainProb: hourlyRaw.precipitation_probability?.[i] ?? null,
+          precipitation: hourlyRaw.precipitation?.[i] ?? null,
+          windSpeed: hourlyRaw.wind_speed_10m?.[i] ?? null,
+          soilMoisture: hourlyRaw.soil_moisture_0_to_1cm?.[i] ?? null,
+          et0: hourlyRaw.et0_fao_evapotranspiration?.[i] ?? null,
+        }));
+
+        const daily = (dailyRaw.time || []).map((t: string, i: number) => ({
+          date: t,
+          tempMax:
+            dailyRaw.temperature_2m_max?.[i] !== undefined
+              ? Math.round(dailyRaw.temperature_2m_max[i])
+              : null,
+          tempMin:
+            dailyRaw.temperature_2m_min?.[i] !== undefined
+              ? Math.round(dailyRaw.temperature_2m_min[i])
+              : null,
+          rainProb:
+            dailyRaw.precipitation_probability_max?.[i] !== undefined
+              ? Math.round(dailyRaw.precipitation_probability_max[i])
+              : null,
+          rainSum: dailyRaw.precipitation_sum?.[i] ?? null,
+          et0: dailyRaw.et0_fao_evapotranspiration?.[i] ?? null,
+          weatherCode: dailyRaw.weather_code?.[i] ?? null,
+        }));
+
+        const nowIso = new Date().toISOString();
+        const freshWeather: WeatherData = {
+          temperature: Math.round(Number(current.temperature_2m ?? 0)),
+          humidity: Math.round(Number(current.relative_humidity_2m ?? 0)),
+          windSpeed: Math.round(Number(current.wind_speed_10m ?? 0)),
+          precipitation: Number(current.precipitation ?? 0),
+          weatherCode: Number(current.weather_code ?? 0),
+          rainProbability: Number(daily[0]?.rainProb ?? 0),
+          tempMax: Number(daily[0]?.tempMax ?? Math.round(Number(current.temperature_2m ?? 0))),
+          tempMin: Number(daily[0]?.tempMin ?? Math.round(Number(current.temperature_2m ?? 0))),
+          soilMoisture: hourly[0]?.soilMoisture ?? null,
+          et0Today: daily[0]?.et0 ?? hourly[0]?.et0 ?? null,
+          hourly,
+          daily,
+          source: "Open-Meteo",
+          updatedAtIso: nowIso,
+          updatedAt: new Date().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+          isCached: false,
+        };
+
+        setWeather(freshWeather);
+        try {
+          localStorage.setItem(
+            WEATHER_CACHE_KEY,
+            JSON.stringify({
+              lat,
+              lon,
+              fetchedAt: Date.now(),
+              data: freshWeather,
+            })
+          );
+        } catch {}
+      } catch (err) {
+        setWeatherError(
+          err instanceof Error ? err.message : "Failed to fetch Open-Meteo forecast"
+        );
+        setWeather((prev) => (prev ? { ...prev, isCached: true } : null));
+      } finally {
+        setWeatherLoading(false);
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (location) {
+      fetchWeather(location.lat, location.lon, false);
+    }
+  }, [location, fetchWeather]);
+
+  const setLanguage = useCallback((lang: string) => {
+    setLanguageState(lang);
+    try {
+      localStorage.setItem("kisan_lang", lang);
+    } catch {}
+  }, []);
+
+  const toggleDarkMode = useCallback(() => {
+    setDarkMode((prev) => {
+      const next = !prev;
+      if (next) document.documentElement.classList.add("dark");
+      else document.documentElement.classList.remove("dark");
+      try {
+        localStorage.setItem("kisan_theme", next ? "dark" : "light");
+      } catch {}
+      return next;
+    });
+  }, []);
+
+  const addScanRecord = useCallback((record: Omit<ScanRecord, "id" | "date">) => {
+    const item: ScanRecord = {
+      ...record,
+      id: `SC-${Date.now()}`,
+      date: new Date().toISOString(),
+    };
+    setScanHistory((prev) => {
+      const updated = [item, ...prev].slice(0, 20);
+      try {
+        localStorage.setItem("kisan_scans", JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+  }, []);
+
+  const addCertificate = useCallback((cert: GradeCertificate) => {
+    setCertificates((prev) => {
+      const updated = [cert, ...prev].slice(0, 15);
+      try {
+        localStorage.setItem("kisan_certs_v2", JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+  }, []);
+
+  const setLatestMandi = useCallback((rows: MandiRecordSummary[]) => {
+    setLatestMandiState(rows);
+    try {
+      localStorage.setItem("kisan_latest_mandi_v2", JSON.stringify(rows.slice(0, 10)));
+    } catch {}
+  }, []);
+
+  const toggleFavorite = useCallback((id: string) => {
+    setFavorites((prev) => {
+      const updated = prev.includes(id)
+        ? prev.filter((f) => f !== id)
+        : [...prev, id];
+      try {
+        localStorage.setItem("kisan_favs", JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+  }, []);
+
+  const setFarmerName = useCallback((name: string) => {
+    setCustomFarmerName(name);
+    try {
+      localStorage.setItem("kisan_farmer_name", name);
+    } catch {}
+  }, []);
+
+  const signOutSupabase = useCallback(async () => {
+    const sb = getSupabaseBrowserClient();
+    if (sb) await sb.auth.signOut();
+  }, []);
+
+  const t = getTranslation(language);
+  const farmerName = customFarmerName.trim() ? customFarmerName : t.defaultFarmerName;
+
+  return (
+    <KisanContext.Provider
+      value={{
+        language,
+        setLanguage,
+        t,
+        darkMode,
+        toggleDarkMode,
+        location,
+        setLocation,
+        detectGpsLocation,
+        gpsLoading,
+        gpsError,
+        weather,
+        weatherLoading,
+        weatherError,
+        refreshWeather: (force = true) => {
+          if (location) fetchWeather(location.lat, location.lon, force);
+          else detectGpsLocation();
+        },
+        scanHistory,
+        addScanRecord,
+        certificates,
+        addCertificate,
+        latestMandi,
+        setLatestMandi,
+        favorites,
+        toggleFavorite,
+        farmerName,
+        customFarmerName,
+        setFarmerName,
+        supabaseUser,
+        accessToken,
+        supabaseConfigured,
+        signOutSupabase,
+      }}
+    >
+      {children}
+    </KisanContext.Provider>
+  );
+}
+
+export function useKisan() {
+  const ctx = useContext(KisanContext);
+  if (!ctx) throw new Error("useKisan must be used inside KisanProvider");
+  return ctx;
+}

@@ -96,13 +96,13 @@ export default function MobileShell({ children }: { children: React.ReactNode })
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 p-1 ring-1 ring-white/25 backdrop-blur-sm dark:bg-[#0D2116]/60 dark:ring-[#8BC34A]/30">
               <KisanLogo
                 className="h-full w-full drop-shadow-[0_1px_4px_rgba(255,255,255,0.45)]"
-                alt="Kisan OS"
+                alt="MeKisan OS"
                 glow={false}
               />
             </div>
             <div className="leading-none">
               <span className="text-[16px] font-extrabold tracking-tight text-white sm:text-[17px]">
-                Kisan OS
+                MeKisan OS
               </span>
               {isSellerMode ? (
                 <span className="ml-1.5 inline-block rounded-full bg-[#FDD835] px-2 py-0.5 text-[9.5px] font-extrabold text-[#142815]">

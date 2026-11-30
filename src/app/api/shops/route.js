@@ -30,7 +30,7 @@ async function fetchOsmNearbyShops(lat, lng, radiusMeters = 15000) {
         headers: {
           "Content-Type": "application/x-www-form-urlencoded",
           Accept: "application/json",
-          "User-Agent": "KisanOS/1.0 (agricultural advisory app)",
+          "User-Agent": "MeKisanOS/1.0 (agricultural advisory app)",
         },
         body: `data=${encodeURIComponent(query)}`,
         signal: AbortSignal.timeout(6500),

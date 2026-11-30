@@ -14,7 +14,7 @@ export default function TermsPage() {
     <div className="bg-transparent pb-24 text-[#142815] dark:text-[#F1F5F2] lg:pb-8">
       <PageHeader
         title={t.termsTitle}
-        subtitle={isMr ? "किसान OS वापर अटी व जबाबदारी" : "Kisan OS Terms of Service & Disclaimers"}
+        subtitle={isMr ? "MeKisan OS वापर अटी व जबाबदारी" : "MeKisan OS Terms of Service & Disclaimers"}
       />
 
       <div className="space-y-4 px-4 pt-4 text-xs leading-relaxed text-[#142815] dark:text-gray-200 lg:px-0">
@@ -25,7 +25,7 @@ export default function TermsPage() {
           </h2>
           <p className="mt-1.5">
             {isMr
-              ? "किसान OS मधील रोग निदान, हवामान सल्ला, मालाची प्रतवारी आणि बाजारभाव अंदाज हे AI सहाय्यित आणि ऐतिहासिक डेटावर आधारित आहेत. प्रतवारी प्रमाणपत्र हे अधिकृत Agmark प्रमाणपत्र नाही, आणि बाजारभाव अंदाजाची कोणतीही हमी नाही."
+              ? "MeKisan OS मधील रोग निदान, हवामान सल्ला, मालाची प्रतवारी आणि बाजारभाव अंदाज हे AI सहाय्यित आणि ऐतिहासिक डेटावर आधारित आहेत. प्रतवारी प्रमाणपत्र हे अधिकृत Agmark प्रमाणपत्र नाही, आणि बाजारभाव अंदाजाची कोणतीही हमी नाही."
               : "Disease detection, weather spray guidance, produce quality grading ('AI-assisted estimate, not an official Agmark certificate'), and mandi price trends ('Estimate based on past data, not guaranteed') are decision-support tools and not substitutes for certified laboratory or government inspections."}
           </p>
         </div>
@@ -62,7 +62,7 @@ export default function TermsPage() {
           <p className="mt-1.5">
             {isMr
               ? "हे धोरण भारतीय कायद्यांच्या अधीन आहे. सर्व सेवा सद्भावनेने आणि शेतकरी हितासाठी उपलब्ध केल्या आहेत."
-              : "These terms are governed by the laws of India. Continued use of Kisan OS constitutes acceptance of these terms and our Privacy Policy."}
+              : "These terms are governed by the laws of India. Continued use of MeKisan OS constitutes acceptance of these terms and our Privacy Policy."}
           </p>
           <div className="mt-3 flex gap-2">
             <Link

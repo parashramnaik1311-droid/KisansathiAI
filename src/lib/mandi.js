@@ -17,7 +17,7 @@ export function fetchJsonOverIpv4(url, timeoutMs = 15000) {
         family: 4,
         timeout: timeoutMs,
         headers: {
-          "User-Agent": "Mozilla/5.0 (compatible; KisanOS/1.0)",
+          "User-Agent": "Mozilla/5.0 (compatible; MeKisanOS/1.0)",
           Accept: "application/json, text/plain, */*",
           Connection: "close",
         },

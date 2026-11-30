@@ -31,7 +31,7 @@ export default function LaunchSplash() {
   return (
     <div
       role="status"
-      aria-label="Kisan OS"
+      aria-label="MeKisan OS"
       onClick={() => setPhase("fade")}
       className={`fixed inset-0 z-[120] flex flex-col items-center justify-center bg-gradient-to-br from-[#F4FAF0] via-white to-[#EAF6E4] transition-all duration-200 dark:from-[#060D09] dark:via-[#0B150F] dark:to-[#0F2417] ${
         phase === "fade" ? "pointer-events-none scale-[1.03] opacity-0" : "opacity-100"
@@ -46,13 +46,13 @@ export default function LaunchSplash() {
         <div className="relative animate-kisan-splash">
           <KisanLogo
             className="h-28 w-28 sm:h-32 sm:w-32"
-            alt="Kisan OS"
+            alt="MeKisan OS"
           />
         </div>
 
         <div className="relative mt-4 text-center animate-kisan-splash">
           <p className="bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] bg-clip-text text-2xl font-extrabold tracking-tight text-transparent dark:from-[#DCEDC8] dark:via-[#9CCC65] dark:to-[#66BB6A]">
-            Kisan OS
+            MeKisan OS
           </p>
           <p className="mt-1 text-[11px] font-bold tracking-wide text-[#2E7D32]/80 dark:text-[#A5D6A7]/80">
             Smart Farming AI

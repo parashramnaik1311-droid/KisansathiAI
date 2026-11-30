@@ -259,7 +259,7 @@ export default function ProfilePage() {
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 p-1.5 ring-1 ring-white/25 backdrop-blur-sm dark:bg-[#0D2116]/60 dark:ring-[#8BC34A]/30">
               <KisanLogo
                 className="h-full w-full drop-shadow-[0_1px_5px_rgba(255,255,255,0.4)]"
-                alt="Kisan OS"
+                alt="MeKisan OS"
                 glow={false}
               />
             </div>

@@ -13,7 +13,7 @@ interface KisanLogoProps {
  */
 export default function KisanLogo({
   className = "h-9 w-9",
-  alt = "Kisan OS Logo",
+  alt = "MeKisan OS Logo",
   glow = true,
 }: KisanLogoProps) {
   return (

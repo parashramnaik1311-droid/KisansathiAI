@@ -49,7 +49,7 @@ export default function SupabaseAuthBox({ compact = false }: { compact?: boolean
               {t.loggedInAsLabel}
             </p>
             <p className="truncate font-extrabold text-[#1B5E20] dark:text-[#F1F5F2]">
-              {supabaseUser.phone || supabaseUser.email || "Kisan OS User"}
+              {supabaseUser.phone || supabaseUser.email || "MeKisan OS User"}
             </p>
           </div>
         </div>

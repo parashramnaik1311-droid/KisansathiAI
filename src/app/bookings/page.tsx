@@ -419,7 +419,7 @@ export default function BookingsPage() {
   const buildBookingWhatsAppUrl = (bk: BookingRow) => {
     const provPhone = bk.providers?.phone ? bk.providers.phone.replace(/\D/g, "").slice(-10) : "";
     const msg = [
-      `*Kisan OS Booking: ${bk.booking_code}*`,
+      `*MeKisan OS Booking: ${bk.booking_code}*`,
       `${bk.providers?.name || ""}`,
       `${t.farmerLabel}: ${bk.farmer_name} (${bk.farmer_phone})`,
       `${t.cityVillageLabel}: ${bk.village}`,
@@ -1205,7 +1205,7 @@ export default function BookingsPage() {
                     </button>
                     <a
                       href={`https://wa.me/91${prov.phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(
-                        `नमस्कार ${prov.owner_name}, Kisan OS वरून "${prov.name}" (₹${prov.rate}/${formatRateUnit(prov.rate_unit)}) बद्दल माहिती हवी आहे.`
+                        `नमस्कार ${prov.owner_name}, MeKisan OS वरून "${prov.name}" (₹${prov.rate}/${formatRateUnit(prov.rate_unit)}) बद्दल माहिती हवी आहे.`
                       )}`}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -1332,7 +1332,7 @@ export default function BookingsPage() {
                       {cleanWa && (
                         <a
                           href={`https://wa.me/91${cleanWa}?text=${encodeURIComponent(
-                            `नमस्कार ${shop.owner_name}, Kisan OS वरून "${shop.shop_name}" मधून औषधे/बियाणे बद्दल चौकशी करायची आहे.`
+                            `नमस्कार ${shop.owner_name}, MeKisan OS वरून "${shop.shop_name}" मधून औषधे/बियाणे बद्दल चौकशी करायची आहे.`
                           )}`}
                           target="_blank"
                           rel="noopener noreferrer"
@@ -2185,7 +2185,7 @@ export default function BookingsPage() {
                       .replace(/\D/g, "")
                       .slice(-10)}?text=${encodeURIComponent(
                       enqMessage.trim() ||
-                        `नमस्कार, Kisan OS वरून "${enquiryTarget.name}" बद्दल माहिती हवी आहे.`
+                        `नमस्कार, MeKisan OS वरून "${enquiryTarget.name}" बद्दल माहिती हवी आहे.`
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"

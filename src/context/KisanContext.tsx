@@ -742,7 +742,7 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
       setNotificationPermission(res);
       if (res === "granted") {
         await fireBrowserNotification(
-          "Kisan OS Alerts Enabled",
+          "MeKisan OS Alerts Enabled",
           "नवीन बुकिंग, ऑर्डर आणि चौकशी येताच तुम्हाला येथे नोटिफिकेशन मिळेल.",
           "/seller"
         );

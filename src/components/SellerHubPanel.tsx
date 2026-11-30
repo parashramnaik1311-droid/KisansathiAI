@@ -635,7 +635,7 @@ export default function SellerHubPanel({
                 const phone10 = cleanTenDigits(enq.buyer_phone);
                 const waUrl = phone10
                   ? `https://wa.me/91${phone10}?text=${encodeURIComponent(
-                      `नमस्कार ${enq.buyer_name}, Kisan OS वरील तुमच्या "${enq.target_name}" च्या चौकशी (${enq.enquiry_code}) संदर्भात संपर्क करत आहोत.`
+                      `नमस्कार ${enq.buyer_name}, MeKisan OS वरील तुमच्या "${enq.target_name}" च्या चौकशी (${enq.enquiry_code}) संदर्भात संपर्क करत आहोत.`
                     )}`
                   : "#";
                 return (
@@ -739,7 +739,7 @@ export default function SellerHubPanel({
                 const phone10 = cleanTenDigits(bk.farmer_phone);
                 const waUrl = phone10
                   ? `https://wa.me/91${phone10}?text=${encodeURIComponent(
-                      `नमस्कार ${bk.farmer_name}, तुमचे Kisan OS बुकिंग #${bk.booking_code} (${bk.providers?.name || ""}) तारीख ${bk.booking_date} साठी स्थिती: ${bk.status.toUpperCase()}. एकूण: ₹${bk.estimated_amount}.`
+                      `नमस्कार ${bk.farmer_name}, तुमचे MeKisan OS बुकिंग #${bk.booking_code} (${bk.providers?.name || ""}) तारीख ${bk.booking_date} साठी स्थिती: ${bk.status.toUpperCase()}. एकूण: ₹${bk.estimated_amount}.`
                     )}`
                   : "#";
                 return (

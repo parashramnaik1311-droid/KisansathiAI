@@ -1,4 +1,4 @@
-const CACHE_NAME = "kisan-os-v7";
+const CACHE_NAME = "mekisan-os-v8";
 const OFFLINE_ASSETS = [
   "/manifest.json",
   "/favicon.ico",

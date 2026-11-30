@@ -92,10 +92,10 @@ export default function AuthOnboardingGate({
     return (
       <div className="flex min-h-[75vh] items-center justify-center p-6">
         <div className="text-center">
-          <KisanLogo className="mx-auto h-16 w-16" alt="Kisan OS" />
+          <KisanLogo className="mx-auto h-16 w-16" alt="MeKisan OS" />
           <Loader2 className="mx-auto mt-4 h-6 w-6 animate-spin text-[#1B5E20] dark:text-[#8BC34A]" />
           <p className="mt-2 text-xs font-bold text-gray-500 dark:text-gray-400">
-            Kisan OS...
+            MeKisan OS...
           </p>
         </div>
       </div>
@@ -129,11 +129,11 @@ export default function AuthOnboardingGate({
             <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-white/15 p-2.5 ring-1 ring-white/25 backdrop-blur-sm dark:bg-[#0D2116]/60 dark:ring-[#8BC34A]/30">
               <KisanLogo
                 className="h-full w-full drop-shadow-[0_2px_10px_rgba(255,255,255,0.45)]"
-                alt="Kisan OS"
+                alt="MeKisan OS"
                 glow={false}
               />
             </div>
-            <h1 className="mt-3 text-2xl font-extrabold tracking-tight">Kisan OS</h1>
+            <h1 className="mt-3 text-2xl font-extrabold tracking-tight">MeKisan OS</h1>
             <p className="mt-1 text-xs font-medium text-[#DCEDC8]">
               {t.welcomeTagline}
             </p>
@@ -327,7 +327,7 @@ export default function AuthOnboardingGate({
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 p-1 ring-1 ring-white/25 backdrop-blur-sm dark:bg-[#0D2116]/60 dark:ring-[#8BC34A]/30">
                 <KisanLogo
                   className="h-full w-full drop-shadow-[0_1px_5px_rgba(255,255,255,0.4)]"
-                  alt="Kisan OS"
+                  alt="MeKisan OS"
                   glow={false}
                 />
               </div>

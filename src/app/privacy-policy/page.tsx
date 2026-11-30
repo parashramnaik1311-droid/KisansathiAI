@@ -23,14 +23,14 @@ export default function PrivacyPolicyPage() {
             <ShieldCheck className="h-5 w-5" />
             <span>
               {isMr
-                ? "किसान OS (Kisan AI) — Google Play Store Data Privacy धोरण"
-                : "Kisan OS (Kisan AI) — Google Play Store Data Privacy Policy"}
+                ? "MeKisan OS — Google Play Store Data Privacy धोरण"
+                : "MeKisan OS — Google Play Store Data Privacy Policy"}
             </span>
           </div>
           <p className="mt-1.5 text-[11px] text-gray-600 dark:text-gray-300">
             {isMr
               ? "शेवटचे अपडेट: २९ नोव्हेंबर २०२६ • आमचे अ‍ॅप शेतकऱ्यांचा कोणताही डेटा विकत नाही आणि कोणतीही जाहिरात ट्रॅकिंग वापरत नाही."
-              : "Effective Date: November 29, 2026 • Kisan OS never sells personal data and contains zero third-party advertising trackers."}
+              : "Effective Date: November 29, 2026 • MeKisan OS never sells personal data and contains zero third-party advertising trackers."}
           </p>
         </div>
 

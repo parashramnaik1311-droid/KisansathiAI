@@ -18,7 +18,7 @@ export default function BottomNav() {
   ];
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-md justify-center px-3 pb-3">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-lg justify-center px-3 pb-3 lg:hidden">
       <nav
         aria-label="Main Navigation"
         className="pointer-events-auto flex w-full items-center justify-between rounded-[26px] bg-gradient-to-r from-[#1B5E20] via-[#2E7D32] to-[#1B5E20] px-3 py-2.5 shadow-nav dark:border dark:border-[#26382E]"

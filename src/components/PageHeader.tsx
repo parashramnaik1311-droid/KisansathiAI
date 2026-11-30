@@ -3,7 +3,6 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import HeaderControls from "./HeaderControls";
 
 interface PageHeaderProps {
   title: string;
@@ -19,7 +18,7 @@ export default function PageHeader({
   rightSlot,
 }: PageHeaderProps) {
   return (
-    <header className="rounded-b-[26px] bg-gradient-to-br from-[#2E7D32] via-[#246A28] to-[#1B5E20] px-4 pb-5 pt-4 text-white shadow-md dark:border-b dark:border-[#26382E]">
+    <header className="rounded-b-[26px] bg-gradient-to-br from-[#2E7D32] via-[#246A28] to-[#1B5E20] px-4 pb-5 pt-4 text-white shadow-md dark:border-b dark:border-[#26382E] lg:mt-4 lg:rounded-[26px] lg:px-6">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
           <Link
@@ -30,13 +29,17 @@ export default function PageHeader({
             <ArrowLeft className="h-5 w-5" />
           </Link>
           <div className="min-w-0">
-            <h1 className="truncate text-[16px] font-extrabold leading-tight">{title}</h1>
+            <h1 className="truncate text-[16px] font-extrabold leading-tight sm:text-lg">
+              {title}
+            </h1>
             {subtitle && (
-              <p className="mt-0.5 truncate text-[11px] text-[#DCEDC8]">{subtitle}</p>
+              <p className="mt-0.5 truncate text-[11px] text-[#DCEDC8] sm:text-xs">
+                {subtitle}
+              </p>
             )}
           </div>
         </div>
-        <HeaderControls extraRight={rightSlot} />
+        {rightSlot ? <div className="flex shrink-0 items-center gap-1.5">{rightSlot}</div> : null}
       </div>
     </header>
   );

@@ -102,10 +102,10 @@ export default function AskAiPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-white pb-24 dark:bg-[#0B120E]">
+    <div className="flex min-h-[calc(100vh-120px)] flex-col bg-white pb-24 dark:bg-[#0B120E] lg:bg-transparent lg:pb-8 lg:dark:bg-transparent">
       <PageHeader title={t.askAiTitle} subtitle={t.askAiSub} />
 
-      <div className="space-y-3 px-4 pt-3">
+      <div className="space-y-3 px-4 pt-3 lg:px-0">
         {/* Crop Context Selector */}
         <div className="rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] p-3 dark:border-[#26382E] dark:bg-[#16221B]">
           <p className="text-[11px] font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">

@@ -498,7 +498,7 @@ export default function BookingsPage() {
   };
 
   return (
-    <div className="bg-white dark:bg-[#0B120E]">
+    <div className="bg-white dark:bg-[#0B120E] lg:bg-transparent lg:dark:bg-transparent">
       <PageHeader
         title={t.bookingsTitle}
         subtitle={t.bookingsSubtitle}
@@ -517,7 +517,7 @@ export default function BookingsPage() {
         }
       />
 
-      <div className="space-y-4 px-4 pt-4">
+      <div className="space-y-4 px-4 pt-4 lg:px-0">
         <SupabaseAuthBox compact />
 
         {confirmedCode && (
@@ -675,7 +675,7 @@ export default function BookingsPage() {
             {t.noDataYet}
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
             {/* Machinery & Labor Providers */}
             {filteredProviders.map((prov) => (
               <div

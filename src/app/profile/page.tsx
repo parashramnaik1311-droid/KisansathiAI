@@ -76,10 +76,10 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="bg-white dark:bg-[#0B120E]">
+    <div className="bg-white dark:bg-[#0B120E] lg:bg-transparent lg:dark:bg-transparent">
       <PageHeader title={t.profileTitle} subtitle={t.profileSubtitle} />
 
-      <div className="space-y-4 px-4 pt-4">
+      <div className="space-y-4 px-4 pt-4 lg:px-0">
         <div className="flex items-center justify-between rounded-[24px] border border-[#DCE8D8] bg-[#F5F7F5] p-4 dark:border-[#26382E] dark:bg-[#16221B]">
           <div className="flex items-center gap-3">
             <SafePhoto
@@ -180,7 +180,7 @@ export default function ProfilePage() {
 
         <div>
           <h3 className="text-sm font-extrabold">{t.allFeatures}</h3>
-          <div className="mt-2 space-y-2">
+          <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {[
               { href: "/ask", icon: Bot, label: t.askAiTitle },
               { href: "/scan", icon: ScanLine, label: t.scanTitle },

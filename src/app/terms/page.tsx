@@ -11,13 +11,13 @@ export default function TermsPage() {
   const isMr = language === "mr";
 
   return (
-    <div className="bg-white pb-24 dark:bg-[#0B120E]">
+    <div className="bg-white pb-24 dark:bg-[#0B120E] lg:bg-transparent lg:pb-8 lg:dark:bg-transparent">
       <PageHeader
         title={t.termsTitle}
         subtitle={isMr ? "किसान OS वापर अटी व जबाबदारी" : "Kisan OS Terms of Service & Disclaimers"}
       />
 
-      <div className="space-y-4 px-4 pt-4 text-xs leading-relaxed text-[#142815] dark:text-gray-200">
+      <div className="space-y-4 px-4 pt-4 text-xs leading-relaxed text-[#142815] dark:text-gray-200 lg:px-0">
         <div className="rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] p-4 dark:border-[#26382E] dark:bg-[#16221B]">
           <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
             <FileText className="h-4 w-4" />

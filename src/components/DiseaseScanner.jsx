@@ -267,7 +267,7 @@ export default function DiseaseScanner() {
   const slotLabels = [t.photoSlot1, t.photoSlot2, t.photoSlot3];
 
   return (
-    <div className="space-y-4 px-4 pt-4">
+    <div className="space-y-4 px-4 pt-4 lg:px-0">
       {/* Photo Tips Before Scanning */}
       <div className="flex items-start gap-2.5 rounded-2xl border border-[#A5D6A7] bg-[#E8F5E9]/70 p-3 text-xs dark:border-[#26382E] dark:bg-[#16221B]">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />

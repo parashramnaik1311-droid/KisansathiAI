@@ -238,7 +238,7 @@ export default function MandiPage() {
   };
 
   return (
-    <div className="bg-white dark:bg-[#0B120E]">
+    <div className="bg-white dark:bg-[#0B120E] lg:bg-transparent lg:dark:bg-transparent">
       <PageHeader
         title={t.mandiTitle}
         subtitle={t.mandiLiveSubtitle}
@@ -254,7 +254,7 @@ export default function MandiPage() {
         }
       />
 
-      <div className="space-y-4 px-4 pt-4">
+      <div className="space-y-4 px-4 pt-4 lg:px-0">
         {/* Mandi Search Bar (Crop, APMC Market, District, Variety) */}
         <form
           onSubmit={(e) => {
@@ -405,7 +405,7 @@ export default function MandiPage() {
             );
           }
           return (
-            <div className="space-y-2.5">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
               {displayedRecords.map((r, idx) => (
               <div
                 key={`${r.market}-${r.variety}-${idx}`}

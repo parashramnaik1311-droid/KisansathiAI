@@ -122,13 +122,13 @@ export default function GradePage() {
   };
 
   return (
-    <div className="bg-white dark:bg-[#0B120E]">
+    <div className="bg-white dark:bg-[#0B120E] lg:bg-transparent lg:dark:bg-transparent">
       <PageHeader title={t.gradeTitle} subtitle={t.gradeHeroSub} />
 
-      <div className="space-y-4 px-4 pt-4">
+      <div className="space-y-4 px-4 pt-4 lg:px-0">
         <div>
           <label className="text-xs font-extrabold">{t.selectProduce}:</label>
-          <div className="mt-2 grid grid-cols-2 gap-2">
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
             {GRADE_PRODUCE_OPTIONS.map((item) => {
               const active = item.id === selectedProduce.id;
               return (

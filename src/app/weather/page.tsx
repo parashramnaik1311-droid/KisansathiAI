@@ -130,7 +130,7 @@ export default function WeatherPage() {
   };
 
   return (
-    <div className="bg-white dark:bg-[#0B120E]">
+    <div className="bg-white dark:bg-[#0B120E] lg:bg-transparent lg:dark:bg-transparent">
       <PageHeader
         title={t.weatherTitle}
         subtitle={t.weatherSubtitle}
@@ -146,7 +146,7 @@ export default function WeatherPage() {
         }
       />
 
-      <div className="space-y-4 px-4 pt-4">
+      <div className="space-y-4 px-4 pt-4 lg:px-0">
         {/* Location Strip */}
         <div className="flex items-center justify-between rounded-2xl bg-[#F5F7F5] px-3.5 py-2.5 text-xs dark:border dark:border-[#26382E] dark:bg-[#16221B]">
           <div className="flex min-w-0 items-center gap-1.5 font-bold">

@@ -22,7 +22,6 @@ import { FEATURED_CROPS } from "@/data/crops";
 import { getIrrigationAdvice, getWeatherCondition } from "@/lib/weatherUtils";
 import LocationModal from "@/components/LocationModal";
 import NotificationModal from "@/components/NotificationModal";
-import HeaderControls from "@/components/HeaderControls";
 import SafePhoto from "@/components/SafePhoto";
 
 const FARMER_PHOTO =
@@ -134,41 +133,37 @@ export default function HomePage() {
   }, [searchQuery, language]);
 
   return (
-    <div className="bg-white dark:bg-[#0B120E]">
-      <header className="relative rounded-b-[28px] bg-gradient-to-br from-[#2E7D32] via-[#246A28] to-[#1B5E20] px-4 pb-5 pt-4 text-white shadow-md dark:border-b dark:border-[#26382E]">
+    <div className="bg-white dark:bg-[#0B120E] lg:bg-transparent lg:dark:bg-transparent">
+      <header className="relative rounded-b-[28px] bg-gradient-to-br from-[#2E7D32] via-[#246A28] to-[#1B5E20] px-4 pb-5 pt-4 text-white shadow-md dark:border-b dark:border-[#26382E] lg:mt-4 lg:rounded-[28px] lg:px-6">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <SafePhoto
               src={FARMER_PHOTO}
               alt={farmerName}
-              className="h-11 w-11 shrink-0 rounded-full border-2 border-[#A5D6A7] object-cover shadow-sm"
+              className="h-11 w-11 shrink-0 rounded-full border-2 border-[#A5D6A7] object-cover shadow-sm sm:h-12 sm:w-12"
             />
             <div className="min-w-0">
-              <h1 className="truncate text-[15.5px] font-extrabold leading-tight tracking-tight">
+              <h1 className="truncate text-[15.5px] font-extrabold leading-tight tracking-tight sm:text-lg">
                 {t.greetingPrefix} {farmerName}
               </h1>
-              <p className="mt-0.5 truncate text-[11px] text-[#DCEDC8]">
+              <p className="mt-0.5 truncate text-[11px] text-[#DCEDC8] sm:text-xs">
                 {t.headerSubtitle}
               </p>
             </div>
           </div>
 
-          <HeaderControls
-            extraRight={
-              <button
-                onClick={() => setNotifModalOpen(true)}
-                aria-label="Notifications"
-                className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#1B5E20] shadow-sm transition active:scale-95 dark:bg-[#16221B] dark:text-[#8BC34A]"
-              >
-                <Bell className="h-4 w-4" />
-              </button>
-            }
-          />
+          <button
+            onClick={() => setNotifModalOpen(true)}
+            aria-label="Notifications"
+            className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#1B5E20] shadow-sm transition hover:bg-[#DCEDC8] active:scale-95 dark:bg-[#16221B] dark:text-[#8BC34A]"
+          >
+            <Bell className="h-4 w-4" />
+          </button>
         </div>
       </header>
 
       {/* Location Strip + Search */}
-      <div className="px-4 pt-3.5">
+      <div className="px-4 pt-3.5 lg:px-0">
         <div className="flex items-center justify-between text-xs">
           <div className="flex min-w-0 items-center gap-1.5 text-[#142815] dark:text-[#F1F5F2]">
             <MapPin className="h-3.5 w-3.5 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
@@ -207,11 +202,11 @@ export default function HomePage() {
       </div>
 
       {/* Hero Cards */}
-      <section className="px-4 pt-4">
-        <div className="grid grid-cols-12 gap-3">
+      <section className="px-4 pt-4 lg:px-0">
+        <div className="grid grid-cols-12 gap-3 md:gap-4">
           <Link
             href="/scan"
-            className="col-span-7 relative flex min-h-[156px] flex-col justify-between overflow-hidden rounded-[22px] p-3.5 text-white shadow-card"
+            className="col-span-7 relative flex min-h-[156px] flex-col justify-between overflow-hidden rounded-[22px] p-3.5 text-white shadow-card transition hover:opacity-95 sm:min-h-[190px] sm:p-5 md:col-span-7"
           >
             <SafePhoto
               src={HERO_SCAN_PHOTO}
@@ -237,7 +232,7 @@ export default function HomePage() {
 
           <Link
             href="/weather"
-            className="col-span-5 relative flex min-h-[156px] flex-col justify-between overflow-hidden rounded-[22px] border border-[#DCE8D8] p-3 text-white shadow-card dark:border-[#26382E]"
+            className="col-span-5 relative flex min-h-[156px] flex-col justify-between overflow-hidden rounded-[22px] border border-[#DCE8D8] p-3 text-white shadow-card transition hover:opacity-95 dark:border-[#26382E] sm:min-h-[190px] sm:p-5 md:col-span-5"
           >
             <SafePhoto
               src={HERO_WEATHER_PHOTO}
@@ -290,8 +285,8 @@ export default function HomePage() {
       </section>
 
       {/* Quick Category Icons */}
-      <section className="px-4 pt-5">
-        <div className="grid grid-cols-5 gap-2">
+      <section className="px-4 pt-5 lg:px-0">
+        <div className="grid grid-cols-5 gap-2 sm:gap-3 md:gap-4">
           {quickCategories.map((cat) => {
             const Icon = cat.icon;
             return (
@@ -300,14 +295,14 @@ export default function HomePage() {
                 href={cat.href}
                 className="group flex flex-col items-center text-center"
               >
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-gray-100 bg-[#F5F7F5] shadow-sm dark:border-[#26382E] dark:bg-[#16221B]">
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-gray-100 bg-[#F5F7F5] shadow-sm transition group-hover:-translate-y-0.5 group-hover:border-[#A5D6A7] dark:border-[#26382E] dark:bg-[#16221B] sm:h-16 sm:w-full">
                   <div
                     className={`flex h-10 w-10 items-center justify-center rounded-xl ${cat.bg} ${cat.color}`}
                   >
                     <Icon className="h-5 w-5" />
                   </div>
                 </div>
-                <span className="mt-1.5 line-clamp-1 text-[10.5px] font-bold leading-tight">
+                <span className="mt-1.5 line-clamp-1 text-[10.5px] font-bold leading-tight sm:text-xs">
                   {cat.label}
                 </span>
               </Link>
@@ -318,8 +313,8 @@ export default function HomePage() {
 
       {/* Featured Crop Advisory (NO hardcoded prices!) */}
       <section className="pt-5">
-        <div className="flex items-center justify-between px-4">
-          <h2 className="text-[16px] font-extrabold">{t.featuredTitle}</h2>
+        <div className="flex items-center justify-between px-4 lg:px-0">
+          <h2 className="text-[16px] font-extrabold sm:text-lg">{t.featuredTitle}</h2>
           <Link
             href="/mandi"
             className="flex items-center gap-0.5 text-xs font-bold text-[#2E7D32] dark:text-[#8BC34A]"
@@ -328,7 +323,7 @@ export default function HomePage() {
           </Link>
         </div>
 
-        <div className="no-scrollbar mt-3 flex gap-3 overflow-x-auto px-4 pb-1">
+        <div className="no-scrollbar mt-3 flex gap-3 overflow-x-auto px-4 pb-1 md:grid md:grid-cols-3 md:overflow-visible lg:grid-cols-5 lg:px-0">
           {filteredCrops.map((crop) => {
             const cropName = getCropText(crop.names);
             const liveMandi = latestMandi.find((m) =>
@@ -338,9 +333,9 @@ export default function HomePage() {
               <button
                 key={crop.id}
                 onClick={() => setSelectedCrop(crop)}
-                className="w-[154px] shrink-0 overflow-hidden rounded-[20px] border border-[#DCE8D8] bg-[#F5F7F5] text-left shadow-card dark:border-[#26382E] dark:bg-[#16221B]"
+                className="w-[154px] shrink-0 overflow-hidden rounded-[20px] border border-[#DCE8D8] bg-[#F5F7F5] text-left shadow-card transition hover:-translate-y-0.5 dark:border-[#26382E] dark:bg-[#16221B] md:w-full"
               >
-                <div className="relative h-24 w-full overflow-hidden">
+                <div className="relative h-24 w-full overflow-hidden sm:h-28">
                   <SafePhoto
                     src={crop.image}
                     alt={cropName}
@@ -365,9 +360,9 @@ export default function HomePage() {
       </section>
 
       {/* Nearby Real Providers from Supabase */}
-      <section className="px-4 pt-5 pb-4">
+      <section className="px-4 pt-5 pb-4 lg:px-0">
         <div className="flex items-center justify-between">
-          <h2 className="text-[16px] font-extrabold">{t.nearbyTitle}</h2>
+          <h2 className="text-[16px] font-extrabold sm:text-lg">{t.nearbyTitle}</h2>
           <Link
             href="/bookings"
             className="flex items-center gap-0.5 text-xs font-bold text-[#2E7D32] dark:text-[#8BC34A]"
@@ -384,7 +379,7 @@ export default function HomePage() {
             </Link>
           </div>
         ) : (
-          <div className="mt-3 grid grid-cols-2 gap-3">
+          <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
             {providers.map((p) => (
               <Link
                 key={p.id}

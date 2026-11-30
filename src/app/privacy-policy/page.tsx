@@ -11,13 +11,13 @@ export default function PrivacyPolicyPage() {
   const isMr = language === "mr";
 
   return (
-    <div className="bg-white pb-24 dark:bg-[#0B120E]">
+    <div className="bg-white pb-24 dark:bg-[#0B120E] lg:bg-transparent lg:pb-8 lg:dark:bg-transparent">
       <PageHeader
         title={t.privacyPolicyTitle}
         subtitle={t.dataSafetyTitle}
       />
 
-      <div className="space-y-4 px-4 pt-4 text-xs leading-relaxed text-[#142815] dark:text-gray-200">
+      <div className="space-y-4 px-4 pt-4 text-xs leading-relaxed text-[#142815] dark:text-gray-200 lg:px-0">
         <div className="rounded-2xl border border-[#A5D6A7] bg-[#E8F5E9] p-4 dark:border-[#2E7D32] dark:bg-[#16221B]">
           <div className="flex items-center gap-2 font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
             <ShieldCheck className="h-5 w-5" />

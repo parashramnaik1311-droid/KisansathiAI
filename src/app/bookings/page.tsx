@@ -713,7 +713,7 @@ export default function BookingsPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between bg-gradient-to-r from-[#8EC63F] via-[#3A8E3D] to-[#114C22] px-4 py-2.5 text-white dark:from-[#1A421E] dark:to-[#0A2010]">
+                <div className="flex items-center justify-between bg-gradient-to-r from-[#14532D] via-[#267330] to-[#68AD38] px-4 py-2.5 text-white dark:from-[#0F2A1B] dark:to-[#1F5638]">
                   <div>
                     <span className="text-[10px] text-[#DCEDC8]">{t.rateLabel}</span>
                     <p className="text-sm font-extrabold">

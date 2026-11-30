@@ -135,8 +135,8 @@ export default function HomePage() {
   }, [searchQuery, cropCatFilter, language]);
 
   return (
-    <div className="bg-transparent">
-      <header className="relative rounded-b-[28px] bg-gradient-to-br from-[#8EC63F] via-[#3A8E3D] to-[#114C22] px-4 pb-5 pt-4 text-white shadow-md dark:border-b dark:border-[#26382E] dark:from-[#1D4822] dark:via-[#14381A] dark:to-[#0A2010] lg:mt-4 lg:rounded-[28px] lg:px-6">
+    <div className="bg-transparent text-[#142815] dark:text-[#F1F5F2]">
+      <header className="relative rounded-b-[28px] bg-gradient-to-br from-[#14532D] via-[#267330] to-[#68AD38] px-4 pb-5 pt-4 text-white shadow-md dark:border-b dark:border-[#26382E] dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638] lg:mt-4 lg:rounded-[28px] lg:px-6">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <SafePhoto
@@ -205,70 +205,66 @@ export default function HomePage() {
 
       {/* Hero Cards */}
       <section className="px-4 pt-4 lg:px-0">
-        <div className="grid grid-cols-12 gap-3 md:gap-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-12 md:gap-4">
           <Link
             href="/scan"
-            className="col-span-7 relative flex min-h-[156px] flex-col justify-between overflow-hidden rounded-[22px] p-3.5 text-white shadow-card transition hover:opacity-95 sm:min-h-[190px] sm:p-5 md:col-span-7"
+            className="relative flex min-h-[144px] items-center justify-between gap-3 overflow-hidden rounded-[22px] bg-gradient-to-br from-[#1B6429] via-[#2F8539] to-[#6FB03A] p-4 text-white shadow-card transition hover:brightness-105 sm:col-span-7 sm:min-h-[180px] sm:p-5"
           >
-            <SafePhoto
-              src={HERO_SCAN_PHOTO}
-              alt={t.heroScanTitle}
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-br from-[#9ACC3E]/92 via-[#6BA839]/82 to-[#1D6328]/90" />
-            <div className="relative z-10 mt-1.5">
-              <h2 className="text-[15px] font-extrabold leading-snug text-white">
-                {t.heroScanTitle}
-              </h2>
-              <p className="mt-0.5 text-[11px] font-bold text-[#F1F8E9]">
-                {t.heroScanSub}
-              </p>
+            <div className="relative z-10 flex min-w-0 flex-1 flex-col justify-between gap-3">
+              <div>
+                <h2 className="text-[16px] font-extrabold leading-snug text-white sm:text-lg">
+                  {t.heroScanTitle}
+                </h2>
+                <p className="mt-1 text-[11.5px] font-bold text-[#E8F5E9]">
+                  {t.heroScanSub}
+                </p>
+              </div>
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-[11.5px] font-extrabold text-[#114C22] shadow-sm">
+                  <ScanLine className="h-3.5 w-3.5" />
+                  {t.heroScanCta}
+                </span>
+              </div>
             </div>
-            <div className="relative z-10 mt-3">
-              <span className="inline-flex items-center gap-1 rounded-full bg-white px-3.5 py-1.5 text-[11px] font-extrabold text-[#114C22] shadow-sm">
-                <ScanLine className="h-3.5 w-3.5" />
-                {t.heroScanCta}
-              </span>
+            <div className="relative z-10 h-24 w-24 shrink-0 overflow-hidden rounded-2xl border-2 border-white/30 bg-[#14532D] shadow-md sm:h-28 sm:w-28">
+              <SafePhoto
+                src={HERO_SCAN_PHOTO}
+                alt={t.heroScanTitle}
+                className="h-full w-full object-cover"
+              />
             </div>
           </Link>
 
           <Link
             href="/weather"
-            className="col-span-5 relative flex min-h-[156px] flex-col justify-between overflow-hidden rounded-[22px] border border-[#DCE8D8] p-3 text-white shadow-card transition hover:opacity-95 dark:border-[#26382E] sm:min-h-[190px] sm:p-5 md:col-span-5"
+            className="relative flex min-h-[144px] flex-col justify-between overflow-hidden rounded-[22px] border border-[#2E7D32]/30 bg-gradient-to-br from-[#14532D] via-[#247233] to-[#4F9A36] p-4 text-white shadow-card transition hover:brightness-105 dark:border-[#26382E] sm:col-span-5 sm:min-h-[180px] sm:p-5"
           >
-            <SafePhoto
-              src={HERO_WEATHER_PHOTO}
-              alt={t.heroWeatherTitle}
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-br from-[#5B9832]/88 via-[#2E7D32]/88 to-[#104720]/95" />
-
-            <div className="relative z-10 flex items-center justify-between">
-              <span className="rounded-full bg-[#8BC34A] px-2 py-0.5 text-[10.5px] font-extrabold text-[#0B120E]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="rounded-full bg-[#A8E063] px-2.5 py-0.5 text-[11px] font-extrabold text-[#0B120E] shadow-sm">
                 {weather ? `${weather.temperature}°C` : t.noDataYet}
               </span>
               {weatherCondition?.iconType === "rain" ||
               weatherCondition?.iconType === "storm" ? (
-                <CloudRain className="h-5 w-5 text-[#A5D6A7]" />
+                <CloudRain className="h-6 w-6 text-[#DCEDC8]" />
               ) : (
-                <Sun className="h-5 w-5 text-[#FDD835]" />
+                <Sun className="h-6 w-6 text-[#FDD835]" />
               )}
             </div>
 
-            <div className="relative z-10 mt-1.5">
-              <h2 className="text-[12.5px] font-extrabold leading-snug text-white">
+            <div className="mt-2">
+              <h2 className="text-[14px] font-extrabold leading-snug text-white sm:text-[15px]">
                 {t.heroWeatherTitle}
               </h2>
-              <p className="mt-1 line-clamp-2 text-[10px] font-medium leading-tight text-[#DCEDC8]">
+              <p className="mt-1 line-clamp-2 text-[11px] font-medium leading-snug text-[#E8F5E9]">
                 {irrigationAdvice.headline}
               </p>
             </div>
 
-            <div className="relative z-10 mt-2 flex items-center justify-between rounded-xl bg-white/15 px-2 py-1 text-[10px] font-bold text-white backdrop-blur-sm">
+            <div className="mt-2.5 flex items-center justify-between rounded-xl bg-black/20 px-3 py-1.5 text-[11px] font-bold text-white">
               <span>
                 {weather ? `${t.rainLabel}: ${weather.rainProbability}%` : t.changeBtn}
               </span>
-              <ChevronRight className="h-3.5 w-3.5" />
+              <ChevronRight className="h-4 w-4 shrink-0" />
             </div>
           </Link>
         </div>
@@ -304,7 +300,7 @@ export default function HomePage() {
                     <Icon className="h-5 w-5" />
                   </div>
                 </div>
-                <span className="mt-1.5 line-clamp-1 text-[10.5px] font-bold leading-tight sm:text-xs">
+                <span className="mt-1.5 line-clamp-1 text-[10.5px] font-bold leading-tight text-[#142815] dark:text-[#F1F5F2] sm:text-xs">
                   {cat.label}
                 </span>
               </Link>
@@ -359,21 +355,21 @@ export default function HomePage() {
               <button
                 key={crop.id}
                 onClick={() => setSelectedCrop(crop)}
-                className="w-[154px] shrink-0 overflow-hidden rounded-[20px] border border-[#DCE8D8] bg-[#F5F7F5] text-left shadow-card transition hover:-translate-y-0.5 dark:border-[#26382E] dark:bg-[#16221B] md:w-full"
+                className="flex w-[160px] shrink-0 flex-col overflow-hidden rounded-[20px] border border-[#DCE8D8] bg-white text-left shadow-card transition hover:-translate-y-0.5 dark:border-[#26382E] dark:bg-[#16221B] md:w-full"
               >
-                <div className="relative h-24 w-full overflow-hidden sm:h-28">
+                <div className="relative h-24 w-full overflow-hidden bg-[#E8F5E9] sm:h-28">
                   <SafePhoto
                     src={crop.image}
                     alt={cropName}
                     className="h-full w-full object-cover"
                   />
                 </div>
-                <div className="bg-gradient-to-r from-[#3A8E3D] to-[#114C22] px-3 py-2.5 text-white dark:from-[#16221B] dark:to-[#101A14]">
-                  <p className="truncate text-[14px] font-extrabold leading-tight">
+                <div className="w-full flex-1 bg-gradient-to-r from-[#14532D] via-[#247233] to-[#3B8F3B] px-3 py-2.5 text-white dark:from-[#16221B] dark:to-[#101A14]">
+                  <p className="truncate text-[13.5px] font-extrabold leading-tight text-white">
                     {cropName}
                   </p>
-                  <p className="text-[10px] text-[#A5D6A7]">{crop.variety}</p>
-                  <p className="mt-1 truncate text-[11px] font-extrabold text-[#DCEDC8]">
+                  <p className="truncate text-[10px] text-[#DCEDC8]">{crop.variety}</p>
+                  <p className="mt-1 truncate text-[11px] font-extrabold text-[#F1F8E9]">
                     {liveMandi
                       ? `₹${liveMandi.modal_price}/qtl`
                       : t.mandiForecastBtn}
@@ -410,13 +406,13 @@ export default function HomePage() {
               <Link
                 key={p.id}
                 href="/bookings"
-                className="rounded-[20px] border border-[#DCE8D8] bg-gradient-to-br from-white via-[#F7FCF7] to-[#EAF5EB] p-3 text-xs shadow-card transition hover:-translate-y-0.5 dark:border-[#26382E] dark:from-[#16241C] dark:to-[#101A14]"
+                className="rounded-[20px] border border-[#DCE8D8] bg-white p-3.5 text-xs text-[#142815] shadow-card transition hover:-translate-y-0.5 dark:border-[#26382E] dark:bg-[#16241C] dark:text-[#F1F5F2]"
               >
                 <span className="rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
                   {p.type.replace("_", " ")}
                 </span>
-                <p className="mt-1.5 truncate font-extrabold">{p.name}</p>
-                <p className="truncate text-[10.5px] text-gray-500">{p.village}</p>
+                <p className="mt-1.5 truncate font-extrabold text-[#142815] dark:text-[#F1F5F2]">{p.name}</p>
+                <p className="truncate text-[10.5px] text-gray-600 dark:text-gray-300">{p.village}</p>
                 <div className="mt-2 flex items-center justify-between font-bold text-[#1B5E20] dark:text-[#8BC34A]">
                   <span>{p.distanceKm !== null ? `${p.distanceKm} km` : "-"}</span>
                   <span>₹{p.rate}</span>

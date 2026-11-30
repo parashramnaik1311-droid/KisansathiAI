@@ -21,7 +21,7 @@ export default function BottomNav() {
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-lg justify-center px-3 pb-3 lg:hidden">
       <nav
         aria-label="Main Navigation"
-        className="pointer-events-auto flex w-full items-center justify-between rounded-[26px] bg-gradient-to-r from-[#8EC63F] via-[#3A8E3D] to-[#114C22] px-3 py-2.5 shadow-nav dark:border dark:border-[#26382E] dark:from-[#1A421E] dark:via-[#14371A] dark:to-[#0A2010]"
+        className="pointer-events-auto flex w-full items-center justify-between rounded-[26px] bg-gradient-to-r from-[#14532D] via-[#267330] to-[#68AD38] px-3 py-2.5 shadow-nav dark:border dark:border-[#26382E] dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638]"
       >
         {NAV_ITEMS.map((item) => {
           const isActive =

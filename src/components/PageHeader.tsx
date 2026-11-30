@@ -18,7 +18,7 @@ export default function PageHeader({
   rightSlot,
 }: PageHeaderProps) {
   return (
-    <header className="rounded-b-[26px] bg-gradient-to-br from-[#8EC63F] via-[#3A8E3D] to-[#114C22] px-4 pb-5 pt-4 text-white shadow-md dark:border-b dark:border-[#26382E] dark:from-[#1D4822] dark:via-[#14381A] dark:to-[#0A2010] lg:mt-4 lg:rounded-[26px] lg:px-6">
+    <header className="rounded-b-[26px] bg-gradient-to-br from-[#14532D] via-[#267330] to-[#68AD38] px-4 pb-5 pt-4 text-white shadow-md dark:border-b dark:border-[#26382E] dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638] lg:mt-4 lg:rounded-[26px] lg:px-6">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
           <Link

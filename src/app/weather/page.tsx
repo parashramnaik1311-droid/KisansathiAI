@@ -191,7 +191,7 @@ export default function WeatherPage() {
           </div>
         ) : (
           <>
-            <div className="rounded-[24px] bg-gradient-to-br from-[#8EC63F] via-[#3A8E3D] to-[#114C22] p-4 text-white shadow-card dark:border dark:border-[#26382E] dark:from-[#1A421E] dark:via-[#14371A] dark:to-[#0A2010]">
+            <div className="rounded-[24px] bg-gradient-to-br from-[#14532D] via-[#267330] to-[#68AD38] p-4 text-white shadow-card dark:border dark:border-[#26382E] dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638]">
               <div className="flex items-center justify-between">
                 <div>
                   <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold text-[#DCEDC8]">

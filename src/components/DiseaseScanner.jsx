@@ -580,7 +580,7 @@ export default function DiseaseScanner() {
         <button
           onClick={() => runAnalysisWithCrop()}
           disabled={analyzing}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#8EC63F] via-[#3A8E3D] to-[#114C22] py-3.5 text-sm font-extrabold text-white shadow-card transition active:scale-[0.99] disabled:opacity-70"
+          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#14532D] via-[#267330] to-[#68AD38] py-3.5 text-sm font-extrabold text-white shadow-card transition active:scale-[0.99] disabled:opacity-70"
         >
           <Sparkles className="h-4 w-4" />
           {analyzing ? t.analyzing : t.analyzeCta}
@@ -817,7 +817,7 @@ export default function DiseaseScanner() {
 
           {/* Identity Header Card */}
           <div className="overflow-hidden rounded-[24px] border border-[#A5D6A7] bg-white shadow-card dark:border-[#26382E] dark:bg-[#16221B]">
-            <div className="bg-gradient-to-br from-[#8EC63F] via-[#3A8E3D] to-[#114C22] p-4 text-white dark:from-[#1A421E] dark:to-[#0A2010]">
+            <div className="bg-gradient-to-br from-[#14532D] via-[#267330] to-[#68AD38] p-4 text-white dark:from-[#0F2A1B] dark:to-[#1F5638]">
               <div className="flex items-center justify-between gap-2">
                 <span
                   className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold ${

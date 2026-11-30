@@ -2,7 +2,7 @@
 
 import React, { useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Home,
   ScanLine,
@@ -27,10 +27,12 @@ const PUBLIC_PATHS = ["/auth/callback", "/privacy-policy", "/terms"];
 
 export default function MobileShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const {
     t,
     supabaseUser,
     supabaseConfigured,
+    authLoading,
     onboardingCompleted,
     farmerPhone,
     location,
@@ -59,6 +61,20 @@ export default function MobileShell({ children }: { children: React.ReactNode })
     );
 
   const isSellerMode = isSeller && appMode === "seller";
+
+  useEffect(() => {
+    if (!authLoading && !isSellerMode && pathname.startsWith("/seller")) {
+      router.replace("/");
+    }
+  }, [authLoading, isSellerMode, pathname, router]);
+
+  const handleModeSwitch = () => {
+    const nextMode: "buyer" | "seller" = isSellerMode ? "buyer" : "seller";
+    setAppMode(nextMode);
+    if (pathname !== "/" && pathname !== "/profile") {
+      router.replace("/");
+    }
+  };
 
   const DESKTOP_NAV = isSellerMode
     ? [
@@ -148,7 +164,7 @@ export default function MobileShell({ children }: { children: React.ReactNode })
             {isUnlocked && isSeller && (
               <button
                 type="button"
-                onClick={() => setAppMode(isSellerMode ? "buyer" : "seller")}
+                onClick={handleModeSwitch}
                 className={`inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-[11px] font-extrabold shadow-sm transition active:scale-95 ${
                   isSellerMode
                     ? "bg-white text-[#14532D] hover:bg-[#E8F5E9]"

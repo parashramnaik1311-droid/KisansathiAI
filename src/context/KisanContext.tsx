@@ -6,6 +6,7 @@ import React, {
   useEffect,
   useState,
   useCallback,
+  useRef,
 } from "react";
 import type { User, Session } from "@supabase/supabase-js";
 import { getTranslation } from "@/data/translations";
@@ -695,13 +696,18 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
     setLiveNotifications([]);
   }, []);
 
+  const isSellerRef = useRef(isSeller);
+  useEffect(() => {
+    isSellerRef.current = isSeller;
+  }, [isSeller]);
+
   const setAppMode = useCallback(
     (mode: "buyer" | "seller") => {
-      if (mode === "seller" && !isSeller) return;
-      setAppModeState(mode);
+      if (mode === "seller" && !isSellerRef.current && !isSeller) return;
       try {
         localStorage.setItem("kisan_app_mode", mode);
       } catch {}
+      setAppModeState(mode);
     },
     [isSeller]
   );
@@ -927,6 +933,7 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
         const hasProv = Array.isArray(provJ.providers) && provJ.providers.length > 0;
         const hasShop = Array.isArray(shopJ.shops) && shopJ.shops.length > 0;
         const sellerFound = hasProv || hasShop;
+        isSellerRef.current = sellerFound;
         setIsSeller(sellerFound);
         try {
           localStorage.setItem("kisan_is_seller", sellerFound ? "1" : "0");
@@ -951,16 +958,20 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!accessToken) return;
     refreshSellerStatus(false);
+  }, [accessToken, refreshSellerStatus]);
+
+  useEffect(() => {
+    if (!accessToken) return;
     const interval = window.setInterval(() => {
-      syncLiveEvents(isSeller, accessToken);
+      syncLiveEvents(isSellerRef.current, accessToken);
     }, 25000);
-    const onFocus = () => syncLiveEvents(isSeller, accessToken);
+    const onFocus = () => syncLiveEvents(isSellerRef.current, accessToken);
     window.addEventListener("focus", onFocus);
     return () => {
       window.clearInterval(interval);
       window.removeEventListener("focus", onFocus);
     };
-  }, [accessToken, isSeller, refreshSellerStatus, syncLiveEvents]);
+  }, [accessToken, syncLiveEvents]);
 
   const effectiveAppMode: "buyer" | "seller" = isSeller ? appModeState : "buyer";
   const unreadNotificationCount = liveNotifications.filter((n) => !n.read).length;

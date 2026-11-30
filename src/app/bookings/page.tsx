@@ -19,10 +19,12 @@ import {
   ShoppingBag,
   Trash2,
   CalendarCheck,
+  Camera,
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import { BOOKING_CATEGORIES } from "@/data/bookings";
 import { useKisan } from "@/context/KisanContext";
+import { compressImageFile } from "@/lib/compressImage";
 
 interface ProviderRow {
   id: string;
@@ -40,6 +42,7 @@ interface ProviderRow {
   rate_unit: "per_day" | "per_acre" | "per_hour" | "per_person";
   available: boolean;
   verified: boolean;
+  photos?: string[];
 }
 
 interface ShopProductRow {
@@ -67,6 +70,7 @@ interface AgroShopRow {
   isOsmUnverified?: boolean;
   listingNote?: string;
   products: ShopProductRow[];
+  photos?: string[];
 }
 
 interface CatalogProduct {
@@ -152,7 +156,16 @@ function emptyShopItemRow(): RegItemRow {
 }
 
 export default function BookingsPage() {
-  const { location, farmerName, farmerPhone, supabaseUser, accessToken, t, language } = useKisan();
+  const {
+    location,
+    farmerName,
+    farmerPhone,
+    supabaseUser,
+    accessToken,
+    refreshSellerStatus,
+    t,
+    language,
+  } = useKisan();
 
   const [selectedCat, setSelectedCat] = useState("all");
   const [availableOnly, setAvailableOnly] = useState(true);
@@ -222,6 +235,8 @@ export default function BookingsPage() {
   const [pAvailable, setPAvailable] = useState(true);
   const [pLat, setPLat] = useState(location?.lat ? String(location.lat) : "");
   const [pLng, setPLng] = useState(location?.lon ? String(location.lon) : "");
+  const [pPhotos, setPPhotos] = useState<string[]>([]);
+  const [pPhotoBusy, setPPhotoBusy] = useState(false);
 
   // Extra fields when registering Krushi Seva Kendra inside /bookings
   const [shopAddress, setShopAddress] = useState("");
@@ -664,6 +679,7 @@ export default function BookingsPage() {
             lng: lngNum,
             license_no: shopLicense.trim(),
             products: preparedProducts,
+            photos: pPhotos,
           }),
         });
         const json = await res.json();
@@ -689,6 +705,7 @@ export default function BookingsPage() {
             rate: Number(pRate),
             rate_unit: pUnit,
             available: pAvailable,
+            photos: pPhotos,
           }),
         });
         const json = await res.json();
@@ -704,11 +721,12 @@ export default function BookingsPage() {
       setPVillage("");
       setPDistrict("");
       setPRate("");
+      setPPhotos([]);
       setShopAddress("");
       setShopTaluka("");
       setShopLicense("");
       setShopItems([emptyShopItemRow()]);
-      await loadListings();
+      await Promise.all([loadListings(), refreshSellerStatus(true)]);
     } catch (err) {
       setListError(err instanceof Error ? err.message : "Failed to save listing");
     } finally {
@@ -1113,6 +1131,18 @@ export default function BookingsPage() {
                 key={prov.id}
                 className="overflow-hidden rounded-[22px] border border-[#DCE8D8] bg-gradient-to-br from-white via-[#F7FCF7] to-[#EAF5EB] shadow-card dark:border-[#26382E] dark:from-[#16241C] dark:to-[#101A14]"
               >
+                {Array.isArray(prov.photos) && prov.photos.length > 0 && (
+                  <div className="no-scrollbar flex gap-1.5 overflow-x-auto bg-[#E8F5E9]/60 p-2 dark:bg-[#0B120E]">
+                    {prov.photos.map((url, idx) => (
+                      <img
+                        key={idx}
+                        src={url}
+                        alt={`${prov.name} ${idx + 1}`}
+                        className="h-28 w-40 shrink-0 rounded-xl object-cover"
+                      />
+                    ))}
+                  </div>
+                )}
                 <div className="p-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[10px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
@@ -1213,6 +1243,18 @@ export default function BookingsPage() {
                   key={shop.id}
                   className="flex flex-col justify-between overflow-hidden rounded-[22px] border border-[#DCE8D8] bg-gradient-to-br from-white via-[#F7FCF7] to-[#EAF5EB] shadow-card dark:border-[#26382E] dark:from-[#16241C] dark:to-[#101A14]"
                 >
+                  {Array.isArray(shop.photos) && shop.photos.length > 0 && (
+                    <div className="no-scrollbar flex gap-1.5 overflow-x-auto bg-[#E8F5E9]/60 p-2 dark:bg-[#0B120E]">
+                      {shop.photos.map((url, idx) => (
+                        <img
+                          key={idx}
+                          src={url}
+                          alt={`${shop.shop_name} ${idx + 1}`}
+                          className="h-28 w-40 shrink-0 rounded-xl object-cover"
+                        />
+                      ))}
+                    </div>
+                  )}
                   <div className="p-3.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[10px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
@@ -1869,6 +1911,65 @@ export default function BookingsPage() {
                   </label>
                 </div>
               )}
+
+              {/* Upload Photos (Tractor / Machinery / Labor / Shop — up to 3) */}
+              <div className="rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] p-3 dark:border-[#26382E] dark:bg-[#0B120E]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                    <Camera className="h-4 w-4" />
+                    फोटो अपलोड करा (Photos • Max 3)
+                  </span>
+                  <label className="cursor-pointer rounded-full bg-[#1B5E20] px-3 py-1 text-[10.5px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
+                    {pPhotoBusy ? "..." : "+ Add Photo"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="hidden"
+                      onChange={async (e) => {
+                        const files = Array.from(e.target.files || []).slice(
+                          0,
+                          Math.max(0, 3 - pPhotos.length)
+                        );
+                        e.target.value = "";
+                        if (files.length === 0) return;
+                        setPPhotoBusy(true);
+                        try {
+                          const compressed = await Promise.all(
+                            files.map((f) => compressImageFile(f))
+                          );
+                          setPPhotos((prev) => [...prev, ...compressed].slice(0, 3));
+                        } finally {
+                          setPPhotoBusy(false);
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+                {pPhotos.length > 0 && (
+                  <div className="mt-2 flex gap-2 overflow-x-auto">
+                    {pPhotos.map((src, idx) => (
+                      <div key={idx} className="relative shrink-0">
+                        <img
+                          src={src}
+                          alt={`Upload ${idx + 1}`}
+                          className="h-16 w-20 rounded-xl border border-[#DCE8D8] object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPPhotos((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          aria-label="Remove photo"
+                          className="absolute -right-1 -top-1 rounded-full bg-rose-600 p-0.5 text-white shadow"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
 
               <div className="grid grid-cols-3 gap-2">
                 <input

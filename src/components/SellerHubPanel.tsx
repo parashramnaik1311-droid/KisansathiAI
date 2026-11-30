@@ -20,8 +20,13 @@ import {
   ChevronRight,
   Package,
   MapPin,
+  Edit3,
+  Camera,
+  X,
+  Navigation,
 } from "lucide-react";
 import { useKisan } from "@/context/KisanContext";
+import { compressImageFile } from "@/lib/compressImage";
 
 interface SellerBooking {
   id: string;
@@ -83,13 +88,19 @@ interface SellerEnquiry {
 
 interface OwnedProvider {
   id: string;
-  type: string;
+  type: "tractor" | "drone" | "harvester" | "labor_team";
   name: string;
+  owner_name: string;
+  phone: string;
   village: string;
+  district?: string;
+  lat: number;
+  lng: number;
   rate: number;
-  rate_unit: string;
+  rate_unit: "per_day" | "per_acre" | "per_hour" | "per_person";
   available: boolean;
   verified: boolean;
+  photos?: string[];
 }
 
 interface OwnedShopProduct {
@@ -104,10 +115,19 @@ interface OwnedShopProduct {
 interface OwnedShop {
   id: string;
   shop_name: string;
-  village: string;
+  owner_name: string;
   phone: string;
+  whatsapp?: string;
+  address?: string;
+  village: string;
+  taluka?: string;
+  district?: string;
+  license_no?: string;
+  lat: number;
+  lng: number;
   verified: boolean;
   products: OwnedShopProduct[];
+  photos?: string[];
 }
 
 type SellerTab = "all" | "enquiries" | "bookings" | "orders" | "listings";
@@ -144,6 +164,41 @@ export default function SellerHubPanel({ compact = false }: { compact?: boolean 
   const [providers, setProviders] = useState<OwnedProvider[]>([]);
   const [shops, setShops] = useState<OwnedShop[]>([]);
   const [statusError, setStatusError] = useState<string | null>(null);
+
+  // Edit Shop modal state
+  const [editingShop, setEditingShop] = useState<OwnedShop | null>(null);
+  const [shopForm, setShopForm] = useState({
+    shop_name: "",
+    owner_name: "",
+    phone: "",
+    whatsapp: "",
+    address: "",
+    village: "",
+    taluka: "",
+    district: "",
+    license_no: "",
+    lat: "",
+    lng: "",
+    photos: [] as string[],
+  });
+
+  // Edit Provider modal state
+  const [editingProv, setEditingProv] = useState<OwnedProvider | null>(null);
+  const [provForm, setProvForm] = useState({
+    type: "tractor" as OwnedProvider["type"],
+    name: "",
+    owner_name: "",
+    phone: "",
+    village: "",
+    district: "",
+    rate: "",
+    rate_unit: "per_acre" as OwnedProvider["rate_unit"],
+    lat: "",
+    lng: "",
+    photos: [] as string[],
+  });
+  const [editBusy, setEditBusy] = useState(false);
+  const [editErr, setEditErr] = useState<string | null>(null);
 
   const loadSellerData = useCallback(async () => {
     if (!accessToken) return;
@@ -275,6 +330,120 @@ export default function SellerHubPanel({ compact = false }: { compact?: boolean 
       if (res.ok) await loadSellerData();
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const openEditShop = (shop: OwnedShop) => {
+    setEditErr(null);
+    setShopForm({
+      shop_name: shop.shop_name || "",
+      owner_name: shop.owner_name || "",
+      phone: shop.phone || "",
+      whatsapp: shop.whatsapp || shop.phone || "",
+      address: shop.address || "",
+      village: shop.village || "",
+      taluka: shop.taluka || "",
+      district: shop.district || "",
+      license_no: shop.license_no || "",
+      lat: shop.lat ? String(shop.lat) : "",
+      lng: shop.lng ? String(shop.lng) : "",
+      photos: Array.isArray(shop.photos) ? shop.photos : [],
+    });
+    setEditingShop(shop);
+  };
+
+  const handleSaveShopEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingShop || !accessToken) return;
+    setEditBusy(true);
+    setEditErr(null);
+    try {
+      const res = await fetch("/api/shops", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({
+          id: editingShop.id,
+          shop_name: shopForm.shop_name,
+          owner_name: shopForm.owner_name,
+          phone: shopForm.phone,
+          whatsapp: shopForm.whatsapp,
+          address: shopForm.address,
+          village: shopForm.village,
+          taluka: shopForm.taluka,
+          district: shopForm.district,
+          license_no: shopForm.license_no,
+          lat: Number(shopForm.lat),
+          lng: Number(shopForm.lng),
+          photos: shopForm.photos,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || "Failed to save shop details");
+      setEditingShop(null);
+      await loadSellerData();
+    } catch (err) {
+      setEditErr(err instanceof Error ? err.message : "Failed to save shop");
+    } finally {
+      setEditBusy(false);
+    }
+  };
+
+  const openEditProvider = (prov: OwnedProvider) => {
+    setEditErr(null);
+    setProvForm({
+      type: prov.type || "tractor",
+      name: prov.name || "",
+      owner_name: prov.owner_name || "",
+      phone: prov.phone || "",
+      village: prov.village || "",
+      district: prov.district || "",
+      rate: String(prov.rate || ""),
+      rate_unit: prov.rate_unit || "per_acre",
+      lat: prov.lat ? String(prov.lat) : "",
+      lng: prov.lng ? String(prov.lng) : "",
+      photos: Array.isArray(prov.photos) ? prov.photos : [],
+    });
+    setEditingProv(prov);
+  };
+
+  const handleSaveProviderEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingProv || !accessToken) return;
+    setEditBusy(true);
+    setEditErr(null);
+    try {
+      const res = await fetch("/api/providers", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({
+          id: editingProv.id,
+          type: provForm.type,
+          name: provForm.name,
+          owner_name: provForm.owner_name,
+          phone: provForm.phone,
+          village: provForm.village,
+          district: provForm.district,
+          rate: Number(provForm.rate),
+          rate_unit: provForm.rate_unit,
+          lat: Number(provForm.lat),
+          lng: Number(provForm.lng),
+          photos: provForm.photos,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || "Failed to update listing");
+      setEditingProv(null);
+      await loadSellerData();
+    } catch (err) {
+      setEditErr(err instanceof Error ? err.message : "Failed to save listing");
+    } finally {
+      setEditBusy(false);
     }
   };
 
@@ -817,31 +986,55 @@ export default function SellerHubPanel({ compact = false }: { compact?: boolean 
                     {providers.map((prov) => (
                       <div
                         key={prov.id}
-                        className="flex items-center justify-between gap-2 rounded-2xl border border-[#DCE8D8] bg-[#F8FCF6] p-3 text-xs dark:border-[#26382E] dark:bg-[#0D1711]"
+                        className="space-y-2 rounded-2xl border border-[#DCE8D8] bg-[#F8FCF6] p-3 text-xs dark:border-[#26382E] dark:bg-[#0D1711]"
                       >
-                        <div className="min-w-0">
-                          <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase text-[#1B5E20] dark:text-[#8BC34A]">
-                            <Tractor className="h-3 w-3" />
-                            {prov.type}
-                          </span>
-                          <p className="truncate font-extrabold">{prov.name}</p>
-                          <p className="text-[11px] text-gray-500">
-                            <MapPin className="mr-0.5 inline h-3 w-3" />
-                            {prov.village} • ₹{prov.rate}/{prov.rate_unit.replace("per_", "")}
-                          </p>
+                        {Array.isArray(prov.photos) && prov.photos.length > 0 && (
+                          <div className="flex gap-1.5 overflow-x-auto">
+                            {prov.photos.map((url, idx) => (
+                              <img
+                                key={idx}
+                                src={url}
+                                alt={`${prov.name} ${idx + 1}`}
+                                className="h-16 w-24 shrink-0 rounded-xl object-cover"
+                              />
+                            ))}
+                          </div>
+                        )}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase text-[#1B5E20] dark:text-[#8BC34A]">
+                              <Tractor className="h-3 w-3" />
+                              {prov.type}
+                            </span>
+                            <p className="truncate font-extrabold">{prov.name}</p>
+                            <p className="text-[11px] text-gray-500">
+                              <MapPin className="mr-0.5 inline h-3 w-3" />
+                              {prov.village} • ₹{prov.rate}/{prov.rate_unit.replace("per_", "")}
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 flex-col items-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditProvider(prov)}
+                              className="inline-flex items-center gap-1 rounded-full border border-[#DCE8D8] bg-white px-2.5 py-1 text-[10px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
+                            >
+                              <Edit3 className="h-3 w-3" />
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyId === prov.id}
+                              onClick={() => toggleProviderAvailable(prov)}
+                              className={`rounded-full px-3 py-1 text-[10px] font-extrabold transition ${
+                                prov.available
+                                  ? "bg-emerald-600 text-white"
+                                  : "bg-gray-200 text-gray-700 dark:bg-[#26382E] dark:text-gray-300"
+                              }`}
+                            >
+                              {prov.available ? t.availableOn : t.availableOff}
+                            </button>
+                          </div>
                         </div>
-                        <button
-                          type="button"
-                          disabled={busyId === prov.id}
-                          onClick={() => toggleProviderAvailable(prov)}
-                          className={`shrink-0 rounded-full px-3 py-1.5 text-[10.5px] font-extrabold transition ${
-                            prov.available
-                              ? "bg-emerald-600 text-white"
-                              : "bg-gray-200 text-gray-700 dark:bg-[#26382E] dark:text-gray-300"
-                          }`}
-                        >
-                          {prov.available ? t.availableOn : t.availableOff}
-                        </button>
                       </div>
                     ))}
                   </div>
@@ -854,6 +1047,18 @@ export default function SellerHubPanel({ compact = false }: { compact?: boolean 
                         key={shop.id}
                         className="rounded-2xl border border-[#DCE8D8] bg-[#F8FCF6] p-3 text-xs dark:border-[#26382E] dark:bg-[#0D1711]"
                       >
+                        {Array.isArray(shop.photos) && shop.photos.length > 0 && (
+                          <div className="mb-2 flex gap-1.5 overflow-x-auto">
+                            {shop.photos.map((url, idx) => (
+                              <img
+                                key={idx}
+                                src={url}
+                                alt={`${shop.shop_name} ${idx + 1}`}
+                                className="h-16 w-24 shrink-0 rounded-xl object-cover"
+                              />
+                            ))}
+                          </div>
+                        )}
                         <div className="flex items-center justify-between gap-2">
                           <div>
                             <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase text-[#1B5E20] dark:text-[#8BC34A]">
@@ -865,12 +1070,22 @@ export default function SellerHubPanel({ compact = false }: { compact?: boolean 
                               {shop.village} • 📞 {shop.phone}
                             </p>
                           </div>
-                          <Link
-                            href="/bookings?add=1"
-                            className="rounded-full border border-[#DCE8D8] bg-white px-2.5 py-1 text-[10.5px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
-                          >
-                            + Add
-                          </Link>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditShop(shop)}
+                              className="inline-flex items-center gap-1 rounded-full bg-[#1B5E20] px-2.5 py-1 text-[10.5px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                            >
+                              <Edit3 className="h-3 w-3" />
+                              Edit Shop
+                            </button>
+                            <Link
+                              href="/bookings?add=1"
+                              className="rounded-full border border-[#DCE8D8] bg-white px-2.5 py-1 text-[10.5px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
+                            >
+                              + Add
+                            </Link>
+                          </div>
                         </div>
 
                         {Array.isArray(shop.products) && shop.products.length > 0 && (
@@ -914,6 +1129,358 @@ export default function SellerHubPanel({ compact = false }: { compact?: boolean 
           </div>
         )}
       </div>
+
+      {/* EDIT SHOP DETAILS MODAL */}
+      {editingShop && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center">
+          <form
+            onSubmit={handleSaveShopEdit}
+            className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-white p-5 text-[#142815] shadow-2xl dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] sm:rounded-[28px]"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold">Edit Shop Details</h3>
+              <button
+                type="button"
+                onClick={() => setEditingShop(null)}
+                className="rounded-full bg-gray-100 p-1.5 text-gray-600 dark:bg-[#0B120E] dark:text-gray-300"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-3 space-y-2.5 text-xs">
+              <input
+                type="text"
+                required
+                value={shopForm.shop_name}
+                onChange={(e) => setShopForm((p) => ({ ...p, shop_name: e.target.value }))}
+                placeholder={t.shopNameLabel}
+                className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  required
+                  value={shopForm.owner_name}
+                  onChange={(e) => setShopForm((p) => ({ ...p, owner_name: e.target.value }))}
+                  placeholder={t.ownerNameLabel}
+                  className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                />
+                <input
+                  type="text"
+                  required
+                  value={shopForm.license_no}
+                  onChange={(e) => setShopForm((p) => ({ ...p, license_no: e.target.value }))}
+                  placeholder={t.licenseNoLabel}
+                  className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="tel"
+                  required
+                  value={shopForm.phone}
+                  onChange={(e) => setShopForm((p) => ({ ...p, phone: e.target.value }))}
+                  placeholder={t.mobileLabel}
+                  className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                />
+                <input
+                  type="tel"
+                  value={shopForm.whatsapp}
+                  onChange={(e) => setShopForm((p) => ({ ...p, whatsapp: e.target.value }))}
+                  placeholder="WhatsApp No."
+                  className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                />
+              </div>
+              <input
+                type="text"
+                value={shopForm.address}
+                onChange={(e) => setShopForm((p) => ({ ...p, address: e.target.value }))}
+                placeholder={t.addressLineLabel}
+                className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+              />
+              <div className="grid grid-cols-3 gap-2">
+                <input
+                  type="text"
+                  required
+                  value={shopForm.village}
+                  onChange={(e) => setShopForm((p) => ({ ...p, village: e.target.value }))}
+                  placeholder={t.cityVillageLabel}
+                  className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-2.5 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                />
+                <input
+                  type="text"
+                  value={shopForm.taluka}
+                  onChange={(e) => setShopForm((p) => ({ ...p, taluka: e.target.value }))}
+                  placeholder={t.talukaLabel}
+                  className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-2.5 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                />
+                <input
+                  type="text"
+                  value={shopForm.district}
+                  onChange={(e) => setShopForm((p) => ({ ...p, district: e.target.value }))}
+                  placeholder={t.districtOnlyLabel}
+                  className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-2.5 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <input
+                  type="number"
+                  step="any"
+                  value={shopForm.lat}
+                  onChange={(e) => setShopForm((p) => ({ ...p, lat: e.target.value }))}
+                  placeholder="Lat"
+                  className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-2.5 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                />
+                <input
+                  type="number"
+                  step="any"
+                  value={shopForm.lng}
+                  onChange={(e) => setShopForm((p) => ({ ...p, lng: e.target.value }))}
+                  placeholder="Lng"
+                  className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-2.5 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigator.geolocation?.getCurrentPosition((pos) => {
+                      setShopForm((p) => ({
+                        ...p,
+                        lat: pos.coords.latitude.toFixed(6),
+                        lng: pos.coords.longitude.toFixed(6),
+                      }));
+                    })
+                  }
+                  className="flex items-center justify-center gap-1 rounded-xl bg-[#E8F5E9] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]"
+                >
+                  <Navigation className="h-3.5 w-3.5" />
+                  GPS
+                </button>
+              </div>
+
+              {/* Shop Photos Editor */}
+              <div className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] p-2.5 dark:border-[#26382E] dark:bg-[#0B120E]">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1 font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                    <Camera className="h-3.5 w-3.5" />
+                    Shop Photos (Max 3)
+                  </span>
+                  <label className="cursor-pointer rounded-full bg-[#1B5E20] px-2.5 py-1 text-[10px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
+                    + Upload
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="hidden"
+                      onChange={async (e) => {
+                        const files = Array.from(e.target.files || []).slice(
+                          0,
+                          Math.max(0, 3 - shopForm.photos.length)
+                        );
+                        e.target.value = "";
+                        if (!files.length) return;
+                        const compressed = await Promise.all(files.map((f) => compressImageFile(f)));
+                        setShopForm((p) => ({
+                          ...p,
+                          photos: [...p.photos, ...compressed].slice(0, 3),
+                        }));
+                      }}
+                    />
+                  </label>
+                </div>
+                {shopForm.photos.length > 0 && (
+                  <div className="mt-2 flex gap-2 overflow-x-auto">
+                    {shopForm.photos.map((url, idx) => (
+                      <div key={idx} className="relative shrink-0">
+                        <img src={url} alt="" className="h-14 w-20 rounded-lg object-cover" />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setShopForm((p) => ({
+                              ...p,
+                              photos: p.photos.filter((_, i) => i !== idx),
+                            }))
+                          }
+                          className="absolute -right-1 -top-1 rounded-full bg-rose-600 p-0.5 text-white"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {editErr && <p className="font-bold text-rose-600">{editErr}</p>}
+
+              <button
+                type="submit"
+                disabled={editBusy}
+                className="w-full rounded-2xl bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 font-extrabold text-white"
+              >
+                {editBusy ? t.savingLabel : "Save Shop Details"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* EDIT PROVIDER DETAILS MODAL */}
+      {editingProv && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center">
+          <form
+            onSubmit={handleSaveProviderEdit}
+            className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-white p-5 text-[#142815] shadow-2xl dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] sm:rounded-[28px]"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold">Edit Service / Machinery</h3>
+              <button
+                type="button"
+                onClick={() => setEditingProv(null)}
+                className="rounded-full bg-gray-100 p-1.5 text-gray-600 dark:bg-[#0B120E] dark:text-gray-300"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-3 space-y-2.5 text-xs">
+              <input
+                type="text"
+                required
+                value={provForm.name}
+                onChange={(e) => setProvForm((p) => ({ ...p, name: e.target.value }))}
+                placeholder="Tractor / Drone / Service Name"
+                className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  required
+                  value={provForm.owner_name}
+                  onChange={(e) => setProvForm((p) => ({ ...p, owner_name: e.target.value }))}
+                  placeholder={t.ownerNameLabel}
+                  className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                />
+                <input
+                  type="tel"
+                  required
+                  value={provForm.phone}
+                  onChange={(e) => setProvForm((p) => ({ ...p, phone: e.target.value }))}
+                  placeholder={t.mobileLabel}
+                  className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  required
+                  value={provForm.village}
+                  onChange={(e) => setProvForm((p) => ({ ...p, village: e.target.value }))}
+                  placeholder={t.cityVillageLabel}
+                  className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                />
+                <input
+                  type="text"
+                  value={provForm.district}
+                  onChange={(e) => setProvForm((p) => ({ ...p, district: e.target.value }))}
+                  placeholder={t.districtOnlyLabel}
+                  className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="number"
+                  required
+                  min="1"
+                  value={provForm.rate}
+                  onChange={(e) => setProvForm((p) => ({ ...p, rate: e.target.value }))}
+                  placeholder={t.priceInrLabel}
+                  className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                />
+                <select
+                  value={provForm.rate_unit}
+                  onChange={(e) =>
+                    setProvForm((p) => ({
+                      ...p,
+                      rate_unit: e.target.value as OwnedProvider["rate_unit"],
+                    }))
+                  }
+                  className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-2.5 py-2 font-bold dark:border-[#26382E] dark:bg-[#0B120E]"
+                >
+                  <option value="per_acre">{t.perAcreLabel}</option>
+                  <option value="per_day">{t.perDayLabel}</option>
+                  <option value="per_hour">{t.perHourLabel}</option>
+                  <option value="per_person">{t.perPersonLabel}</option>
+                </select>
+              </div>
+
+              {/* Provider Photos Editor */}
+              <div className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] p-2.5 dark:border-[#26382E] dark:bg-[#0B120E]">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1 font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                    <Camera className="h-3.5 w-3.5" />
+                    Machinery / Service Photos (Max 3)
+                  </span>
+                  <label className="cursor-pointer rounded-full bg-[#1B5E20] px-2.5 py-1 text-[10px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
+                    + Upload
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="hidden"
+                      onChange={async (e) => {
+                        const files = Array.from(e.target.files || []).slice(
+                          0,
+                          Math.max(0, 3 - provForm.photos.length)
+                        );
+                        e.target.value = "";
+                        if (!files.length) return;
+                        const compressed = await Promise.all(files.map((f) => compressImageFile(f)));
+                        setProvForm((p) => ({
+                          ...p,
+                          photos: [...p.photos, ...compressed].slice(0, 3),
+                        }));
+                      }}
+                    />
+                  </label>
+                </div>
+                {provForm.photos.length > 0 && (
+                  <div className="mt-2 flex gap-2 overflow-x-auto">
+                    {provForm.photos.map((url, idx) => (
+                      <div key={idx} className="relative shrink-0">
+                        <img src={url} alt="" className="h-14 w-20 rounded-lg object-cover" />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setProvForm((p) => ({
+                              ...p,
+                              photos: p.photos.filter((_, i) => i !== idx),
+                            }))
+                          }
+                          className="absolute -right-1 -top-1 rounded-full bg-rose-600 p-0.5 text-white"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {editErr && <p className="font-bold text-rose-600">{editErr}</p>}
+
+              <button
+                type="submit"
+                disabled={editBusy}
+                className="w-full rounded-2xl bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 font-extrabold text-white"
+              >
+                {editBusy ? t.savingLabel : "Save Service Details"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </section>
   );
 }

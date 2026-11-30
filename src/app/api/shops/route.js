@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { haversineKm, isValidCoords, normalizeIndianPhone } from "@/lib/geo";
 import { isBannedPesticide } from "@/lib/pesticideSafety";
+import { loadAllEntityPhotos, uploadAndSaveEntityPhotos } from "@/lib/listingPhotos";
 import {
   getAuthUserFromRequest,
   getSupabaseAdminClient,
@@ -133,7 +134,10 @@ export async function GET(request) {
       query = query.eq("owner_user_id", user.id);
     }
 
-    const { data, error } = await query;
+    const [{ data, error }, photoMap] = await Promise.all([
+      query,
+      loadAllEntityPhotos(supabase),
+    ]);
     if (error) {
       return NextResponse.json(
         { error: "Failed to load shops from Supabase", code: "DB_ERROR", details: error.message },
@@ -146,6 +150,10 @@ export async function GET(request) {
         const dist = isValidCoords(lat, lng)
           ? haversineKm(lat, lng, Number(shop.lat), Number(shop.lng))
           : null;
+        const storedPhotos =
+          Array.isArray(shop.photos) && shop.photos.length > 0
+            ? shop.photos
+            : photoMap[`shop:${shop.id}`] || [];
 
         const reviews = Array.isArray(shop.shop_reviews) ? shop.shop_reviews : [];
         const reviewCount = reviews.length;
@@ -202,6 +210,7 @@ export async function GET(request) {
           avgRating,
           reviewCount,
           products: shopProducts,
+          photos: storedPhotos,
           source: "Supabase Agro Directory",
           updated_at: shop.created_at,
         };
@@ -356,6 +365,12 @@ export async function POST(request) {
       if (spRow) savedProducts.push(spRow);
     }
 
+    const rawShopPhotos = Array.isArray(body?.photos) ? body.photos : [];
+    const savedShopPhotos =
+      rawShopPhotos.length > 0
+        ? await uploadAndSaveEntityPhotos(supabase, `shop:${data.id}`, rawShopPhotos)
+        : [];
+
     return NextResponse.json(
       {
         ok: true,
@@ -366,6 +381,7 @@ export async function POST(request) {
           avgRating: null,
           reviewCount: 0,
           products: savedProducts,
+          photos: savedShopPhotos,
           isOsmUnverified: false,
         },
       },
@@ -378,6 +394,100 @@ export async function POST(request) {
         code: "BAD_REQUEST",
         details: err instanceof Error ? err.message : String(err),
       },
+      { status: 400 }
+    );
+  }
+}
+
+export async function PATCH(request) {
+  const limit = checkRateLimit(request, { keyPrefix: "shops-patch", max: 20 });
+  if (!limit.allowed) return limit.response;
+
+  const supabase = getSupabaseAdminClient();
+  if (!supabase) return missingSupabaseResponse("Shop updates");
+
+  const { user } = await getAuthUserFromRequest(request);
+  if (!user) {
+    return NextResponse.json(
+      { error: "Sign in required to update shop details.", code: "UNAUTHORIZED" },
+      { status: 401 }
+    );
+  }
+
+  try {
+    const body = await request.json();
+    const id = String(body?.id || "").trim();
+    if (!id) {
+      return NextResponse.json({ error: "Shop id required", code: "VALIDATION_ERROR" }, { status: 400 });
+    }
+
+    const { data: existing } = await supabase
+      .from("agro_shops")
+      .select("*")
+      .eq("id", id)
+      .single();
+
+    if (!existing) {
+      return NextResponse.json({ error: "Shop not found", code: "NOT_FOUND" }, { status: 404 });
+    }
+    if (existing.owner_user_id && existing.owner_user_id !== user.id) {
+      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+    }
+
+    const updates = {};
+    if (typeof body?.shop_name === "string" && body.shop_name.trim()) updates.shop_name = body.shop_name.trim();
+    if (typeof body?.owner_name === "string" && body.owner_name.trim()) updates.owner_name = body.owner_name.trim();
+    if (body?.phone) {
+      const p10 = normalizeIndianPhone(body.phone);
+      if (!p10) return NextResponse.json({ error: "Valid 10-digit phone required", code: "VALIDATION_ERROR" }, { status: 400 });
+      updates.phone = p10;
+    }
+    if (body?.whatsapp !== undefined) {
+      const wa = normalizeIndianPhone(body.whatsapp || updates.phone || existing.phone);
+      if (wa) updates.whatsapp = wa;
+    }
+    if (typeof body?.address === "string") updates.address = body.address.trim() || existing.address;
+    if (typeof body?.village === "string" && body.village.trim()) updates.village = body.village.trim();
+    if (typeof body?.taluka === "string") updates.taluka = body.taluka.trim();
+    if (typeof body?.district === "string") updates.district = body.district.trim();
+    if (typeof body?.license_no === "string" && body.license_no.trim()) updates.license_no = body.license_no.trim();
+    if (body?.lat !== undefined && body?.lng !== undefined && isValidCoords(Number(body.lat), Number(body.lng))) {
+      updates.lat = Number(body.lat);
+      updates.lng = Number(body.lng);
+    }
+
+    let updatedShop = existing;
+    if (Object.keys(updates).length > 0) {
+      const { data, error } = await supabase
+        .from("agro_shops")
+        .update(updates)
+        .eq("id", id)
+        .select()
+        .single();
+      if (error) {
+        return NextResponse.json(
+          { error: "Failed to update shop", code: "DB_ERROR", details: error.message },
+          { status: 500 }
+        );
+      }
+      updatedShop = data;
+    }
+
+    let savedPhotos;
+    if (Array.isArray(body?.photos)) {
+      savedPhotos = await uploadAndSaveEntityPhotos(supabase, `shop:${id}`, body.photos);
+    } else {
+      const map = await loadAllEntityPhotos(supabase);
+      savedPhotos = map[`shop:${id}`] || [];
+    }
+
+    return NextResponse.json({
+      ok: true,
+      shop: { ...updatedShop, photos: savedPhotos },
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: "Invalid shop update payload", details: String(err) },
       { status: 400 }
     );
   }

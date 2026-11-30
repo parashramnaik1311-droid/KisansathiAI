@@ -1,7 +1,19 @@
 "use client";
 
-import React from "react";
-import { Bell, CloudRain, TrendingUp, Sprout, X } from "lucide-react";
+import React, { useEffect } from "react";
+import Link from "next/link";
+import {
+  Bell,
+  BellRing,
+  CloudRain,
+  TrendingUp,
+  Sprout,
+  X,
+  MessageSquare,
+  CalendarCheck,
+  ShoppingBag,
+  CheckCircle2,
+} from "lucide-react";
 import { useKisan } from "@/context/KisanContext";
 import { getIrrigationAdvice } from "@/lib/weatherUtils";
 
@@ -11,14 +23,32 @@ interface NotificationModalProps {
 }
 
 export default function NotificationModal({ open, onClose }: NotificationModalProps) {
-  const { weather, location, latestMandi, scanHistory, t, language } = useKisan();
+  const {
+    weather,
+    location,
+    latestMandi,
+    scanHistory,
+    t,
+    language,
+    notificationPermission,
+    requestNotificationPermission,
+    liveNotifications,
+    markAllNotificationsRead,
+  } = useKisan();
+
+  useEffect(() => {
+    if (open) {
+      markAllNotificationsRead();
+    }
+  }, [open, markAllNotificationsRead]);
+
   if (!open) return null;
 
   const advice = getIrrigationAdvice(weather, language);
   const topMandi = latestMandi[0];
   const latestScan = scanHistory[0];
 
-  const alerts = [
+  const staticAlerts = [
     ...(weather && location
       ? [
           {
@@ -58,10 +88,16 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
       : []),
   ];
 
+  const getLiveIcon = (kind: string) => {
+    if (kind === "enquiry") return MessageSquare;
+    if (kind === "order") return ShoppingBag;
+    return CalendarCheck;
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center">
-      <div className="w-full max-w-md rounded-t-[28px] bg-white p-5 text-[#142815] shadow-2xl dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] sm:rounded-[28px]">
-        <div className="mb-4 flex items-center justify-between">
+      <div className="max-h-[88vh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-white p-5 text-[#142815] shadow-2xl dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] sm:rounded-[28px]">
+        <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#E8F5E9] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
               <Bell className="h-5 w-5" />
@@ -80,13 +116,82 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
           </button>
         </div>
 
-        {alerts.length === 0 ? (
-          <div className="rounded-2xl bg-[#F5F7F5] p-5 text-center text-xs font-semibold text-gray-500 dark:bg-[#0B120E] dark:text-gray-400">
-            {t.noDataYet}
+        {/* Browser Push / Notification Permission Prompt */}
+        {notificationPermission !== "unsupported" && (
+          <div className="mb-3.5 flex items-center justify-between gap-2 rounded-2xl border border-[#DCE8D8] bg-[#F5F9F3] p-3 text-xs dark:border-[#26382E] dark:bg-[#0B120E]">
+            <div className="flex items-center gap-2">
+              <BellRing className="h-4 w-4 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
+              <div>
+                <p className="font-extrabold">
+                  {notificationPermission === "granted"
+                    ? "Live Alerts Enabled"
+                    : "Enable Instant Enquiry / Booking Alerts"}
+                </p>
+                <p className="text-[10.5px] text-gray-500">
+                  {notificationPermission === "granted"
+                    ? "नवीन बुकिंग/चौकशी येताच तात्काळ नोटिफिकेशन मिळेल."
+                    : notificationPermission === "denied"
+                    ? "Browser settings मधून Notifications Allow करा."
+                    : "Allow दाबा म्हणजे नवीन ऑर्डर व चौकशी लगेच समजतील."}
+                </p>
+              </div>
+            </div>
+            {notificationPermission === "granted" ? (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-extrabold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                <CheckCircle2 className="h-3 w-3" />
+                ON
+              </span>
+            ) : notificationPermission === "default" ? (
+              <button
+                type="button"
+                onClick={requestNotificationPermission}
+                className="shrink-0 rounded-full bg-[#1B5E20] px-3 py-1.5 text-[11px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+              >
+                Allow
+              </button>
+            ) : null}
           </div>
-        ) : (
-          <div className="space-y-3">
-            {alerts.map((item) => {
+        )}
+
+        <div className="space-y-2.5">
+          {liveNotifications.map((item) => {
+            const Icon = getLiveIcon(item.kind);
+            return (
+              <Link
+                key={item.id}
+                href={item.href}
+                onClick={onClose}
+                className="flex gap-3 rounded-2xl border border-[#CBE0C4] bg-[#F1F8E9] p-3.5 transition hover:brightness-95 dark:border-[#2E7D32]/60 dark:bg-[#102016]"
+              >
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
+                  <Icon className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="truncate text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                      {item.title}
+                    </p>
+                    <span className="shrink-0 text-[10px] text-gray-500">
+                      {new Date(item.createdAt).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 line-clamp-2 text-xs font-medium text-[#142815] dark:text-gray-200">
+                    {item.body}
+                  </p>
+                </div>
+              </Link>
+            );
+          })}
+
+          {staticAlerts.length === 0 && liveNotifications.length === 0 ? (
+            <div className="rounded-2xl bg-[#F5F7F5] p-5 text-center text-xs font-semibold text-gray-500 dark:bg-[#0B120E] dark:text-gray-400">
+              {t.noDataYet}
+            </div>
+          ) : (
+            staticAlerts.map((item) => {
               const Icon = item.icon;
               return (
                 <div
@@ -111,9 +216,9 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
                   </div>
                 </div>
               );
-            })}
-          </div>
-        )}
+            })
+          )}
+        </div>
       </div>
     </div>
   );

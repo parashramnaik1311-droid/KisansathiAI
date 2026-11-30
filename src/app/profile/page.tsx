@@ -17,6 +17,8 @@ import {
   Trash2,
   LogOut,
   Store,
+  BellRing,
+  ShoppingBag,
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import SafePhoto from "@/components/SafePhoto";
@@ -46,6 +48,11 @@ export default function ProfilePage() {
     supabaseUser,
     accessToken,
     signOutSupabase,
+    isSeller,
+    appMode,
+    setAppMode,
+    notificationPermission,
+    requestNotificationPermission,
     t,
   } = useKisan();
 
@@ -141,6 +148,73 @@ export default function ProfilePage() {
         </div>
 
         <SupabaseAuthBox />
+
+        {/* Dual Role Mode & Live Push Notification Alerts Bar */}
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          {isSeller && (
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#CBE0C4] bg-white px-3.5 py-2.5 text-xs shadow-sm dark:border-[#26382E] dark:bg-[#16241C]">
+              <div>
+                <p className="font-extrabold">App Mode</p>
+                <p className="text-[10.5px] text-gray-500">
+                  {appMode === "seller" ? "Seller Mode (Active)" : "Buyer Mode (Active)"}
+                </p>
+              </div>
+              <div className="flex rounded-full bg-[#F1F8E9] p-1 dark:bg-[#0B120E]">
+                <button
+                  type="button"
+                  onClick={() => setAppMode("seller")}
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold ${
+                    appMode === "seller"
+                      ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                      : "text-gray-600 dark:text-gray-300"
+                  }`}
+                >
+                  <Store className="h-3 w-3" />
+                  Seller
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAppMode("buyer")}
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold ${
+                    appMode === "buyer"
+                      ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                      : "text-gray-600 dark:text-gray-300"
+                  }`}
+                >
+                  <ShoppingBag className="h-3 w-3" />
+                  Buyer
+                </button>
+              </div>
+            </div>
+          )}
+
+          {notificationPermission !== "unsupported" && (
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#CBE0C4] bg-white px-3.5 py-2.5 text-xs shadow-sm dark:border-[#26382E] dark:bg-[#16241C]">
+              <div className="flex items-center gap-2">
+                <BellRing className="h-4 w-4 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
+                <div>
+                  <p className="font-extrabold">Notifications</p>
+                  <p className="text-[10.5px] text-gray-500">
+                    {notificationPermission === "granted"
+                      ? "Alerts Enabled ✓"
+                      : notificationPermission === "denied"
+                      ? "Blocked in Browser"
+                      : "Allow Enquiry & Booking Alerts"}
+                  </p>
+                </div>
+              </div>
+              {notificationPermission === "default" && (
+                <button
+                  type="button"
+                  onClick={requestNotificationPermission}
+                  className="shrink-0 rounded-full bg-[#1B5E20] px-3 py-1 text-[10.5px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                >
+                  Allow
+                </button>
+              )}
+            </div>
+          )}
+        </div>
 
         {/* Flipkart-Style Kisan Seller Hub directly inside Profile */}
         <SellerHubPanel compact />

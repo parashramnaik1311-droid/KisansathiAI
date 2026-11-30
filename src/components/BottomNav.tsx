@@ -3,19 +3,36 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, ScanLine, CalendarCheck, User } from "lucide-react";
+import {
+  Home,
+  ScanLine,
+  CalendarCheck,
+  User,
+  Store,
+  ShoppingBag,
+  MessageSquare,
+} from "lucide-react";
 import { useKisan } from "@/context/KisanContext";
 
 export default function BottomNav() {
   const pathname = usePathname();
-  const { t } = useKisan();
+  const { t, isSeller, appMode } = useKisan();
 
-  const NAV_ITEMS = [
-    { href: "/", label: t.navHome, icon: Home },
-    { href: "/scan", label: t.navScan, icon: ScanLine },
-    { href: "/bookings", label: t.navBookings, icon: CalendarCheck },
-    { href: "/profile", label: t.navProfile, icon: User },
-  ];
+  const isSellerMode = isSeller && appMode === "seller";
+
+  const NAV_ITEMS = isSellerMode
+    ? [
+        { href: "/", label: "Seller Hub", icon: Store },
+        { href: "/seller", label: t.tabEnquiries, icon: MessageSquare },
+        { href: "/bookings", label: t.catBookings, icon: ShoppingBag },
+        { href: "/profile", label: t.navProfile, icon: User },
+      ]
+    : [
+        { href: "/", label: t.navHome, icon: Home },
+        { href: "/scan", label: t.navScan, icon: ScanLine },
+        { href: "/bookings", label: t.navBookings, icon: CalendarCheck },
+        { href: "/profile", label: t.navProfile, icon: User },
+      ];
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-lg justify-center px-3 pb-3 lg:hidden">

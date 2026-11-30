@@ -62,6 +62,16 @@ export interface MandiRecordSummary {
   source: string;
 }
 
+export interface LiveNotificationItem {
+  id: string;
+  kind: "enquiry" | "booking" | "order" | "buyer_update";
+  title: string;
+  body: string;
+  href: string;
+  createdAt: string;
+  read: boolean;
+}
+
 interface KisanContextValue {
   language: string;
   setLanguage: (lang: string) => void;
@@ -101,6 +111,17 @@ interface KisanContextValue {
   accessToken: string | null;
   supabaseConfigured: boolean;
   signOutSupabase: () => Promise<void>;
+  isSeller: boolean;
+  appMode: "buyer" | "seller";
+  setAppMode: (mode: "buyer" | "seller") => void;
+  refreshSellerStatus: (autoSwitchToSeller?: boolean) => Promise<boolean>;
+  notificationPermission: NotificationPermission | "unsupported";
+  requestNotificationPermission: () => Promise<NotificationPermission | "unsupported">;
+  liveNotifications: LiveNotificationItem[];
+  unreadNotificationCount: number;
+  markAllNotificationsRead: () => void;
+  toastAlert: { id: string; title: string; body: string; href: string } | null;
+  dismissToastAlert: () => void;
 }
 
 const WEATHER_CACHE_TTL_MS = 30 * 60 * 1000;
@@ -128,6 +149,18 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
   const [supabaseUser, setSupabaseUser] = useState<User | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [supabaseConfigured, setSupabaseConfigured] = useState<boolean>(false);
+  const [isSeller, setIsSeller] = useState<boolean>(false);
+  const [appModeState, setAppModeState] = useState<"buyer" | "seller">("buyer");
+  const [notificationPermission, setNotificationPermission] = useState<
+    NotificationPermission | "unsupported"
+  >("default");
+  const [liveNotifications, setLiveNotifications] = useState<LiveNotificationItem[]>([]);
+  const [toastAlert, setToastAlert] = useState<{
+    id: string;
+    title: string;
+    body: string;
+    href: string;
+  } | null>(null);
 
   const setLocation = useCallback((loc: LocationItem) => {
     setLocationState(loc);
@@ -245,7 +278,25 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
 
       const savedDone = localStorage.getItem("kisan_onboarding_done");
       if (savedDone === "1") setOnboardingCompleted(true);
+
+      const savedSeller = localStorage.getItem("kisan_is_seller");
+      const savedMode = localStorage.getItem("kisan_app_mode");
+      if (savedSeller === "1") {
+        setIsSeller(true);
+        setAppModeState(savedMode === "buyer" ? "buyer" : "seller");
+      }
+
+      const savedAlerts = localStorage.getItem("kisan_live_notifs_v1");
+      if (savedAlerts) setLiveNotifications(JSON.parse(savedAlerts));
     } catch {}
+
+    if (typeof window !== "undefined") {
+      if ("Notification" in window) {
+        setNotificationPermission(window.Notification.permission);
+      } else {
+        setNotificationPermission("unsupported");
+      }
+    }
 
     if (!hasSavedLocation) {
       detectGpsLocation();
@@ -608,8 +659,284 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
       localStorage.removeItem("kisan_onboarding_done");
       localStorage.removeItem("kisan_farmer_phone");
       localStorage.removeItem("kisan_farmer_name");
+      localStorage.removeItem("kisan_is_seller");
+      localStorage.removeItem("kisan_app_mode");
+      localStorage.removeItem("kisan_live_notifs_v1");
+    } catch {}
+    setIsSeller(false);
+    setAppModeState("buyer");
+    setLiveNotifications([]);
+  }, []);
+
+  const setAppMode = useCallback(
+    (mode: "buyer" | "seller") => {
+      if (mode === "seller" && !isSeller) return;
+      setAppModeState(mode);
+      try {
+        localStorage.setItem("kisan_app_mode", mode);
+      } catch {}
+    },
+    [isSeller]
+  );
+
+  const fireBrowserNotification = useCallback(async (title: string, body: string, url = "/seller") => {
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    if (window.Notification.permission !== "granted") return;
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      if (reg && "showNotification" in reg) {
+        await reg.showNotification(title, {
+          body,
+          icon: "/brand/icon-192-v2.png",
+          badge: "/brand/icon-192-v2.png",
+          tag: `kisan-os-${Date.now()}`,
+          data: { url },
+        });
+        return;
+      }
+    } catch {}
+    try {
+      new window.Notification(title, {
+        body,
+        icon: "/brand/icon-192-v2.png",
+      });
     } catch {}
   }, []);
+
+  const requestNotificationPermission = useCallback(async (): Promise<
+    NotificationPermission | "unsupported"
+  > => {
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      setNotificationPermission("unsupported");
+      return "unsupported";
+    }
+    try {
+      const res = await window.Notification.requestPermission();
+      setNotificationPermission(res);
+      if (res === "granted") {
+        await fireBrowserNotification(
+          "Kisan OS Alerts Enabled",
+          "नवीन बुकिंग, ऑर्डर आणि चौकशी येताच तुम्हाला येथे नोटिफिकेशन मिळेल.",
+          "/seller"
+        );
+      }
+      return res;
+    } catch {
+      return window.Notification.permission;
+    }
+  }, [fireBrowserNotification]);
+
+  const markAllNotificationsRead = useCallback(() => {
+    setLiveNotifications((prev) => {
+      const next = prev.map((n) => ({ ...n, read: true }));
+      try {
+        localStorage.setItem("kisan_live_notifs_v1", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+
+  const dismissToastAlert = useCallback(() => setToastAlert(null), []);
+
+  const syncLiveEvents = useCallback(
+    async (sellerFlag: boolean, token: string) => {
+      try {
+        const headers = { Authorization: `Bearer ${token}` };
+        const reqs: Promise<Response>[] = [
+          fetch("/api/bookings", { headers }),
+          fetch("/api/orders", { headers }),
+          fetch("/api/enquiries", { headers }),
+        ];
+        if (sellerFlag) {
+          reqs.push(
+            fetch("/api/bookings?scope=seller", { headers }),
+            fetch("/api/orders?scope=seller", { headers }),
+            fetch("/api/enquiries?scope=seller", { headers })
+          );
+        }
+        const responses = await Promise.all(reqs);
+        const jsons = await Promise.all(responses.map((r) => r.json().catch(() => ({}))));
+
+        const buyerBk = Array.isArray(jsons[0]?.bookings) ? jsons[0].bookings : [];
+        const buyerOrd = Array.isArray(jsons[1]?.orders) ? jsons[1].orders : [];
+        const buyerEnq = Array.isArray(jsons[2]?.enquiries) ? jsons[2].enquiries : [];
+
+        const sellerBk = sellerFlag && Array.isArray(jsons[3]?.bookings) ? jsons[3].bookings : [];
+        const sellerOrd = sellerFlag && Array.isArray(jsons[4]?.orders) ? jsons[4].orders : [];
+        const sellerEnq = sellerFlag && Array.isArray(jsons[5]?.enquiries) ? jsons[5].enquiries : [];
+
+        const candidates: LiveNotificationItem[] = [];
+        for (const enq of sellerEnq) {
+          if (enq.status === "pending") {
+            candidates.push({
+              id: `se:${enq.id}:${enq.status}`,
+              kind: "enquiry",
+              title: `नवीन चौकशी • ${enq.buyer_name}`,
+              body: `${enq.target_name}: "${enq.message}"`,
+              href: "/seller",
+              createdAt: enq.created_at || new Date().toISOString(),
+              read: false,
+            });
+          }
+        }
+        for (const bk of sellerBk) {
+          if (bk.status === "pending") {
+            candidates.push({
+              id: `sb:${bk.id}:${bk.status}`,
+              kind: "booking",
+              title: `नवीन ऑनलाईन बुकिंग • ${bk.farmer_name}`,
+              body: `${bk.providers?.name || bk.booking_code} • ${bk.booking_date} • ₹${bk.estimated_amount}`,
+              href: "/seller",
+              createdAt: bk.created_at || new Date().toISOString(),
+              read: false,
+            });
+          }
+        }
+        for (const ord of sellerOrd) {
+          if (ord.status === "pending") {
+            candidates.push({
+              id: `so:${ord.id}:${ord.status}`,
+              kind: "order",
+              title: `नवीन ऑर्डर • ${ord.farmer_name}`,
+              body: `${ord.agro_shops?.shop_name || ord.order_code} • ₹${ord.total_amount}`,
+              href: "/seller",
+              createdAt: ord.created_at || new Date().toISOString(),
+              read: false,
+            });
+          }
+        }
+        for (const bk of buyerBk) {
+          if (bk.status === "accepted" || bk.status === "done" || bk.status === "rejected") {
+            candidates.push({
+              id: `bb:${bk.id}:${bk.status}`,
+              kind: "buyer_update",
+              title: `बुकिंग अपडेट #${bk.booking_code}: ${bk.status.toUpperCase()}`,
+              body: `${bk.providers?.name || ""} • ${bk.booking_date}`,
+              href: "/bookings",
+              createdAt: bk.updated_at || bk.created_at || new Date().toISOString(),
+              read: false,
+            });
+          }
+        }
+        for (const ord of buyerOrd) {
+          if (ord.status === "accepted" || ord.status === "delivered" || ord.status === "rejected") {
+            candidates.push({
+              id: `bo:${ord.id}:${ord.status}`,
+              kind: "buyer_update",
+              title: `ऑर्डर अपडेट #${ord.order_code}: ${ord.status.toUpperCase()}`,
+              body: `${ord.agro_shops?.shop_name || ""} • ₹${ord.total_amount}`,
+              href: "/bookings",
+              createdAt: ord.updated_at || ord.created_at || new Date().toISOString(),
+              read: false,
+            });
+          }
+        }
+        for (const enq of buyerEnq) {
+          if (enq.status === "contacted" || enq.status === "resolved") {
+            candidates.push({
+              id: `be:${enq.id}:${enq.status}`,
+              kind: "buyer_update",
+              title: `चौकशी अपडेट #${enq.enquiry_code}: ${enq.status.toUpperCase()}`,
+              body: `${enq.target_name} ने प्रतिसाद दिला आहे.`,
+              href: "/bookings",
+              createdAt: enq.created_at || new Date().toISOString(),
+              read: false,
+            });
+          }
+        }
+
+        let seenIds: string[] = [];
+        try {
+          seenIds = JSON.parse(localStorage.getItem("kisan_seen_notif_ids_v1") || "[]");
+        } catch {}
+        const seenSet = new Set(seenIds);
+        const brandNew = candidates.filter((c) => !seenSet.has(c.id));
+
+        if (brandNew.length > 0) {
+          const updatedSeen = [...brandNew.map((b) => b.id), ...seenIds].slice(0, 150);
+          try {
+            localStorage.setItem("kisan_seen_notif_ids_v1", JSON.stringify(updatedSeen));
+          } catch {}
+
+          setLiveNotifications((prev) => {
+            const existingIds = new Set(prev.map((p) => p.id));
+            const merged = [...brandNew.filter((b) => !existingIds.has(b.id)), ...prev].slice(0, 30);
+            try {
+              localStorage.setItem("kisan_live_notifs_v1", JSON.stringify(merged));
+            } catch {}
+            return merged;
+          });
+
+          const firstNew = brandNew[0];
+          setToastAlert({
+            id: firstNew.id,
+            title: firstNew.title,
+            body: firstNew.body,
+            href: firstNew.href,
+          });
+          fireBrowserNotification(firstNew.title, firstNew.body, firstNew.href);
+        }
+      } catch {}
+    },
+    [fireBrowserNotification]
+  );
+
+  const refreshSellerStatus = useCallback(
+    async (autoSwitchToSeller = false): Promise<boolean> => {
+      if (!accessToken) {
+        setIsSeller(false);
+        return false;
+      }
+      try {
+        const headers = { Authorization: `Bearer ${accessToken}` };
+        const [provRes, shopRes] = await Promise.all([
+          fetch("/api/providers?ownerOnly=true", { headers }),
+          fetch("/api/shops?ownerOnly=true&includeOsm=false", { headers }),
+        ]);
+        const [provJ, shopJ] = await Promise.all([
+          provRes.json().catch(() => ({})),
+          shopRes.json().catch(() => ({})),
+        ]);
+        const hasProv = Array.isArray(provJ.providers) && provJ.providers.length > 0;
+        const hasShop = Array.isArray(shopJ.shops) && shopJ.shops.length > 0;
+        const sellerFound = hasProv || hasShop;
+        setIsSeller(sellerFound);
+        try {
+          localStorage.setItem("kisan_is_seller", sellerFound ? "1" : "0");
+          const explicitMode = localStorage.getItem("kisan_app_mode");
+          if (sellerFound && (autoSwitchToSeller || !explicitMode)) {
+            setAppModeState("seller");
+            localStorage.setItem("kisan_app_mode", "seller");
+          } else if (!sellerFound) {
+            setAppModeState("buyer");
+            localStorage.removeItem("kisan_app_mode");
+          }
+        } catch {}
+        await syncLiveEvents(sellerFound, accessToken);
+        return sellerFound;
+      } catch {
+        return false;
+      }
+    },
+    [accessToken, syncLiveEvents]
+  );
+
+  useEffect(() => {
+    if (!accessToken) return;
+    refreshSellerStatus(false);
+    const interval = window.setInterval(() => {
+      syncLiveEvents(isSeller, accessToken);
+    }, 25000);
+    const onFocus = () => syncLiveEvents(isSeller, accessToken);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [accessToken, isSeller, refreshSellerStatus, syncLiveEvents]);
+
+  const effectiveAppMode: "buyer" | "seller" = isSeller ? appModeState : "buyer";
+  const unreadNotificationCount = liveNotifications.filter((n) => !n.read).length;
 
   const t = getTranslation(language);
   const farmerName = customFarmerName.trim() ? customFarmerName : t.defaultFarmerName;
@@ -654,6 +981,17 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
         accessToken,
         supabaseConfigured,
         signOutSupabase,
+        isSeller,
+        appMode: effectiveAppMode,
+        setAppMode,
+        refreshSellerStatus,
+        notificationPermission,
+        requestNotificationPermission,
+        liveNotifications,
+        unreadNotificationCount,
+        markAllNotificationsRead,
+        toastAlert,
+        dismissToastAlert,
       }}
     >
       {children}

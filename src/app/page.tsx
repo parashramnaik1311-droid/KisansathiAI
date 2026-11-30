@@ -16,6 +16,9 @@ import {
   Sun,
   X,
   Bot,
+  ShoppingBag,
+  BellRing,
+  Store,
 } from "lucide-react";
 import { useKisan } from "@/context/KisanContext";
 import { FEATURED_CROPS } from "@/data/crops";
@@ -23,6 +26,7 @@ import { getIrrigationAdvice, getWeatherCondition } from "@/lib/weatherUtils";
 import LocationModal from "@/components/LocationModal";
 import NotificationModal from "@/components/NotificationModal";
 import SafePhoto from "@/components/SafePhoto";
+import SellerHubPanel from "@/components/SellerHubPanel";
 
 const FARMER_PHOTO =
   "https://images.unsplash.com/photo-1673538064334-72dcb3cbf181?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=NHwxMjA3fDA&ixlib=rb-4.1.0&q=80&w=800";
@@ -39,10 +43,24 @@ interface NearbyProvider {
   distanceKm: number | null;
   rate: number;
   rate_unit: string;
+  photos?: string[];
 }
 
 export default function HomePage() {
-  const { location, weather, latestMandi, farmerName, t, language } = useKisan();
+  const {
+    location,
+    weather,
+    latestMandi,
+    farmerName,
+    t,
+    language,
+    isSeller,
+    appMode,
+    setAppMode,
+    unreadNotificationCount,
+    notificationPermission,
+    requestNotificationPermission,
+  } = useKisan();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [cropCatFilter, setCropCatFilter] = useState("all");
@@ -134,6 +152,113 @@ export default function HomePage() {
     });
   }, [searchQuery, cropCatFilter, language]);
 
+  if (isSeller && appMode === "seller") {
+    return (
+      <div className="bg-white text-[#142815] dark:bg-[#0B120E] dark:text-[#F1F5F2] lg:rounded-b-[28px] lg:shadow-sm">
+        <header className="relative rounded-b-[28px] bg-gradient-to-br from-[#0C3B2E] via-[#14532D] to-[#2E7D32] px-4 pb-5 pt-4 text-white shadow-md dark:border-b dark:border-[#26382E] dark:from-[#081F17] dark:via-[#0E3122] dark:to-[#174A31] lg:mt-4 lg:rounded-[28px] lg:px-6">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+              <SafePhoto
+                src={FARMER_PHOTO}
+                alt={farmerName}
+                className="h-11 w-11 shrink-0 rounded-full border-2 border-[#FDD835] object-cover shadow-sm sm:h-12 sm:w-12"
+              />
+              <div className="min-w-0">
+                <span className="inline-block rounded-full bg-[#FDD835] px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider text-[#142815]">
+                  SELLER WORKSPACE
+                </span>
+                <h1 className="mt-0.5 truncate text-[15.5px] font-extrabold leading-tight tracking-tight sm:text-lg">
+                  {t.greetingPrefix} {farmerName}
+                </h1>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setAppMode("buyer")}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11px] font-extrabold text-[#114C22] shadow-sm transition hover:bg-[#E8F5E9]"
+              >
+                <ShoppingBag className="h-3.5 w-3.5" />
+                Switch to Buyer
+              </button>
+              <button
+                onClick={() => setNotifModalOpen(true)}
+                aria-label="Notifications"
+                className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#14532D] shadow-sm transition hover:bg-[#E8F5E9] active:scale-95 dark:bg-[#16221B] dark:text-[#8BC34A]"
+              >
+                <Bell className="h-4 w-4" />
+                {unreadNotificationCount > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-extrabold text-white">
+                    {unreadNotificationCount > 9 ? "9+" : unreadNotificationCount}
+                  </span>
+                )}
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <div className="space-y-4 px-4 py-4 lg:px-6">
+          {notificationPermission === "default" && (
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#CBE0C4] bg-[#F1F8E9] p-3 text-xs dark:border-[#26382E] dark:bg-[#16241C]">
+              <div className="flex items-center gap-2">
+                <BellRing className="h-4 w-4 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
+                <span className="font-bold">
+                  नवीन चौकशी आणि ऑनलाइन बुकिंगचे तात्काळ अलर्ट मिळवण्यासाठी Notifications Allow करा.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={requestNotificationPermission}
+                className="shrink-0 rounded-full bg-[#1B5E20] px-3 py-1.5 text-[11px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+              >
+                Allow
+              </button>
+            </div>
+          )}
+
+          <SellerHubPanel />
+
+          {/* Quick Seller AI & Buyer Switch Cards */}
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="text-sm font-extrabold">Farmer AI Tools & Market</h2>
+              <button
+                type="button"
+                onClick={() => setAppMode("buyer")}
+                className="text-xs font-bold text-[#1B5E20] underline dark:text-[#8BC34A]"
+              >
+                Buy Products / Rent Services →
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              {quickCategories.map((cat) => {
+                const Icon = cat.icon;
+                return (
+                  <Link
+                    key={cat.id}
+                    href={cat.href}
+                    className="flex items-center gap-2.5 rounded-2xl border border-[#DCE8D8] bg-[#F8FCF6] p-3 text-xs font-extrabold transition hover:border-[#8BC34A] dark:border-[#26382E] dark:bg-[#16241C]"
+                  >
+                    <div
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${cat.bg} ${cat.color}`}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </div>
+                    <span className="truncate">{cat.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        <LocationModal open={locModalOpen} onClose={() => setLocModalOpen(false)} />
+        <NotificationModal open={notifModalOpen} onClose={() => setNotifModalOpen(false)} />
+      </div>
+    );
+  }
+
   return (
     <div className="bg-white text-[#142815] dark:bg-[#0B120E] dark:text-[#F1F5F2] lg:rounded-b-[28px] lg:shadow-sm">
       <header className="relative rounded-b-[28px] bg-gradient-to-br from-[#529A31] via-[#267330] to-[#114C22] px-4 pb-5 pt-4 text-white shadow-md dark:border-b dark:border-[#26382E] dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638] lg:mt-4 lg:rounded-[28px] lg:px-6">
@@ -154,13 +279,30 @@ export default function HomePage() {
             </div>
           </div>
 
-          <button
-            onClick={() => setNotifModalOpen(true)}
-            aria-label="Notifications"
-            className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#14532D] shadow-sm transition hover:bg-[#E8F5E9] active:scale-95 dark:bg-[#16221B] dark:text-[#8BC34A]"
-          >
-            <Bell className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            {isSeller && (
+              <button
+                type="button"
+                onClick={() => setAppMode("seller")}
+                className="inline-flex items-center gap-1 rounded-full bg-[#FDD835] px-2.5 py-1.5 text-[10.5px] font-extrabold text-[#142815] shadow-sm"
+              >
+                <Store className="h-3.5 w-3.5" />
+                Seller Hub
+              </button>
+            )}
+            <button
+              onClick={() => setNotifModalOpen(true)}
+              aria-label="Notifications"
+              className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#14532D] shadow-sm transition hover:bg-[#E8F5E9] active:scale-95 dark:bg-[#16221B] dark:text-[#8BC34A]"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadNotificationCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-extrabold text-white">
+                  {unreadNotificationCount > 9 ? "9+" : unreadNotificationCount}
+                </span>
+              )}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -474,6 +616,15 @@ export default function HomePage() {
                 className="flex flex-col justify-between overflow-hidden rounded-[20px] border border-[#DCE8D8] bg-white text-xs text-[#142815] shadow-card transition hover:-translate-y-0.5 dark:border-[#26382E] dark:bg-[#16241C] dark:text-[#F1F5F2]"
               >
                 <div className="p-3">
+                  {Array.isArray(p.photos) && p.photos.length > 0 && (
+                    <div className="mb-2 h-20 w-full overflow-hidden rounded-xl bg-[#F5F7F5]">
+                      <img
+                        src={p.photos[0]}
+                        alt={p.name}
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  )}
                   <span className="rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
                     {p.type.replace("_", " ")}
                   </span>

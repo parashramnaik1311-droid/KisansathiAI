@@ -86,3 +86,23 @@ export async function uploadAndSaveEntityPhotos(supabase, entityKey, rawPhotos) 
   await savePhotoMap(supabase, currentMap);
   return urls;
 }
+
+export async function checkSellerListingQuota(supabase, userId, maxAllowed = 2) {
+  if (!supabase || !userId) return { allowed: true, count: 0 };
+  try {
+    const [{ count: provCount }, { count: shopCount }] = await Promise.all([
+      supabase
+        .from("providers")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId),
+      supabase
+        .from("agro_shops")
+        .select("id", { count: "exact", head: true })
+        .eq("owner_user_id", userId),
+    ]);
+    const total = Number(provCount || 0) + Number(shopCount || 0);
+    return { allowed: total < maxAllowed, count: total, maxAllowed };
+  } catch {
+    return { allowed: true, count: 0 };
+  }
+}

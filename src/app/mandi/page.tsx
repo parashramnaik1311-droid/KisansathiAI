@@ -116,7 +116,7 @@ export default function MandiPage() {
   const [stateFilter, setStateFilter] = useState(
     location?.state && INDIA_STATES.includes(location.state)
       ? location.state
-      : "Maharashtra"
+      : ""
   );
   const [districts, setDistricts] = useState<string[]>([]);
   const [districtsLoading, setDistrictsLoading] = useState(false);
@@ -167,7 +167,7 @@ export default function MandiPage() {
     setPredictError(null);
 
     try {
-      const params = new URLSearchParams({ limit: "120" });
+      const params = new URLSearchParams({ limit: "300" });
       const activeCommodity = customCommodity.trim() || selectedCommodity.agmarknet;
       if (activeCommodity) {
         params.set("commodity", activeCommodity);
@@ -333,7 +333,7 @@ export default function MandiPage() {
             }}
             className="rounded-2xl border border-[#DCE8D8] bg-white px-3 py-2.5 text-xs font-bold text-[#142815] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2]"
           >
-            <option value="">{t.allStatesLabel}</option>
+            <option value="">{t.allStatesLabel} (MH • Goa • Karnataka)</option>
             {INDIA_STATES.map((s) => (
               <option key={s} value={s}>
                 {s}
@@ -404,55 +404,97 @@ export default function MandiPage() {
               </div>
             );
           }
+          const byDistrict = new Map<string, { state: string; items: MandiRecord[] }>();
+          for (const rec of displayedRecords) {
+            const dist = rec.district || "Other";
+            const entry = byDistrict.get(dist) || { state: rec.state, items: [] };
+            entry.items.push(rec);
+            byDistrict.set(dist, entry);
+          }
+          const sortedDistricts = Array.from(byDistrict.entries()).sort((a, b) =>
+            a[0].localeCompare(b[0])
+          );
+
           return (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-              {displayedRecords.map((r, idx) => (
-              <div
-                key={`${r.market}-${r.variety}-${idx}`}
-                className="rounded-[20px] border border-[#DCE8D8] bg-gradient-to-br from-white via-[#F7FCF7] to-[#EAF5EB] p-3.5 shadow-card dark:border-[#26382E] dark:from-[#16241C] dark:to-[#101A14]"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="inline-block rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[10px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
-                      {r.commodity}
+            <div className="space-y-4">
+              {sortedDistricts.length > 1 && (
+                <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
+                  {sortedDistricts.map(([distName, group]) => (
+                    <button
+                      key={distName}
+                      type="button"
+                      onClick={() => setDistrictFilter(distName)}
+                      className="shrink-0 rounded-full border border-[#CBE0C4] bg-[#F1F8E9] px-3 py-1 text-[11px] font-extrabold text-[#1B5E20] hover:bg-[#DCEDC8] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
+                    >
+                      📍 {distName} ({group.items.length})
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {sortedDistricts.map(([distName, group]) => (
+                <div key={distName} className="space-y-2.5">
+                  <div className="flex items-center justify-between rounded-2xl bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-3.5 py-2 text-white shadow-sm dark:from-[#0F2A1B] dark:to-[#1F5638]">
+                    <span className="flex items-center gap-1.5 text-xs font-extrabold">
+                      <MapPin className="h-3.5 w-3.5 text-[#FDD835]" />
+                      {distName}, {group.state}
                     </span>
-                    <h3 className="mt-1 text-sm font-extrabold">{r.market}</h3>
-                    <p className="mt-0.5 flex items-center gap-1 text-[11px] text-gray-500 dark:text-gray-400">
-                      <MapPin className="h-3 w-3" />
-                      {r.district}, {r.state} • {r.variety}
-                    </p>
+                    <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[10.5px] font-extrabold">
+                      {group.items.length} Markets
+                    </span>
                   </div>
-                  <div className="text-right">
-                    <p className="text-base font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
-                      ₹{r.modal_price}
-                    </p>
-                    <p className="text-[10px] text-gray-500">{t.modalPerQtlLabel}</p>
+
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                    {group.items.map((r, idx) => (
+                      <div
+                        key={`${r.market}-${r.commodity}-${r.variety}-${idx}`}
+                        className="rounded-[20px] border border-[#DCE8D8] bg-gradient-to-br from-white via-[#F7FCF7] to-[#EAF5EB] p-3.5 shadow-card dark:border-[#26382E] dark:from-[#16241C] dark:to-[#101A14]"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span className="inline-block rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[10px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                              {r.commodity}
+                            </span>
+                            <h3 className="mt-1 text-sm font-extrabold">{r.market}</h3>
+                            <p className="mt-0.5 flex items-center gap-1 text-[11px] text-gray-500 dark:text-gray-400">
+                              <MapPin className="h-3 w-3" />
+                              {r.district}, {r.state} • {r.variety}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-base font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                              ₹{r.modal_price}
+                            </p>
+                            <p className="text-[10px] text-gray-500">{t.modalPerQtlLabel}</p>
+                          </div>
+                        </div>
+
+                        <div className="mt-2.5 grid grid-cols-3 gap-2 rounded-xl bg-[#F5F7F5] p-2 text-center text-[11px] dark:bg-[#0B120E]">
+                          <div>
+                            <p className="text-[10px] text-gray-500">{t.minLabel}</p>
+                            <p className="font-extrabold">₹{r.min_price}</p>
+                          </div>
+                          <div>
+                            <p className="text-[10px] text-gray-500">Modal</p>
+                            <p className="font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                              ₹{r.modal_price}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-[10px] text-gray-500">{t.maxLabel}</p>
+                            <p className="font-extrabold">₹{r.max_price}</p>
+                          </div>
+                        </div>
+
+                        <p className="mt-2 text-[10px] text-gray-400">
+                          {t.sourceLabel}: Agmarknet • {r.arrival_date}
+                        </p>
+                      </div>
+                    ))}
                   </div>
                 </div>
-
-                <div className="mt-2.5 grid grid-cols-3 gap-2 rounded-xl bg-[#F5F7F5] p-2 text-center text-[11px] dark:bg-[#0B120E]">
-                  <div>
-                    <p className="text-[10px] text-gray-500">{t.minLabel}</p>
-                    <p className="font-extrabold">₹{r.min_price}</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-gray-500">Modal</p>
-                    <p className="font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
-                      ₹{r.modal_price}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-gray-500">{t.maxLabel}</p>
-                    <p className="font-extrabold">₹{r.max_price}</p>
-                  </div>
-                </div>
-
-                <p className="mt-2 text-[10px] text-gray-400">
-                  {t.sourceLabel}: Agmarknet • {r.arrival_date}
-                </p>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
           );
         })()}
 

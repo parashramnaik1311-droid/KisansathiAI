@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { isBannedPesticide } from "@/lib/pesticideSafety";
+import { loadAllEntityPhotos, uploadAndSaveEntityPhotos } from "@/lib/listingPhotos";
 import {
   getAuthUserFromRequest,
   getSupabaseAdminClient,
@@ -34,20 +35,28 @@ export async function GET(request) {
 
   let shopProducts = [];
   if (shopId) {
-    const { data, error } = await supabase
-      .from("shop_products")
-      .select("*, products(*)")
-      .eq("shop_id", shopId)
-      .order("updated_at", { ascending: false });
+    const [{ data, error }, photoMap] = await Promise.all([
+      supabase
+        .from("shop_products")
+        .select("*, products(*)")
+        .eq("shop_id", shopId)
+        .order("updated_at", { ascending: false }),
+      loadAllEntityPhotos(supabase),
+    ]);
     if (error) {
       return NextResponse.json(
         { error: "Failed to fetch shop inventory", code: "DB_ERROR", details: error.message },
         { status: 500 }
       );
     }
-    shopProducts = (data || []).filter(
-      (item) => item.products && !item.products.banned && !isBannedPesticide(item.products.technical_name)
-    );
+    shopProducts = (data || [])
+      .filter(
+        (item) => item.products && !item.products.banned && !isBannedPesticide(item.products.technical_name)
+      )
+      .map((item) => ({
+        ...item,
+        photo: photoMap[`shop-product:${item.id}`]?.[0] || "",
+      }));
   }
 
   return NextResponse.json({
@@ -173,11 +182,21 @@ export async function POST(request) {
       );
     }
 
+    let itemPhoto = "";
+    if (typeof body?.photo === "string" && body.photo.trim()) {
+      const uploaded = await uploadAndSaveEntityPhotos(
+        supabase,
+        `shop-product:${data.id}`,
+        [body.photo]
+      );
+      itemPhoto = uploaded[0] || "";
+    }
+
     return NextResponse.json({
       ok: true,
       source: "Supabase Shop Inventory",
       updated_at: data.updated_at,
-      item: data,
+      item: { ...data, photo: itemPhoto },
     });
   } catch (err) {
     return NextResponse.json(

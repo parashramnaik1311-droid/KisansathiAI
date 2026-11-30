@@ -110,6 +110,7 @@ interface OwnedShopProduct {
   pack_size: string;
   price: number;
   in_stock: boolean;
+  photo?: string;
 }
 
 interface OwnedShop {
@@ -493,9 +494,7 @@ export default function SellerHubPanel({
               {listingsOnly ? t.sellerListingsLabel : t.sellerHubTitle}
             </h2>
             <p className="text-[11px] text-[#E8F5E9]">
-              {listingsOnly
-                ? "तुमचे दुकान, वस्तू, ट्रॅक्टर व सेवा तपशील येथून एडिट करा"
-                : t.sellerHubSubtitle}
+              {listingsOnly ? t.profileManageSub : t.sellerHubSubtitle}
             </p>
           </div>
 
@@ -509,13 +508,21 @@ export default function SellerHubPanel({
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             </button>
-            <Link
-              href="/bookings?add=1"
-              className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[11px] font-extrabold text-[#114C22] shadow-sm transition hover:bg-[#E8F5E9]"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              {t.addBtn}
-            </Link>
+            {listingsOnly && (
+              totalListings < 2 ? (
+                <Link
+                  href="/bookings?add=1"
+                  className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[11px] font-extrabold text-[#114C22] shadow-sm transition hover:bg-[#E8F5E9]"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {t.addBtn}
+                </Link>
+              ) : (
+                <span className="rounded-full bg-white/20 px-2.5 py-1 text-[10.5px] font-extrabold text-[#FDD835]">
+                  2/2 Max
+                </span>
+              )
+            )}
             {(compact || listingsOnly) && (
               <Link
                 href="/seller"
@@ -958,7 +965,7 @@ export default function SellerHubPanel({
           </div>
         )}
 
-        {/* EMPTY INCOMING STATE */}
+        {/* EMPTY INCOMING STATE (No Add button here) */}
         {activeTab !== "listings" &&
           !loading &&
           visibleBookings.length === 0 &&
@@ -966,15 +973,8 @@ export default function SellerHubPanel({
           visibleEnquiries.length === 0 && (
             <div className="rounded-2xl border border-dashed border-[#CBE0C4] bg-[#F8FCF6] p-5 text-center dark:border-[#26382E] dark:bg-[#0D1711]">
               <p className="text-xs font-bold text-gray-600 dark:text-gray-300">
-                {totalListings === 0 ? t.noSellerListingsYet : t.noSellerLeadsYet}
+                {t.noSellerLeadsYet}
               </p>
-              <Link
-                href="/bookings?add=1"
-                className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-4 py-2 text-xs font-extrabold text-white shadow-sm"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                {t.addSellerListingBtn}
-              </Link>
             </div>
           )}
 
@@ -1034,7 +1034,7 @@ export default function SellerHubPanel({
                               className="inline-flex items-center gap-1 rounded-full border border-[#DCE8D8] bg-white px-2.5 py-1 text-[10px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
                             >
                               <Edit3 className="h-3 w-3" />
-                              Edit
+                              {t.editBtnLabel}
                             </button>
                             <button
                               type="button"
@@ -1092,14 +1092,8 @@ export default function SellerHubPanel({
                               className="inline-flex items-center gap-1 rounded-full bg-[#1B5E20] px-2.5 py-1 text-[10.5px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
                             >
                               <Edit3 className="h-3 w-3" />
-                              Edit Shop
+                              {t.editShopBtnLabel}
                             </button>
-                            <Link
-                              href="/bookings?add=1"
-                              className="rounded-full border border-[#DCE8D8] bg-white px-2.5 py-1 text-[10.5px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
-                            >
-                              + Add
-                            </Link>
                           </div>
                         </div>
 
@@ -1110,14 +1104,22 @@ export default function SellerHubPanel({
                                 key={prod.id}
                                 className="flex items-center justify-between gap-2 rounded-xl border border-[#DCE8D8] bg-white px-2.5 py-2 dark:border-[#26382E] dark:bg-[#16221B]"
                               >
-                                <div className="min-w-0">
-                                  <p className="truncate font-bold">
-                                    <Package className="mr-1 inline h-3 w-3 text-[#1B5E20] dark:text-[#8BC34A]" />
-                                    {prod.name}
-                                  </p>
-                                  <p className="text-[10.5px] text-gray-500">
-                                    ₹{prod.price} / {prod.pack_size}
-                                  </p>
+                                <div className="flex min-w-0 items-center gap-2">
+                                  {prod.photo ? (
+                                    <img
+                                      src={prod.photo}
+                                      alt={prod.name}
+                                      className="h-9 w-9 shrink-0 rounded-lg object-cover"
+                                    />
+                                  ) : (
+                                    <Package className="h-4 w-4 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
+                                  )}
+                                  <div className="min-w-0">
+                                    <p className="truncate font-bold">{prod.name}</p>
+                                    <p className="text-[10.5px] text-gray-500">
+                                      ₹{prod.price} / {prod.pack_size}
+                                    </p>
+                                  </div>
                                 </div>
                                 <button
                                   type="button"
@@ -1153,7 +1155,7 @@ export default function SellerHubPanel({
             className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-white p-5 text-[#142815] shadow-2xl dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] sm:rounded-[28px]"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold">Edit Shop Details</h3>
+              <h3 className="text-base font-extrabold">{t.editShopTitle}</h3>
               <button
                 type="button"
                 onClick={() => setEditingShop(null)}
@@ -1203,7 +1205,7 @@ export default function SellerHubPanel({
                   type="tel"
                   value={shopForm.whatsapp}
                   onChange={(e) => setShopForm((p) => ({ ...p, whatsapp: e.target.value }))}
-                  placeholder="WhatsApp No."
+                  placeholder={t.whatsappNoPlaceholder}
                   className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
                 />
               </div>
@@ -1334,7 +1336,7 @@ export default function SellerHubPanel({
                 disabled={editBusy}
                 className="w-full rounded-2xl bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 font-extrabold text-white"
               >
-                {editBusy ? t.savingLabel : "Save Shop Details"}
+                {editBusy ? t.savingLabel : t.saveShopBtn}
               </button>
             </div>
           </form>
@@ -1349,7 +1351,7 @@ export default function SellerHubPanel({
             className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-white p-5 text-[#142815] shadow-2xl dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] sm:rounded-[28px]"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold">Edit Service / Machinery</h3>
+              <h3 className="text-base font-extrabold">{t.editServiceTitle}</h3>
               <button
                 type="button"
                 onClick={() => setEditingProv(null)}
@@ -1365,7 +1367,7 @@ export default function SellerHubPanel({
                 required
                 value={provForm.name}
                 onChange={(e) => setProvForm((p) => ({ ...p, name: e.target.value }))}
-                placeholder="Tractor / Drone / Service Name"
+                placeholder={t.serviceNamePlaceholder}
                 className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
               />
               <div className="grid grid-cols-2 gap-2">
@@ -1490,7 +1492,7 @@ export default function SellerHubPanel({
                 disabled={editBusy}
                 className="w-full rounded-2xl bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 font-extrabold text-white"
               >
-                {editBusy ? t.savingLabel : "Save Service Details"}
+                {editBusy ? t.savingLabel : t.saveServiceBtn}
               </button>
             </div>
           </form>

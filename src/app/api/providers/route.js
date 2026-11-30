@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { haversineKm, isValidCoords, normalizeIndianPhone } from "@/lib/geo";
-import { loadAllEntityPhotos, uploadAndSaveEntityPhotos } from "@/lib/listingPhotos";
+import {
+  loadAllEntityPhotos,
+  uploadAndSaveEntityPhotos,
+  checkSellerListingQuota,
+} from "@/lib/listingPhotos";
 import {
   getAuthUserFromRequest,
   getSupabaseAdminClient,
@@ -63,7 +67,7 @@ export async function GET(request) {
         photos: storedPhotos,
       };
     })
-    .filter((p) => p.distanceKm === null || p.distanceKm <= maxDistKm)
+    .filter((p) => (user && p.user_id === user.id) || p.distanceKm === null || p.distanceKm <= maxDistKm)
     .sort((a, b) => {
       if (a.distanceKm === null && b.distanceKm === null) return 0;
       if (a.distanceKm === null) return 1;
@@ -87,6 +91,19 @@ export async function POST(request) {
   if (!supabase) return missingSupabaseResponse("Provider registration");
 
   const { user } = await getAuthUserFromRequest(request);
+
+  if (user) {
+    const quota = await checkSellerListingQuota(supabase, user.id, 2);
+    if (!quota.allowed) {
+      return NextResponse.json(
+        {
+          error: "Maximum 2 entities (Shops + Machinery/Services combined) allowed per user.",
+          code: "LIMIT_REACHED",
+        },
+        { status: 400 }
+      );
+    }
+  }
 
   try {
     const body = await request.json();

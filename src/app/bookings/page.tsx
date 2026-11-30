@@ -53,6 +53,7 @@ interface ShopProductRow {
   pack_size: string;
   price: number;
   in_stock: boolean;
+  photo?: string;
 }
 
 interface AgroShopRow {
@@ -90,6 +91,7 @@ interface RegItemRow {
   pack_size: string;
   price: string;
   in_stock: boolean;
+  photo?: string;
 }
 
 interface BookingRow {
@@ -152,6 +154,7 @@ function emptyShopItemRow(): RegItemRow {
     pack_size: "500 g",
     price: "",
     in_stock: true,
+    photo: "",
   };
 }
 
@@ -237,6 +240,7 @@ export default function BookingsPage() {
   const [pLng, setPLng] = useState(location?.lon ? String(location.lon) : "");
   const [pPhotos, setPPhotos] = useState<string[]>([]);
   const [pPhotoBusy, setPPhotoBusy] = useState(false);
+  const [listingSuccessBanner, setListingSuccessBanner] = useState<string | null>(null);
 
   // Extra fields when registering Krushi Seva Kendra inside /bookings
   const [shopAddress, setShopAddress] = useState("");
@@ -354,12 +358,16 @@ export default function BookingsPage() {
     if (typeof window !== "undefined") {
       const sp = new URLSearchParams(window.location.search);
       if (sp.get("add") === "1") {
-        setPLat(location?.lat ? String(location.lat) : "");
-        setPLng(location?.lon ? String(location.lon) : "");
+        setPOwner((prev) => prev || farmerName || "");
+        setPPhone((prev) => prev || farmerPhone || "");
+        setPVillage((prev) => prev || location?.name || "");
+        setPDistrict((prev) => prev || location?.district || location?.name || "");
+        setPLat((prev) => prev || (location?.lat ? String(location.lat) : ""));
+        setPLng((prev) => prev || (location?.lon ? String(location.lon) : ""));
         setListModalOpen(true);
       }
     }
-  }, [location?.lat, location?.lon]);
+  }, [farmerName, farmerPhone, location?.lat, location?.lon, location?.name, location?.district]);
 
   useEffect(() => {
     loadListings();
@@ -658,6 +666,7 @@ export default function BookingsPage() {
               pack_size: item.pack_size.trim() || "1 Pack",
               price: Number(item.price),
               in_stock: item.in_stock,
+              photo: item.photo || "",
             };
           });
 
@@ -683,7 +692,11 @@ export default function BookingsPage() {
           }),
         });
         const json = await res.json();
-        if (!res.ok) throw new Error(json?.error || "Failed to register shop");
+        if (!res.ok) {
+          throw new Error(
+            json?.code === "LIMIT_REACHED" ? t.maxTwoListingsMsg : json?.error || "Failed to register shop"
+          );
+        }
       } else {
         const res = await fetch("/api/providers", {
           method: "POST",
@@ -709,7 +722,11 @@ export default function BookingsPage() {
           }),
         });
         const json = await res.json();
-        if (!res.ok) throw new Error(json?.error || "Failed to list provider");
+        if (!res.ok) {
+          throw new Error(
+            json?.code === "LIMIT_REACHED" ? t.maxTwoListingsMsg : json?.error || "Failed to list provider"
+          );
+        }
       }
 
       setListModalOpen(false);
@@ -726,6 +743,8 @@ export default function BookingsPage() {
       setShopTaluka("");
       setShopLicense("");
       setShopItems([emptyShopItemRow()]);
+      setSelectedCat("all");
+      setListingSuccessBanner(t.listingAddedBanner);
       await Promise.all([loadListings(), refreshSellerStatus(true)]);
     } catch (err) {
       setListError(err instanceof Error ? err.message : "Failed to save listing");
@@ -776,22 +795,24 @@ export default function BookingsPage() {
       <PageHeader
         title={t.bookingsTitle}
         subtitle={t.bookingsSubtitle}
-        rightSlot={
-          <button
-            onClick={() => {
-              setPLat(location?.lat ? String(location.lat) : "");
-              setPLng(location?.lon ? String(location.lon) : "");
-              setListModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1 rounded-full bg-[#8BC34A] px-3 py-1.5 text-[11px] font-extrabold text-[#0B120E]"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            {t.addBtn}
-          </button>
-        }
       />
 
       <div className="space-y-4 px-4 pt-4 lg:px-0">
+        {listingSuccessBanner && (
+          <div className="flex items-center justify-between gap-2 rounded-2xl border-2 border-[#8BC34A] bg-[#F1F8E9] p-3.5 text-xs font-extrabold text-[#1B5E20] dark:border-[#2E7D32] dark:bg-[#16221B] dark:text-[#8BC34A]">
+            <span className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              {listingSuccessBanner}
+            </span>
+            <button
+              type="button"
+              onClick={() => setListingSuccessBanner(null)}
+              className="rounded-full bg-white p-1 text-gray-600 dark:bg-[#0B120E] dark:text-gray-300"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
         {confirmedBooking && (
           <div className="rounded-[22px] border-2 border-[#8BC34A] bg-white p-4 text-xs shadow-card dark:border-[#2E7D32] dark:bg-[#16221B]">
             <div className="flex items-start justify-between gap-2">
@@ -1050,18 +1071,6 @@ export default function BookingsPage() {
           </div>
         )}
 
-        <button
-          onClick={() => {
-            setPLat(location?.lat ? String(location.lat) : "");
-            setPLng(location?.lon ? String(location.lon) : "");
-            setListModalOpen(true);
-          }}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#8BC34A] bg-[#F1F8E9] py-2.5 text-xs font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
-        >
-          <Plus className="h-4 w-4" />
-          {t.listMachineBtn} / {t.agroShopOption}
-        </button>
-
         {/* Search + Filter */}
         <div className="flex items-center gap-2 rounded-2xl bg-[#F5F7F5] px-3.5 py-2.5 dark:border dark:border-[#26382E] dark:bg-[#16221B]">
           <Search className="h-4 w-4 text-gray-500" />
@@ -1226,7 +1235,7 @@ export default function BookingsPage() {
                     onClick={() => openBookingModal(prov)}
                     className="rounded-full bg-white px-4 py-1.5 text-xs font-extrabold text-[#114C22] shadow-sm transition hover:bg-[#E8F5E9]"
                   >
-                    {t.bookOnlineBtn}
+                    {t.bookNow}
                   </button>
                 </div>
               </div>
@@ -1285,9 +1294,18 @@ export default function BookingsPage() {
                         {shop.products.slice(0, 6).map((prod) => (
                           <span
                             key={prod.id}
-                            className="rounded-lg border border-[#DCE8D8] bg-[#F5F7F5] px-2 py-0.5 text-[10px] font-bold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#DCE8D8] bg-[#F5F7F5] px-2 py-0.5 text-[10px] font-bold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
                           >
-                            💊 {prod.name} • ₹{prod.price}/{prod.pack_size}
+                            {prod.photo ? (
+                              <img
+                                src={prod.photo}
+                                alt={prod.name}
+                                className="h-4 w-4 rounded object-cover"
+                              />
+                            ) : (
+                              <span>💊</span>
+                            )}
+                            {prod.name} • ₹{prod.price}/{prod.pack_size}
                           </span>
                         ))}
                       </div>
@@ -1872,6 +1890,54 @@ export default function BookingsPage() {
                             {t.inStockLabel}
                           </label>
                         </div>
+
+                        {/* Per-medicine / Per-product Photo Upload */}
+                        <div className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-[#CBE0C4] bg-[#F8FCF6] px-2.5 py-1.5 dark:border-[#26382E] dark:bg-[#0B120E]">
+                          <div className="flex items-center gap-2">
+                            {row.photo ? (
+                              <div className="relative">
+                                <img
+                                  src={row.photo}
+                                  alt={row.name || "Product"}
+                                  className="h-9 w-11 rounded-md object-cover"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setShopItems((prev) =>
+                                      prev.map((r, i) => (i === idx ? { ...r, photo: "" } : r))
+                                    )
+                                  }
+                                  className="absolute -right-1 -top-1 rounded-full bg-rose-600 p-0.5 text-white"
+                                >
+                                  <X className="h-2.5 w-2.5" />
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="flex items-center gap-1 text-[10.5px] font-bold text-[#1B5E20] dark:text-[#8BC34A]">
+                                <Camera className="h-3.5 w-3.5" />
+                                {t.uploadItemPhotoBtn}
+                              </span>
+                            )}
+                          </div>
+                          <label className="cursor-pointer rounded-full bg-[#E8F5E9] px-2.5 py-1 text-[10px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                            {t.addPhotoBtn}
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={async (e) => {
+                                const f = e.target.files?.[0];
+                                e.target.value = "";
+                                if (!f) return;
+                                const compressed = await compressImageFile(f, 540, 0.76);
+                                setShopItems((prev) =>
+                                  prev.map((r, i) => (i === idx ? { ...r, photo: compressed } : r))
+                                );
+                              }}
+                            />
+                          </label>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -1917,10 +1983,10 @@ export default function BookingsPage() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-1.5 text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
                     <Camera className="h-4 w-4" />
-                    फोटो अपलोड करा (Photos • Max 3)
+                    {t.uploadPhotosTitle}
                   </span>
                   <label className="cursor-pointer rounded-full bg-[#1B5E20] px-3 py-1 text-[10.5px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
-                    {pPhotoBusy ? "..." : "+ Add Photo"}
+                    {pPhotoBusy ? "..." : t.addPhotoBtn}
                     <input
                       type="file"
                       accept="image/*"
@@ -2171,11 +2237,20 @@ export default function BookingsPage() {
                         key={prod.id}
                         className="flex items-center justify-between gap-2 rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] p-2.5 text-xs dark:border-[#26382E] dark:bg-[#0B120E]"
                       >
-                        <div className="min-w-0">
-                          <p className="truncate font-extrabold">{prod.name}</p>
-                          <p className="text-[10.5px] text-gray-500">
-                            ₹{prod.price} / {prod.pack_size}
-                          </p>
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          {prod.photo && (
+                            <img
+                              src={prod.photo}
+                              alt={prod.name}
+                              className="h-10 w-10 shrink-0 rounded-xl object-cover"
+                            />
+                          )}
+                          <div className="min-w-0">
+                            <p className="truncate font-extrabold">{prod.name}</p>
+                            <p className="text-[10.5px] text-gray-500">
+                              ₹{prod.price} / {prod.pack_size}
+                            </p>
+                          </div>
                         </div>
                         <div className="flex items-center gap-1.5">
                           <button

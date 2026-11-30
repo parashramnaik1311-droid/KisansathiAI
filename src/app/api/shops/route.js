@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { haversineKm, isValidCoords, normalizeIndianPhone } from "@/lib/geo";
 import { isBannedPesticide } from "@/lib/pesticideSafety";
-import { loadAllEntityPhotos, uploadAndSaveEntityPhotos } from "@/lib/listingPhotos";
+import {
+  loadAllEntityPhotos,
+  uploadAndSaveEntityPhotos,
+  checkSellerListingQuota,
+} from "@/lib/listingPhotos";
 import {
   getAuthUserFromRequest,
   getSupabaseAdminClient,
@@ -186,6 +190,7 @@ export async function GET(request) {
               in_stock: Boolean(sp.in_stock),
               updated_at: sp.updated_at,
               matchesScan,
+              photo: photoMap[`shop-product:${sp.id}`]?.[0] || "",
             };
           });
 
@@ -215,7 +220,7 @@ export async function GET(request) {
           updated_at: shop.created_at,
         };
       })
-      .filter((s) => s.distanceKm === null || s.distanceKm <= radiusKm);
+      .filter((s) => (user && s.owner_user_id === user.id) || s.distanceKm === null || s.distanceKm <= radiusKm);
   }
 
   let osmShops = [];
@@ -247,6 +252,19 @@ export async function POST(request) {
   if (!supabase) return missingSupabaseResponse("Krushi Seva Kendra registration");
 
   const { user } = await getAuthUserFromRequest(request);
+
+  if (user) {
+    const quota = await checkSellerListingQuota(supabase, user.id, 2);
+    if (!quota.allowed) {
+      return NextResponse.json(
+        {
+          error: "Maximum 2 entities (Shops + Machinery/Services combined) allowed per user.",
+          code: "LIMIT_REACHED",
+        },
+        { status: 400 }
+      );
+    }
+  }
 
   try {
     const body = await request.json();
@@ -362,7 +380,18 @@ export async function POST(request) {
         .select("*, products(*)")
         .single();
 
-      if (spRow) savedProducts.push(spRow);
+      if (spRow) {
+        let itemPhoto = "";
+        if (typeof item?.photo === "string" && item.photo.trim()) {
+          const uploaded = await uploadAndSaveEntityPhotos(
+            supabase,
+            `shop-product:${spRow.id}`,
+            [item.photo]
+          );
+          itemPhoto = uploaded[0] || "";
+        }
+        savedProducts.push({ ...spRow, photo: itemPhoto });
+      }
     }
 
     const rawShopPhotos = Array.isArray(body?.photos) ? body.photos : [];

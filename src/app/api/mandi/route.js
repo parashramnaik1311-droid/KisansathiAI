@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { getSupabaseAdminClient } from "@/lib/supabase";
+import { FOCUS_MANDI_STATES } from "@/data/locations";
 import {
   AGMARKNET_RESOURCE_ID,
   dedupeMandiRowsForDb,
@@ -21,7 +22,11 @@ async function querySupabaseMandiCache({ state, district, commodity, limit }) {
     .order("price_date", { ascending: false })
     .limit(limit);
 
-  if (state) q = q.ilike("state", `%${state}%`);
+  if (state) {
+    q = q.ilike("state", `%${state}%`);
+  } else {
+    q = q.in("state", FOCUS_MANDI_STATES);
+  }
   if (district) q = q.ilike("district", `%${district}%`);
   if (commodity) q = q.ilike("commodity", `%${commodity}%`);
 
@@ -80,7 +85,7 @@ export async function GET(request) {
   const state = (searchParams.get("state") || "").trim();
   const district = (searchParams.get("district") || "").trim();
   const commodity = (searchParams.get("commodity") || "").trim();
-  const limit = Math.min(200, Math.max(1, Number(searchParams.get("limit") || 50)));
+  const limit = Math.min(800, Math.max(1, Number(searchParams.get("limit") || 250)));
 
   const apiKey = process.env.DATA_GOV_API_KEY?.trim() || "";
   const hasValidKey =
@@ -112,22 +117,44 @@ export async function GET(request) {
   }
 
   try {
-    const params = new URLSearchParams({
-      "api-key": apiKey,
-      format: "json",
-      limit: String(limit),
-    });
-    if (state) params.set("filters[state]", state);
-    if (district) params.set("filters[district]", district);
-    if (commodity) params.set("filters[commodity]", commodity);
+    const targetStates = state ? [state] : FOCUS_MANDI_STATES;
+    const perStateLimit = state ? limit : Math.min(300, Math.ceil(limit / targetStates.length));
 
-    const url = `https://api.data.gov.in/resource/${AGMARKNET_RESOURCE_ID}?${params.toString()}`;
-    const json = await fetchAgmarknetJson(url, 1);
-    const rawRecords = Array.isArray(json?.records) ? json.records : [];
-    const records = rawRecords.map(mapAgmarknetRecord);
+    const fetched = await Promise.all(
+      targetStates.map(async (st) => {
+        const params = new URLSearchParams({
+          "api-key": apiKey,
+          format: "json",
+          limit: String(perStateLimit),
+          "filters[state]": st,
+        });
+        if (district) params.set("filters[district]", district);
+        if (commodity) params.set("filters[commodity]", commodity);
+        const url = `https://api.data.gov.in/resource/${AGMARKNET_RESOURCE_ID}?${params.toString()}`;
+        const json = await fetchAgmarknetJson(url, 1);
+        return Array.isArray(json?.records) ? json.records.map(mapAgmarknetRecord) : [];
+      })
+    );
+
+    const records = fetched.flat();
 
     if (records.length > 0) {
       await cacheMandiRows(records);
+    }
+
+    // If live query with exact district/commodity returned 0, check Supabase cache for matching district/commodity
+    if (records.length === 0) {
+      const cached = await querySupabaseMandiCache({ state, district, commodity, limit });
+      if (cached.length > 0) {
+        return NextResponse.json({
+          mode: "supabase_cache",
+          cached: true,
+          source: "Agmarknet (Cached in Supabase)",
+          last_updated: cached[0].price_date,
+          count: cached.length,
+          records: cached,
+        });
+      }
     }
 
     const latestDate = records[0]?.arrival_date || records[0]?.price_date || new Date().toISOString().slice(0, 10);

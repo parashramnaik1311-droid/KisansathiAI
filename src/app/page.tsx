@@ -165,7 +165,7 @@ export default function HomePage() {
               />
               <div className="min-w-0">
                 <span className="inline-block rounded-full bg-[#FDD835] px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider text-[#142815]">
-                  SELLER WORKSPACE
+                  {t.sellerWorkspaceTag}
                 </span>
                 <h1 className="mt-0.5 truncate text-[15.5px] font-extrabold leading-tight tracking-tight sm:text-lg">
                   {t.greetingPrefix} {farmerName}
@@ -180,7 +180,7 @@ export default function HomePage() {
                 className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11px] font-extrabold text-[#114C22] shadow-sm transition hover:bg-[#E8F5E9]"
               >
                 <ShoppingBag className="h-3.5 w-3.5" />
-                Switch to Buyer
+                {t.switchToBuyerLabel}
               </button>
               <button
                 onClick={() => setNotifModalOpen(true)}

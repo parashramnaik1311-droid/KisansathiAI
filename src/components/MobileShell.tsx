@@ -53,12 +53,12 @@ export default function MobileShell({ children }: { children: React.ReactNode })
   ];
 
   return (
-    <div className="flex min-h-screen w-full flex-col bg-white text-[#142815] transition-colors duration-200 dark:bg-[#0B120E] dark:text-[#F1F5F2] md:bg-[#F5F7F5] md:dark:bg-[#050907]">
+    <div className="flex min-h-screen w-full flex-col bg-gradient-to-br from-[#ECF7ED] via-[#F7FCF7] to-[#E5F4E7] text-[#142815] transition-colors duration-200 dark:from-[#050A07] dark:via-[#0B150F] dark:to-[#07110B] dark:text-[#F1F5F2]">
       {/* Global Sticky Top Brand Bar with Kisan OS Name */}
-      <div className="sticky top-0 z-40 w-full border-b border-white/10 bg-[#1B5E20] text-white shadow-sm dark:border-[#26382E] dark:bg-[#0F1A14]">
+      <div className="sticky top-0 z-40 w-full border-b border-white/15 bg-gradient-to-r from-[#0F4C29] via-[#1E7A3E] to-[#2E8B4E] text-white shadow-md dark:border-[#26382E] dark:from-[#0B2416] dark:via-[#123823] dark:to-[#184B2F]">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 py-2.5 sm:px-6">
           <Link href="/" className="flex shrink-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#8BC34A] text-[#0B120E] shadow-sm">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#A8E063] to-[#689F38] text-[#0B120E] shadow-sm">
               <Sprout className="h-5 w-5" strokeWidth={2.4} />
             </div>
             <div className="leading-none">
@@ -109,7 +109,7 @@ export default function MobileShell({ children }: { children: React.ReactNode })
           isUnlocked ? "pb-24 lg:pb-10" : "pb-8"
         }`}
       >
-        <div className="min-h-full bg-white dark:bg-[#0B120E] lg:min-h-0 lg:bg-transparent lg:dark:bg-transparent">
+        <div className="min-h-full bg-transparent">
           <AuthOnboardingGate>{children}</AuthOnboardingGate>
         </div>
       </main>

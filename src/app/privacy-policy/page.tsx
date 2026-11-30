@@ -11,7 +11,7 @@ export default function PrivacyPolicyPage() {
   const isMr = language === "mr";
 
   return (
-    <div className="bg-white pb-24 dark:bg-[#0B120E] lg:bg-transparent lg:pb-8 lg:dark:bg-transparent">
+    <div className="bg-transparent pb-24 lg:pb-8">
       <PageHeader
         title={t.privacyPolicyTitle}
         subtitle={t.dataSafetyTitle}

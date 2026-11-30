@@ -9,6 +9,12 @@
 html,
 body {
   overscroll-behavior-y: contain;
+  background: linear-gradient(160deg, #eff8f0 0%, #ffffff 45%, #f1f9ed 100%);
+}
+
+html.dark,
+html.dark body {
+  background: linear-gradient(160deg, #060d09 0%, #0b150f 50%, #0e1c14 100%);
 }
 
 .no-scrollbar::-webkit-scrollbar {

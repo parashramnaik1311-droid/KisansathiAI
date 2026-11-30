@@ -135,8 +135,8 @@ export default function HomePage() {
   }, [searchQuery, cropCatFilter, language]);
 
   return (
-    <div className="bg-white dark:bg-[#0B120E] lg:bg-transparent lg:dark:bg-transparent">
-      <header className="relative rounded-b-[28px] bg-gradient-to-br from-[#2E7D32] via-[#246A28] to-[#1B5E20] px-4 pb-5 pt-4 text-white shadow-md dark:border-b dark:border-[#26382E] lg:mt-4 lg:rounded-[28px] lg:px-6">
+    <div className="bg-transparent">
+      <header className="relative rounded-b-[28px] bg-gradient-to-br from-[#14532D] via-[#1F7A42] to-[#3D9A50] px-4 pb-5 pt-4 text-white shadow-md dark:border-b dark:border-[#26382E] dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1E5436] lg:mt-4 lg:rounded-[28px] lg:px-6">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <SafePhoto
@@ -225,7 +225,7 @@ export default function HomePage() {
               </p>
             </div>
             <div className="relative z-10 mt-3">
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#8BC34A] px-3.5 py-1.5 text-[11px] font-extrabold text-[#0B120E]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#A8E063] to-[#7CB342] px-3.5 py-1.5 text-[11px] font-extrabold text-[#0B120E] shadow-sm">
                 <ScanLine className="h-3.5 w-3.5" />
                 {t.heroScanCta}
               </span>
@@ -276,7 +276,7 @@ export default function HomePage() {
         {/* Ask Kisan AI CTA Strip */}
         <Link
           href="/ask"
-          className="mt-3 flex items-center justify-between rounded-2xl border border-[#A5D6A7] bg-[#E8F5E9] px-4 py-3 text-xs font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
+          className="mt-3 flex items-center justify-between rounded-2xl border border-[#A5D6A7] bg-gradient-to-r from-[#E8F5E9] via-[#F1F8E9] to-[#DCEDC8] px-4 py-3 text-xs font-extrabold text-[#14532D] shadow-sm transition hover:brightness-95 dark:border-[#26382E] dark:from-[#15281D] dark:via-[#193023] dark:to-[#122219] dark:text-[#9CCC65]"
         >
           <span className="flex items-center gap-2">
             <Bot className="h-4 w-4" />
@@ -297,7 +297,7 @@ export default function HomePage() {
                 href={cat.href}
                 className="group flex flex-col items-center text-center"
               >
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-gray-100 bg-[#F5F7F5] shadow-sm transition group-hover:-translate-y-0.5 group-hover:border-[#A5D6A7] dark:border-[#26382E] dark:bg-[#16221B] sm:h-16 sm:w-full">
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#DCE8D8] bg-gradient-to-br from-white via-[#F5FBF5] to-[#E6F4E8] shadow-sm transition group-hover:-translate-y-0.5 group-hover:border-[#8BC34A] dark:border-[#26382E] dark:from-[#16241C] dark:to-[#101A14] sm:h-16 sm:w-full">
                   <div
                     className={`flex h-10 w-10 items-center justify-center rounded-xl ${cat.bg} ${cat.color}`}
                   >
@@ -410,7 +410,7 @@ export default function HomePage() {
               <Link
                 key={p.id}
                 href="/bookings"
-                className="rounded-[20px] border border-[#DCE8D8] bg-[#F5F7F5] p-3 text-xs dark:border-[#26382E] dark:bg-[#16221B]"
+                className="rounded-[20px] border border-[#DCE8D8] bg-gradient-to-br from-white via-[#F7FCF7] to-[#EAF5EB] p-3 text-xs shadow-card transition hover:-translate-y-0.5 dark:border-[#26382E] dark:from-[#16241C] dark:to-[#101A14]"
               >
                 <span className="rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
                   {p.type.replace("_", " ")}

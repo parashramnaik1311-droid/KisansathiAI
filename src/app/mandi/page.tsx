@@ -238,7 +238,7 @@ export default function MandiPage() {
   };
 
   return (
-    <div className="bg-white dark:bg-[#0B120E] lg:bg-transparent lg:dark:bg-transparent">
+    <div className="bg-transparent">
       <PageHeader
         title={t.mandiTitle}
         subtitle={t.mandiLiveSubtitle}
@@ -409,7 +409,7 @@ export default function MandiPage() {
               {displayedRecords.map((r, idx) => (
               <div
                 key={`${r.market}-${r.variety}-${idx}`}
-                className="rounded-[20px] border border-[#DCE8D8] bg-white p-3.5 shadow-card dark:border-[#26382E] dark:bg-[#16221B]"
+                className="rounded-[20px] border border-[#DCE8D8] bg-gradient-to-br from-white via-[#F7FCF7] to-[#EAF5EB] p-3.5 shadow-card dark:border-[#26382E] dark:from-[#16241C] dark:to-[#101A14]"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -457,7 +457,7 @@ export default function MandiPage() {
         })()}
 
         {/* AI Predictor Section */}
-        <div className="rounded-[24px] border border-[#A5D6A7] bg-white p-4 shadow-card dark:border-[#26382E] dark:bg-[#16221B]">
+        <div className="rounded-[24px] border border-[#A5D6A7] bg-gradient-to-br from-white via-[#F4FBF4] to-[#E5F4E7] p-4 shadow-card dark:border-[#26382E] dark:from-[#16241C] dark:to-[#101A14]">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <TrendingUp className="h-5 w-5 text-[#1B5E20] dark:text-[#8BC34A]" />

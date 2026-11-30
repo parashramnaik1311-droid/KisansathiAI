@@ -21,7 +21,7 @@ export default function BottomNav() {
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-lg justify-center px-3 pb-3 lg:hidden">
       <nav
         aria-label="Main Navigation"
-        className="pointer-events-auto flex w-full items-center justify-between rounded-[26px] bg-gradient-to-r from-[#1B5E20] via-[#2E7D32] to-[#1B5E20] px-3 py-2.5 shadow-nav dark:border dark:border-[#26382E]"
+        className="pointer-events-auto flex w-full items-center justify-between rounded-[26px] bg-gradient-to-r from-[#0F4C29] via-[#1E7A3E] to-[#145A32] px-3 py-2.5 shadow-nav dark:border dark:border-[#26382E] dark:from-[#0C2618] dark:via-[#143924] dark:to-[#184B2F]"
       >
         {NAV_ITEMS.map((item) => {
           const isActive =
@@ -34,7 +34,7 @@ export default function BottomNav() {
               href={item.href}
               className={`flex items-center justify-center gap-1.5 rounded-full transition-all duration-200 ${
                 isActive
-                  ? "bg-white px-4 py-2 text-[#1B5E20] shadow-sm dark:bg-[#0B120E] dark:text-[#8BC34A]"
+                  ? "bg-gradient-to-r from-white to-[#E8F5E9] px-4 py-2 text-[#14532D] shadow-sm dark:from-[#9CCC65] dark:to-[#689F38] dark:text-[#0B120E]"
                   : "px-3.5 py-2 text-white/85 hover:bg-white/10 hover:text-white"
               }`}
             >

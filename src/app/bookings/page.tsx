@@ -498,7 +498,7 @@ export default function BookingsPage() {
   };
 
   return (
-    <div className="bg-white dark:bg-[#0B120E] lg:bg-transparent lg:dark:bg-transparent">
+    <div className="bg-transparent">
       <PageHeader
         title={t.bookingsTitle}
         subtitle={t.bookingsSubtitle}
@@ -680,7 +680,7 @@ export default function BookingsPage() {
             {filteredProviders.map((prov) => (
               <div
                 key={prov.id}
-                className="overflow-hidden rounded-[22px] border border-[#DCE8D8] bg-white shadow-card dark:border-[#26382E] dark:bg-[#16221B]"
+                className="overflow-hidden rounded-[22px] border border-[#DCE8D8] bg-gradient-to-br from-white via-[#F7FCF7] to-[#EAF5EB] shadow-card dark:border-[#26382E] dark:from-[#16241C] dark:to-[#101A14]"
               >
                 <div className="p-3.5">
                   <div className="flex items-center justify-between gap-2">
@@ -742,7 +742,7 @@ export default function BookingsPage() {
               return (
                 <div
                   key={shop.id}
-                  className="overflow-hidden rounded-[22px] border border-[#DCE8D8] bg-white p-3.5 shadow-card dark:border-[#26382E] dark:bg-[#16221B]"
+                  className="overflow-hidden rounded-[22px] border border-[#DCE8D8] bg-gradient-to-br from-white via-[#F7FCF7] to-[#EAF5EB] p-3.5 shadow-card dark:border-[#26382E] dark:from-[#16241C] dark:to-[#101A14]"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[10px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">

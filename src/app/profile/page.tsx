@@ -77,11 +77,11 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="bg-white dark:bg-[#0B120E] lg:bg-transparent lg:dark:bg-transparent">
+    <div className="bg-transparent">
       <PageHeader title={t.profileTitle} subtitle={t.profileSubtitle} />
 
       <div className="space-y-4 px-4 pt-4 lg:px-0">
-        <div className="flex items-center justify-between rounded-[24px] border border-[#DCE8D8] bg-[#F5F7F5] p-4 dark:border-[#26382E] dark:bg-[#16221B]">
+        <div className="flex items-center justify-between rounded-[24px] border border-[#DCE8D8] bg-gradient-to-br from-white via-[#F6FBF6] to-[#EAF5EB] p-4 shadow-card dark:border-[#26382E] dark:from-[#16241C] dark:to-[#101A14]">
           <div className="flex items-center gap-3">
             <SafePhoto
               src={FARMER_PHOTO}
@@ -159,7 +159,7 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        <div className="rounded-[24px] bg-gradient-to-br from-[#2E7D32] to-[#1B5E20] p-4 text-white shadow-card dark:border dark:border-[#26382E] dark:from-[#16221B] dark:to-[#101A14]">
+        <div className="rounded-[24px] bg-gradient-to-br from-[#0F4C29] via-[#1E7A3E] to-[#3B9A50] p-4 text-white shadow-card dark:border dark:border-[#26382E] dark:from-[#12261B] dark:via-[#162D20] dark:to-[#0F1E15]">
           <div className="flex items-start gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15">
               <Smartphone className="h-6 w-6 text-[#A5D6A7]" />

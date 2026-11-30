@@ -130,7 +130,7 @@ export default function WeatherPage() {
   };
 
   return (
-    <div className="bg-white dark:bg-[#0B120E] lg:bg-transparent lg:dark:bg-transparent">
+    <div className="bg-transparent">
       <PageHeader
         title={t.weatherTitle}
         subtitle={t.weatherSubtitle}
@@ -191,7 +191,7 @@ export default function WeatherPage() {
           </div>
         ) : (
           <>
-            <div className="rounded-[24px] bg-gradient-to-br from-[#2E7D32] via-[#246A28] to-[#1B5E20] p-4 text-white shadow-card dark:border dark:border-[#26382E] dark:from-[#16221B] dark:to-[#0F1A14]">
+            <div className="rounded-[24px] bg-gradient-to-br from-[#0F4C29] via-[#1E7A3E] to-[#3B9A50] p-4 text-white shadow-card dark:border dark:border-[#26382E] dark:from-[#12261B] dark:via-[#162D20] dark:to-[#0F1E15]">
               <div className="flex items-center justify-between">
                 <div>
                   <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold text-[#DCEDC8]">
@@ -252,7 +252,7 @@ export default function WeatherPage() {
             </div>
 
             {/* AI Weather Advice (/api/weather-advice) */}
-            <div className="rounded-[24px] border border-[#DCE8D8] bg-[#F5F7F5] p-4 dark:border-[#26382E] dark:bg-[#16221B]">
+            <div className="rounded-[24px] border border-[#DCE8D8] bg-gradient-to-br from-white via-[#F6FBF6] to-[#EAF5EB] p-4 shadow-card dark:border-[#26382E] dark:from-[#16241C] dark:to-[#101A14]">
               <div className="flex items-center gap-2">
                 <Sprout className="h-5 w-5 text-[#1B5E20] dark:text-[#8BC34A]" />
                 <h2 className="text-sm font-extrabold">{t.aiWeatherAdviceTitle}</h2>

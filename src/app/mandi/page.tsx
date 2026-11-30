@@ -238,7 +238,7 @@ export default function MandiPage() {
   };
 
   return (
-    <div className="bg-transparent">
+    <div className="bg-transparent text-[#142815] dark:text-[#F1F5F2]">
       <PageHeader
         title={t.mandiTitle}
         subtitle={t.mandiLiveSubtitle}
@@ -331,7 +331,7 @@ export default function MandiPage() {
               setStateFilter(e.target.value);
               setDistrictFilter("");
             }}
-            className="rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2.5 text-xs font-bold dark:border-[#26382E] dark:bg-[#16221B]"
+            className="rounded-2xl border border-[#DCE8D8] bg-white px-3 py-2.5 text-xs font-bold text-[#142815] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2]"
           >
             <option value="">{t.allStatesLabel}</option>
             {INDIA_STATES.map((s) => (
@@ -345,7 +345,7 @@ export default function MandiPage() {
             value={districtFilter}
             onChange={(e) => setDistrictFilter(e.target.value)}
             disabled={districtsLoading}
-            className="rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2.5 text-xs font-bold dark:border-[#26382E] dark:bg-[#16221B]"
+            className="rounded-2xl border border-[#DCE8D8] bg-white px-3 py-2.5 text-xs font-bold text-[#142815] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2]"
           >
             <option value="">
               {districtsLoading

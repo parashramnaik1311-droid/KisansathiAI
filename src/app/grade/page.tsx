@@ -122,7 +122,7 @@ export default function GradePage() {
   };
 
   return (
-    <div className="bg-transparent">
+    <div className="bg-transparent text-[#142815] dark:text-[#F1F5F2]">
       <PageHeader title={t.gradeTitle} subtitle={t.gradeHeroSub} />
 
       <div className="space-y-4 px-4 pt-4 lg:px-0">
@@ -214,7 +214,7 @@ export default function GradePage() {
           <button
             onClick={runGrading}
             disabled={grading}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#14532D] via-[#267330] to-[#68AD38] py-3.5 text-sm font-extrabold text-white shadow-card"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#14532D] via-[#1E6B31] to-[#2E853E] py-3.5 text-sm font-extrabold text-white shadow-card"
           >
             {grading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
             {grading ? t.gradingBusy : t.generateCert}

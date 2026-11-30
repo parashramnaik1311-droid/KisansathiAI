@@ -34,7 +34,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="mr" suppressHydrationWarning>
-      <body className="font-sans antialiased">
+      <body className="bg-[#F5FAF3] font-sans text-[#142815] antialiased dark:bg-[#060D09] dark:text-[#F1F5F2]">
         <KisanProvider>
           <MobileShell>{children}</MobileShell>
         </KisanProvider>

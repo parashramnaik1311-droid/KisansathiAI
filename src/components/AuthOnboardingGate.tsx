@@ -127,7 +127,7 @@ export default function AuthOnboardingGate({
     return (
       <div className="flex min-h-[82vh] items-center justify-center px-4 py-8">
         <div className="w-full max-w-md overflow-hidden rounded-[28px] border border-[#DCE8D8] bg-white shadow-xl dark:border-[#26382E] dark:bg-[#15241C]">
-          <div className="bg-gradient-to-br from-[#14532D] via-[#267330] to-[#68AD38] px-6 py-7 text-center text-white dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638]">
+          <div className="bg-gradient-to-br from-[#14532D] via-[#226E2F] to-[#4F9A36] px-6 py-7 text-center text-white dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638]">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-white text-[#14532D] shadow-lg dark:bg-[#9CCC65] dark:text-[#0B120E]">
               <Sprout className="h-9 w-9" strokeWidth={2.4} />
             </div>
@@ -320,7 +320,7 @@ export default function AuthOnboardingGate({
     return (
       <div className="flex min-h-[82vh] items-center justify-center px-4 py-6">
         <div className="w-full max-w-lg overflow-hidden rounded-[28px] border border-[#DCE8D8] bg-white shadow-xl dark:border-[#26382E] dark:bg-[#15241C]">
-          <div className="flex items-center justify-between bg-gradient-to-r from-[#14532D] via-[#267330] to-[#68AD38] px-5 py-4 text-white dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638]">
+          <div className="flex items-center justify-between bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-5 py-4 text-white dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638]">
             <div>
               <h1 className="text-lg font-extrabold">{t.onboardingTitle}</h1>
               <p className="text-[11px] text-[#DCEDC8]">{t.onboardingSubtitle}</p>
@@ -469,7 +469,7 @@ export default function AuthOnboardingGate({
             <button
               type="submit"
               disabled={savingForm}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#14532D] via-[#267330] to-[#68AD38] py-3.5 text-sm font-extrabold text-white shadow-card transition hover:brightness-95 disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#14532D] via-[#1E6B31] to-[#2E853E] py-3.5 text-sm font-extrabold text-white shadow-card transition hover:brightness-95 disabled:opacity-60"
             >
               {savingForm && <Loader2 className="h-4 w-4 animate-spin" />}
               {t.completeOnboardingBtn}

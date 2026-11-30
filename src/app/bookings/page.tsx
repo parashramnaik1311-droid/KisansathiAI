@@ -497,7 +497,7 @@ export default function BookingsPage() {
   };
 
   return (
-    <div className="bg-transparent">
+    <div className="bg-transparent text-[#142815] dark:text-[#F1F5F2]">
       <PageHeader
         title={t.bookingsTitle}
         subtitle={t.bookingsSubtitle}
@@ -713,7 +713,7 @@ export default function BookingsPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between bg-gradient-to-r from-[#14532D] via-[#267330] to-[#68AD38] px-4 py-2.5 text-white dark:from-[#0F2A1B] dark:to-[#1F5638]">
+                <div className="flex items-center justify-between bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-4 py-2.5 text-white dark:from-[#0F2A1B] dark:to-[#1F5638]">
                   <div>
                     <span className="text-[10px] text-[#DCEDC8]">{t.rateLabel}</span>
                     <p className="text-sm font-extrabold">
@@ -821,7 +821,7 @@ export default function BookingsPage() {
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center">
           <form
             onSubmit={handleConfirmBooking}
-            className="w-full max-w-md rounded-t-[28px] bg-white p-5 dark:border dark:border-[#26382E] dark:bg-[#16221B] sm:rounded-[28px]"
+            className="w-full max-w-md rounded-t-[28px] bg-white p-5 text-[#142815] dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] sm:rounded-[28px]"
           >
             <div className="flex items-start justify-between">
               <div>
@@ -902,7 +902,7 @@ export default function BookingsPage() {
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center">
           <form
             onSubmit={handleSubmitListing}
-            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-white p-5 dark:border dark:border-[#26382E] dark:bg-[#16221B] sm:rounded-[28px]"
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-white p-5 text-[#142815] dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] sm:rounded-[28px]"
           >
             <div className="flex items-start justify-between">
               <div>

@@ -11,7 +11,7 @@ export default function TermsPage() {
   const isMr = language === "mr";
 
   return (
-    <div className="bg-transparent pb-24 lg:pb-8">
+    <div className="bg-transparent pb-24 text-[#142815] dark:text-[#F1F5F2] lg:pb-8">
       <PageHeader
         title={t.termsTitle}
         subtitle={isMr ? "किसान OS वापर अटी व जबाबदारी" : "Kisan OS Terms of Service & Disclaimers"}

@@ -136,7 +136,7 @@ export default function HomePage() {
 
   return (
     <div className="bg-transparent text-[#142815] dark:text-[#F1F5F2]">
-      <header className="relative rounded-b-[28px] bg-gradient-to-br from-[#14532D] via-[#267330] to-[#68AD38] px-4 pb-5 pt-4 text-white shadow-md dark:border-b dark:border-[#26382E] dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638] lg:mt-4 lg:rounded-[28px] lg:px-6">
+      <header className="relative rounded-b-[28px] bg-gradient-to-br from-[#14532D] via-[#226E2F] to-[#4F9A36] px-4 pb-5 pt-4 text-white shadow-md dark:border-b dark:border-[#26382E] dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638] lg:mt-4 lg:rounded-[28px] lg:px-6">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <SafePhoto
@@ -182,7 +182,7 @@ export default function HomePage() {
           </button>
         </div>
 
-        <div className="mt-3 flex items-center gap-2.5 rounded-full bg-gradient-to-r from-[#3A8E3D] to-[#114C22] px-4 py-2.5 shadow-sm dark:border dark:border-[#26382E] dark:from-[#16281E] dark:to-[#0E1C14]">
+        <div className="mt-3 flex items-center gap-2.5 rounded-full bg-gradient-to-r from-[#14532D] via-[#1E6B31] to-[#2E853E] px-4 py-2.5 shadow-sm dark:border dark:border-[#26382E] dark:from-[#16281E] dark:to-[#0E1C14]">
           <Search className="h-4 w-4 shrink-0 text-[#DCEDC8] dark:text-[#8BC34A]" />
           <input
             type="text"
@@ -208,7 +208,7 @@ export default function HomePage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-12 md:gap-4">
           <Link
             href="/scan"
-            className="relative flex min-h-[144px] items-center justify-between gap-3 overflow-hidden rounded-[22px] bg-gradient-to-br from-[#1B6429] via-[#2F8539] to-[#6FB03A] p-4 text-white shadow-card transition hover:brightness-105 sm:col-span-7 sm:min-h-[180px] sm:p-5"
+            className="relative flex min-h-[144px] items-center justify-between gap-3 overflow-hidden rounded-[22px] bg-gradient-to-br from-[#14532D] via-[#226E2F] to-[#4F9A36] p-4 text-white shadow-card transition hover:brightness-105 sm:col-span-7 sm:min-h-[180px] sm:p-5"
           >
             <div className="relative z-10 flex min-w-0 flex-1 flex-col justify-between gap-3">
               <div>
@@ -293,7 +293,7 @@ export default function HomePage() {
                 href={cat.href}
                 className="group flex flex-col items-center text-center"
               >
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#DCE8D8] bg-gradient-to-br from-white via-[#F5FBF5] to-[#E6F4E8] shadow-sm transition group-hover:-translate-y-0.5 group-hover:border-[#8BC34A] dark:border-[#26382E] dark:from-[#16241C] dark:to-[#101A14] sm:h-16 sm:w-full">
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#DCE8D8] bg-white shadow-sm transition group-hover:-translate-y-0.5 group-hover:border-[#4F9A36] dark:border-[#26382E] dark:bg-[#16241C] sm:h-16 sm:w-full">
                   <div
                     className={`flex h-10 w-10 items-center justify-center rounded-xl ${cat.bg} ${cat.color}`}
                   >

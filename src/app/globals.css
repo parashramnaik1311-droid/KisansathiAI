@@ -6,15 +6,27 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+html {
+  color-scheme: light;
+  color: #142815;
+}
+
+html.dark {
+  color-scheme: dark;
+  color: #f1f5f2;
+}
+
 html,
 body {
   overscroll-behavior-y: contain;
   background: linear-gradient(155deg, #f3f9ef 0%, #ffffff 42%, #eef6ea 100%);
+  color: #142815;
 }
 
 html.dark,
 html.dark body {
   background: linear-gradient(155deg, #060d09 0%, #0b150f 50%, #0e1c14 100%);
+  color: #f1f5f2;
 }
 
 .no-scrollbar::-webkit-scrollbar {

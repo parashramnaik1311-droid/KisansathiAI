@@ -298,7 +298,7 @@ export default function DiseaseScanner() {
   const slotLabels = [t.photoSlot1, t.photoSlot2, t.photoSlot3];
 
   return (
-    <div className="space-y-4 px-4 pt-4 lg:px-0">
+    <div className="space-y-4 px-4 pt-4 text-[#142815] dark:text-[#F1F5F2] lg:px-0">
       {/* Photo Tips Before Scanning */}
       <div className="flex items-start gap-2.5 rounded-2xl border border-[#A5D6A7] bg-gradient-to-r from-[#E8F5E9] via-[#F2F9F3] to-[#DCEDC8] p-3 text-xs shadow-sm dark:border-[#26382E] dark:from-[#16241C] dark:to-[#101A14]">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
@@ -580,7 +580,7 @@ export default function DiseaseScanner() {
         <button
           onClick={() => runAnalysisWithCrop()}
           disabled={analyzing}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#14532D] via-[#267330] to-[#68AD38] py-3.5 text-sm font-extrabold text-white shadow-card transition active:scale-[0.99] disabled:opacity-70"
+          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#14532D] via-[#1E6B31] to-[#2E853E] py-3.5 text-sm font-extrabold text-white shadow-card transition active:scale-[0.99] disabled:opacity-70"
         >
           <Sparkles className="h-4 w-4" />
           {analyzing ? t.analyzing : t.analyzeCta}
@@ -817,7 +817,7 @@ export default function DiseaseScanner() {
 
           {/* Identity Header Card */}
           <div className="overflow-hidden rounded-[24px] border border-[#A5D6A7] bg-white shadow-card dark:border-[#26382E] dark:bg-[#16221B]">
-            <div className="bg-gradient-to-br from-[#14532D] via-[#267330] to-[#68AD38] p-4 text-white dark:from-[#0F2A1B] dark:to-[#1F5638]">
+            <div className="bg-gradient-to-br from-[#14532D] via-[#226E2F] to-[#4F9A36] p-4 text-white dark:from-[#0F2A1B] dark:to-[#1F5638]">
               <div className="flex items-center justify-between gap-2">
                 <span
                   className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold ${

@@ -102,7 +102,7 @@ export default function AskAiPage() {
   };
 
   return (
-    <div className="flex min-h-[calc(100vh-120px)] flex-col bg-transparent pb-24 lg:pb-8">
+    <div className="flex min-h-[calc(100vh-120px)] flex-col bg-transparent pb-24 text-[#142815] dark:text-[#F1F5F2] lg:pb-8">
       <PageHeader title={t.askAiTitle} subtitle={t.askAiSub} />
 
       <div className="space-y-3 px-4 pt-3 lg:px-0">

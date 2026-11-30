@@ -130,7 +130,7 @@ export default function WeatherPage() {
   };
 
   return (
-    <div className="bg-transparent">
+    <div className="bg-transparent text-[#142815] dark:text-[#F1F5F2]">
       <PageHeader
         title={t.weatherTitle}
         subtitle={t.weatherSubtitle}
@@ -191,7 +191,7 @@ export default function WeatherPage() {
           </div>
         ) : (
           <>
-            <div className="rounded-[24px] bg-gradient-to-br from-[#14532D] via-[#267330] to-[#68AD38] p-4 text-white shadow-card dark:border dark:border-[#26382E] dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638]">
+            <div className="rounded-[24px] bg-gradient-to-br from-[#14532D] via-[#226E2F] to-[#4F9A36] p-4 text-white shadow-card dark:border dark:border-[#26382E] dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638]">
               <div className="flex items-center justify-between">
                 <div>
                   <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold text-[#DCEDC8]">

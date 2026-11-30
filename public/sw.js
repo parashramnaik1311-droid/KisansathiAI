@@ -1,4 +1,4 @@
-const CACHE_NAME = "kisan-os-v4";
+const CACHE_NAME = "kisan-os-v5";
 const OFFLINE_ASSETS = ["/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {

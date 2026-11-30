@@ -152,10 +152,16 @@ function cleanTenDigits(phone?: string | null) {
   return String(phone || "").replace(/\D/g, "").slice(-10);
 }
 
-export default function SellerHubPanel({ compact = false }: { compact?: boolean }) {
+export default function SellerHubPanel({
+  compact = false,
+  listingsOnly = false,
+}: {
+  compact?: boolean;
+  listingsOnly?: boolean;
+}) {
   const { accessToken, supabaseUser, t } = useKisan();
 
-  const [tab, setTab] = useState<SellerTab>("all");
+  const [tab, setTab] = useState<SellerTab>(listingsOnly ? "listings" : "all");
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [bookings, setBookings] = useState<SellerBooking[]>([]);
@@ -461,31 +467,36 @@ export default function SellerHubPanel({ compact = false }: { compact?: boolean 
       .filter((o) => o.status === "accepted" || o.status === "delivered")
       .reduce((s, o) => s + Number(o.total_amount || 0), 0);
 
-  const visibleBookings = tab === "all" || tab === "bookings" ? bookings : [];
-  const visibleOrders = tab === "all" || tab === "orders" ? orders : [];
-  const visibleEnquiries = tab === "all" || tab === "enquiries" ? enquiries : [];
+  const activeTab = listingsOnly ? "listings" : tab;
+  const visibleBookings = !listingsOnly && (activeTab === "all" || activeTab === "bookings") ? bookings : [];
+  const visibleOrders = !listingsOnly && (activeTab === "all" || activeTab === "orders") ? orders : [];
+  const visibleEnquiries = !listingsOnly && (activeTab === "all" || activeTab === "enquiries") ? enquiries : [];
 
   return (
     <section className="overflow-hidden rounded-[26px] border border-[#CBE0C4] bg-white shadow-card dark:border-[#26382E] dark:bg-[#14221A]">
-      {/* Flipkart Seller Hub style top banner */}
+      {/* Header Banner */}
       <div className="bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] p-4 text-white dark:from-[#0E2819] dark:via-[#163D27] dark:to-[#1F5638]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center gap-1 rounded-full bg-[#FDD835] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#142815]">
                 <Store className="h-3 w-3" />
-                SELLER HUB
+                {listingsOnly ? "MY SHOP & SERVICES" : "SELLER HUB"}
               </span>
-              {totalPending > 0 && (
+              {!listingsOnly && totalPending > 0 && (
                 <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-extrabold text-white">
                   {totalPending} New
                 </span>
               )}
             </div>
             <h2 className="mt-1.5 text-base font-extrabold tracking-tight sm:text-lg">
-              {t.sellerHubTitle}
+              {listingsOnly ? t.sellerListingsLabel : t.sellerHubTitle}
             </h2>
-            <p className="text-[11px] text-[#E8F5E9]">{t.sellerHubSubtitle}</p>
+            <p className="text-[11px] text-[#E8F5E9]">
+              {listingsOnly
+                ? "तुमचे दुकान, वस्तू, ट्रॅक्टर व सेवा तपशील येथून एडिट करा"
+                : t.sellerHubSubtitle}
+            </p>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -505,7 +516,7 @@ export default function SellerHubPanel({ compact = false }: { compact?: boolean 
               <Plus className="h-3.5 w-3.5" />
               {t.addBtn}
             </Link>
-            {compact && (
+            {(compact || listingsOnly) && (
               <Link
                 href="/seller"
                 className="inline-flex items-center gap-0.5 rounded-full bg-[#8BC34A] px-3 py-1.5 text-[11px] font-extrabold text-[#0B120E]"
@@ -517,69 +528,73 @@ export default function SellerHubPanel({ compact = false }: { compact?: boolean 
           </div>
         </div>
 
-        {/* 4 Flipkart-Seller KPI Scorecards */}
-        <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <div className="rounded-2xl bg-white/15 p-2.5 backdrop-blur-sm">
-            <p className="flex items-center gap-1 text-[10px] font-bold text-[#DCEDC8]">
-              <Clock className="h-3 w-3" />
-              {t.sellerPendingLabel}
-            </p>
-            <p className="mt-0.5 text-lg font-extrabold text-white">{totalPending}</p>
+        {/* 4 Flipkart-Seller KPI Scorecards (hidden in Profile edit-only mode) */}
+        {!listingsOnly && (
+          <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="rounded-2xl bg-white/15 p-2.5 backdrop-blur-sm">
+              <p className="flex items-center gap-1 text-[10px] font-bold text-[#DCEDC8]">
+                <Clock className="h-3 w-3" />
+                {t.sellerPendingLabel}
+              </p>
+              <p className="mt-0.5 text-lg font-extrabold text-white">{totalPending}</p>
+            </div>
+            <div className="rounded-2xl bg-white/15 p-2.5 backdrop-blur-sm">
+              <p className="flex items-center gap-1 text-[10px] font-bold text-[#DCEDC8]">
+                <MessageSquare className="h-3 w-3" />
+                {t.sellerEnquiriesLabel}
+              </p>
+              <p className="mt-0.5 text-lg font-extrabold text-white">{enquiries.length}</p>
+            </div>
+            <div className="rounded-2xl bg-white/15 p-2.5 backdrop-blur-sm">
+              <p className="flex items-center gap-1 text-[10px] font-bold text-[#DCEDC8]">
+                <ShoppingBag className="h-3 w-3" />
+                {t.sellerBookingsLabel} + {t.sellerOrdersLabel}
+              </p>
+              <p className="mt-0.5 text-lg font-extrabold text-white">
+                {bookings.length + orders.length}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-white/15 p-2.5 backdrop-blur-sm">
+              <p className="flex items-center gap-1 text-[10px] font-bold text-[#DCEDC8]">
+                <IndianRupee className="h-3 w-3" />
+                {t.sellerRevenueLabel}
+              </p>
+              <p className="mt-0.5 text-lg font-extrabold text-[#FDD835]">
+                ₹{Math.round(estRevenue).toLocaleString("en-IN")}
+              </p>
+            </div>
           </div>
-          <div className="rounded-2xl bg-white/15 p-2.5 backdrop-blur-sm">
-            <p className="flex items-center gap-1 text-[10px] font-bold text-[#DCEDC8]">
-              <MessageSquare className="h-3 w-3" />
-              {t.sellerEnquiriesLabel}
-            </p>
-            <p className="mt-0.5 text-lg font-extrabold text-white">{enquiries.length}</p>
-          </div>
-          <div className="rounded-2xl bg-white/15 p-2.5 backdrop-blur-sm">
-            <p className="flex items-center gap-1 text-[10px] font-bold text-[#DCEDC8]">
-              <ShoppingBag className="h-3 w-3" />
-              {t.sellerBookingsLabel} + {t.sellerOrdersLabel}
-            </p>
-            <p className="mt-0.5 text-lg font-extrabold text-white">
-              {bookings.length + orders.length}
-            </p>
-          </div>
-          <div className="rounded-2xl bg-white/15 p-2.5 backdrop-blur-sm">
-            <p className="flex items-center gap-1 text-[10px] font-bold text-[#DCEDC8]">
-              <IndianRupee className="h-3 w-3" />
-              {t.sellerRevenueLabel}
-            </p>
-            <p className="mt-0.5 text-lg font-extrabold text-[#FDD835]">
-              ₹{Math.round(estRevenue).toLocaleString("en-IN")}
-            </p>
-          </div>
-        </div>
+        )}
       </div>
 
-      {/* Category Filter Tabs */}
-      <div className="no-scrollbar flex gap-1.5 overflow-x-auto border-b border-[#DCE8D8] bg-[#F5F9F3] px-3 py-2.5 dark:border-[#26382E] dark:bg-[#0D1812]">
-        {[
-          {
-            id: "all" as SellerTab,
-            label: `${t.tabAllIncoming} (${bookings.length + orders.length + enquiries.length})`,
-          },
-          { id: "enquiries" as SellerTab, label: `${t.tabEnquiries} (${enquiries.length})` },
-          { id: "bookings" as SellerTab, label: `${t.tabBookings} (${bookings.length})` },
-          { id: "orders" as SellerTab, label: `${t.tabOrders} (${orders.length})` },
-          { id: "listings" as SellerTab, label: `${t.tabListings} (${totalListings})` },
-        ].map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setTab(item.id)}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-extrabold transition ${
-              tab === item.id
-                ? "bg-[#1B5E20] text-white shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
-                : "bg-white text-[#142815] border border-[#DCE8D8] dark:border-[#26382E] dark:bg-[#16221B] dark:text-gray-200"
-            }`}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
+      {/* Category Filter Tabs (hidden in Profile edit-only mode) */}
+      {!listingsOnly && (
+        <div className="no-scrollbar flex gap-1.5 overflow-x-auto border-b border-[#DCE8D8] bg-[#F5F9F3] px-3 py-2.5 dark:border-[#26382E] dark:bg-[#0D1812]">
+          {[
+            {
+              id: "all" as SellerTab,
+              label: `${t.tabAllIncoming} (${bookings.length + orders.length + enquiries.length})`,
+            },
+            { id: "enquiries" as SellerTab, label: `${t.tabEnquiries} (${enquiries.length})` },
+            { id: "bookings" as SellerTab, label: `${t.tabBookings} (${bookings.length})` },
+            { id: "orders" as SellerTab, label: `${t.tabOrders} (${orders.length})` },
+            { id: "listings" as SellerTab, label: `${t.tabListings} (${totalListings})` },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-extrabold transition ${
+                activeTab === item.id
+                  ? "bg-[#1B5E20] text-white shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                  : "bg-white text-[#142815] border border-[#DCE8D8] dark:border-[#26382E] dark:bg-[#16221B] dark:text-gray-200"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="space-y-3 p-3.5 sm:p-4">
         {!supabaseUser && (
@@ -944,7 +959,7 @@ export default function SellerHubPanel({ compact = false }: { compact?: boolean 
         )}
 
         {/* EMPTY INCOMING STATE */}
-        {tab !== "listings" &&
+        {activeTab !== "listings" &&
           !loading &&
           visibleBookings.length === 0 &&
           visibleOrders.length === 0 &&
@@ -964,7 +979,7 @@ export default function SellerHubPanel({ compact = false }: { compact?: boolean 
           )}
 
         {/* SELLER CATALOG / MY LISTINGS (Flipkart Inventory Style) */}
-        {tab === "listings" && (
+        {activeTab === "listings" && (
           <div className="space-y-3">
             {totalListings === 0 ? (
               <div className="rounded-2xl border border-dashed border-[#CBE0C4] bg-[#F8FCF6] p-5 text-center dark:border-[#26382E] dark:bg-[#0D1711]">

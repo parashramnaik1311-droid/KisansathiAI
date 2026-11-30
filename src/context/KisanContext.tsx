@@ -312,6 +312,21 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
     const syncUserOnboarding = (user: User | null) => {
       setSupabaseUser(user);
       if (!user) {
+        setOnboardingCompleted(false);
+        setFarmerPhoneState("");
+        setCustomFarmerName("");
+        setIsSeller(false);
+        setAppModeState("buyer");
+        setLiveNotifications([]);
+        try {
+          localStorage.removeItem("kisan_onboarding_done");
+          localStorage.removeItem("kisan_farmer_phone");
+          localStorage.removeItem("kisan_farmer_name");
+          localStorage.removeItem("kisan_is_seller");
+          localStorage.removeItem("kisan_app_mode");
+          localStorage.removeItem("kisan_live_notifs_v1");
+          localStorage.removeItem("kisan_seen_notif_ids_v1");
+        } catch {}
         return;
       }
       const meta = (user.user_metadata || {}) as Record<string, unknown>;
@@ -384,9 +399,21 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
       setSupabaseConfigured(true);
       sb.auth
         .getSession()
-        .then(({ data }: { data: { session: Session | null } }) => {
-          syncUserOnboarding(data?.session?.user || null);
-          setAccessToken(data?.session?.access_token || null);
+        .then(async ({ data }: { data: { session: Session | null } }) => {
+          if (data?.session?.access_token) {
+            const { data: userCheck, error: userErr } = await sb.auth.getUser();
+            if (userErr || !userCheck?.user) {
+              await sb.auth.signOut().catch(() => {});
+              syncUserOnboarding(null);
+              setAccessToken(null);
+              return;
+            }
+            syncUserOnboarding(userCheck.user);
+            setAccessToken(data.session.access_token);
+          } else {
+            syncUserOnboarding(null);
+            setAccessToken(null);
+          }
         })
         .finally(() => setAuthLoading(false));
       const { data: authSub } = sb.auth.onAuthStateChange(

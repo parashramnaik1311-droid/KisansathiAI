@@ -216,8 +216,8 @@ export default function ProfilePage() {
           )}
         </div>
 
-        {/* Flipkart-Style Kisan Seller Hub directly inside Profile */}
-        <SellerHubPanel compact />
+        {/* Shop & Service Details Editor inside Profile (leads moved to Seller Hub) */}
+        <SellerHubPanel listingsOnly />
 
         <div className="grid grid-cols-2 gap-2.5">
           <div className="rounded-2xl bg-[#E8F5E9] p-3 text-center dark:border dark:border-[#26382E] dark:bg-[#16221B]">

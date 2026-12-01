@@ -36,24 +36,74 @@ export default function AuthCallbackPage() {
       return;
     }
 
-    const finish = async () => {
-      try {
-        if (code) {
-          const { error } = await sb.auth.exchangeCodeForSession(code);
-          if (error) throw error;
-        } else {
-          await sb.auth.getSession();
-        }
+    let active = true;
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const { data: sub } = sb.auth.onAuthStateChange((_event: unknown, session: unknown) => {
+      if (session && active) {
+        if (fallbackTimer) clearTimeout(fallbackTimer);
         setStatus("done");
         setMessage("Signed in to MeKisan OS! Redirecting...");
-        setTimeout(() => router.replace("/"), 500);
+        setTimeout(() => router.replace("/"), 300);
+      }
+    });
+
+    const finish = async () => {
+      try {
+        const { data: initialData } = await sb.auth.getSession();
+        if (initialData?.session && active) {
+          setStatus("done");
+          setMessage("Signed in to MeKisan OS! Redirecting...");
+          setTimeout(() => router.replace("/"), 300);
+          return;
+        }
+
+        if (code) {
+          const { error } = await sb.auth.exchangeCodeForSession(code);
+          if (error) {
+            const { data: retryData } = await sb.auth.getSession();
+            if (retryData?.session && active) {
+              setStatus("done");
+              setMessage("Signed in to MeKisan OS! Redirecting...");
+              setTimeout(() => router.replace("/"), 300);
+              return;
+            }
+            throw error;
+          }
+          if (active) {
+            setStatus("done");
+            setMessage("Signed in to MeKisan OS! Redirecting...");
+            setTimeout(() => router.replace("/"), 300);
+          }
+          return;
+        }
+
+        fallbackTimer = setTimeout(async () => {
+          const { data } = await sb.auth.getSession();
+          if (data?.session && active) {
+            setStatus("done");
+            setMessage("Signed in to MeKisan OS! Redirecting...");
+            setTimeout(() => router.replace("/"), 300);
+          } else if (active) {
+            setStatus("error");
+            setMessage("Session not found. Please return and sign in again.");
+          }
+        }, 2500);
       } catch (err) {
-        setStatus("error");
-        setMessage(err instanceof Error ? err.message : "Authentication callback failed");
+        if (active) {
+          setStatus("error");
+          setMessage(err instanceof Error ? err.message : "Authentication callback failed");
+        }
       }
     };
 
     finish();
+
+    return () => {
+      active = false;
+      if (fallbackTimer) clearTimeout(fallbackTimer);
+      sub.subscription.unsubscribe();
+    };
   }, [router]);
 
   return (
@@ -70,6 +120,15 @@ export default function AuthCallbackPage() {
           <AlertTriangle className="mx-auto h-8 w-8 text-rose-600" />
         )}
         <p className="mt-3 text-xs font-extrabold">{message}</p>
+        {status === "error" && (
+          <button
+            type="button"
+            onClick={() => router.replace("/")}
+            className="mt-4 w-full rounded-2xl bg-[#1B5E20] py-2.5 text-xs font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+          >
+            Back to MeKisan OS Login
+          </button>
+        )}
       </div>
     </div>
   );

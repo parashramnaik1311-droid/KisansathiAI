@@ -38,7 +38,7 @@ export function getSupabaseBrowserClient() {
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,
-        flowType: "pkce",
+        flowType: "implicit",
         storageKey: "mekisan-buyer-seller-auth",
       },
     });

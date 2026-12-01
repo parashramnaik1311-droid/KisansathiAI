@@ -22,6 +22,13 @@ export default function AuthCallbackPage() {
     const params = new URLSearchParams(window.location.search);
     const code = params.get("code");
     const errDesc = params.get("error_description");
+    const appTarget = params.get("app");
+
+    if (appTarget === "delivery_partner") {
+      setStatus("error");
+      setMessage("This login originated from Delivery Partner app. Please sign in on the Partner app directly.");
+      return;
+    }
 
     if (errDesc) {
       setStatus("error");

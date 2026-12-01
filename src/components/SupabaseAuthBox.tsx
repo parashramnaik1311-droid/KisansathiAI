@@ -77,8 +77,8 @@ export default function SupabaseAuthBox({ compact = false }: { compact?: boolean
           email: email.trim(),
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}/auth/callback`,
-            data: { app_name: "kisan_os" },
+            emailRedirectTo: `${window.location.origin}/auth/callback?app=buyer_seller`,
+            data: { app_name: "kisan_os", app_role: "buyer_seller" },
           },
         });
         if (error) throw error;
@@ -149,7 +149,7 @@ export default function SupabaseAuthBox({ compact = false }: { compact?: boolean
     const { error } = await sb.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
+        redirectTo: `${window.location.origin}/auth/callback?app=buyer_seller`,
         queryParams: { prompt: "select_account" },
       },
     });

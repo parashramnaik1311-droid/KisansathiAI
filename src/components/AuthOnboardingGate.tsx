@@ -19,6 +19,7 @@ import {
 import { useKisan, LocationItem } from "@/context/KisanContext";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import KisanLogo from "./KisanLogo";
+import SupabaseAuthBox from "./SupabaseAuthBox";
 
 interface GeoResult {
   id: number;
@@ -112,7 +113,7 @@ export default function AuthOnboardingGate({
       const { error } = await sb.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: `${window.location.origin}/auth/callback?app=buyer_seller`,
           queryParams: { prompt: "select_account" },
         },
       });
@@ -131,7 +132,10 @@ export default function AuthOnboardingGate({
               alt="MeKisan OS"
               glow={false}
             />
-            <h1 className="mt-3 text-2xl font-extrabold tracking-tight">MeKisan OS</h1>
+            <span className="mt-3 inline-block rounded-full bg-[#FDD835] px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#142815]">
+              Buyer &amp; Seller App Login
+            </span>
+            <h1 className="mt-2 text-2xl font-extrabold tracking-tight">MeKisan OS</h1>
             <p className="mt-1 text-xs font-medium text-[#DCEDC8]">
               {t.welcomeTagline}
             </p>
@@ -190,6 +194,16 @@ export default function AuthOnboardingGate({
               )}
               <span>{t.continueGoogleBtn}</span>
             </button>
+
+            <div className="relative flex items-center justify-center">
+              <span className="h-px w-full bg-gray-200 dark:bg-[#26382E]" />
+              <span className="bg-white px-3 text-[10px] font-extrabold uppercase text-gray-400 dark:bg-[#15241C]">
+                OR
+              </span>
+              <span className="h-px w-full bg-gray-200 dark:bg-[#26382E]" />
+            </div>
+
+            <SupabaseAuthBox compact />
 
             <p className="text-center text-[11px] leading-relaxed text-gray-500 dark:text-gray-400">
               {t.privacyConsentPrefix}{" "}

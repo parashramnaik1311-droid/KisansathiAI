@@ -34,7 +34,13 @@ export function getSupabaseBrowserClient() {
   if (!isPublicConfigured) return null;
   if (!browserClient) {
     browserClient = createClient(url, anonKey, {
-      auth: { persistSession: true, autoRefreshToken: true },
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+        flowType: "pkce",
+        storageKey: "mekisan-buyer-seller-auth",
+      },
     });
   }
   return browserClient;

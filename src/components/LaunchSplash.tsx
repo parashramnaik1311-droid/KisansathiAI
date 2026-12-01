@@ -45,16 +45,14 @@ export default function LaunchSplash() {
 
         <div className="relative animate-kisan-splash">
           <KisanLogo
-            className="h-28 w-28 sm:h-32 sm:w-32"
+            className="h-36 w-36 sm:h-40 sm:w-40"
             alt="MeKisan OS"
+            glow={false}
           />
         </div>
 
-        <div className="relative mt-4 text-center animate-kisan-splash">
-          <p className="bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] bg-clip-text text-2xl font-extrabold tracking-tight text-transparent dark:from-[#DCEDC8] dark:via-[#9CCC65] dark:to-[#66BB6A]">
-            MeKisan OS
-          </p>
-          <p className="mt-1 text-[11px] font-bold tracking-wide text-[#2E7D32]/80 dark:text-[#A5D6A7]/80">
+        <div className="relative mt-3 text-center animate-kisan-splash">
+          <p className="text-xs font-extrabold tracking-widest uppercase text-[#1B5E20]/85 dark:text-[#A5D6A7]/90">
             Smart Farming AI
           </p>
         </div>

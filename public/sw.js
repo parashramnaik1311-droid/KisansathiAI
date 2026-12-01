@@ -1,11 +1,12 @@
-const CACHE_NAME = "mekisan-os-v8";
+const CACHE_NAME = "mekisan-os-v9";
 const OFFLINE_ASSETS = [
   "/manifest.json",
   "/favicon.ico",
-  "/brand/kisan-logo-v2.png",
-  "/brand/icon-192-v2.png",
-  "/brand/icon-512-v2.png",
-  "/brand/icon-maskable-512-v2.png",
+  "/brand/kisan-logo-v3.png",
+  "/brand/icon-192-v3.png",
+  "/brand/icon-512-v3.png",
+  "/brand/icon-maskable-512-v3.png",
+  "/brand/apple-touch-icon-v3.png",
   "/logo.png",
   "/icons/icon-192.png",
   "/icons/icon-512.png",

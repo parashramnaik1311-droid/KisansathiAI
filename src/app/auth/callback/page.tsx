@@ -52,7 +52,7 @@ export default function AuthCallbackPage() {
   return (
     <div className="flex min-h-[70vh] items-center justify-center p-6">
       <div className="w-full max-w-sm rounded-[24px] border border-[#DCE8D8] bg-[#F5F7F5] p-6 text-center dark:border-[#26382E] dark:bg-[#16221B]">
-        <KisanLogo className="mx-auto mb-3 h-14 w-14" alt="MeKisan OS" />
+        <KisanLogo className="mx-auto mb-3 h-20 w-20" alt="MeKisan OS" glow={false} />
         {status === "loading" && (
           <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#1B5E20] dark:text-[#8BC34A]" />
         )}

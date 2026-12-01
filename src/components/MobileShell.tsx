@@ -109,13 +109,11 @@ export default function MobileShell({ children }: { children: React.ReactNode })
       >
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 py-2.5 sm:px-6">
           <Link href="/" className="flex shrink-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 p-1 ring-1 ring-white/25 backdrop-blur-sm dark:bg-[#0D2116]/60 dark:ring-[#8BC34A]/30">
-              <KisanLogo
-                className="h-full w-full drop-shadow-[0_1px_4px_rgba(255,255,255,0.45)]"
-                alt="MeKisan OS"
-                glow={false}
-              />
-            </div>
+            <KisanLogo
+              className="h-10 w-10 shrink-0"
+              alt="MeKisan OS"
+              glow={false}
+            />
             <div className="leading-none">
               <span className="text-[16px] font-extrabold tracking-tight text-white sm:text-[17px]">
                 MeKisan OS

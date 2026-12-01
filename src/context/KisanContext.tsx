@@ -720,8 +720,8 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
       if (reg && "showNotification" in reg) {
         await reg.showNotification(title, {
           body,
-          icon: "/brand/icon-192-v2.png",
-          badge: "/brand/icon-192-v2.png",
+          icon: "/brand/icon-192-v3.png",
+          badge: "/brand/icon-192-v3.png",
           tag: `kisan-os-${Date.now()}`,
           data: { url },
         });
@@ -731,7 +731,7 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
     try {
       new window.Notification(title, {
         body,
-        icon: "/brand/icon-192-v2.png",
+        icon: "/brand/icon-192-v3.png",
       });
     } catch {}
   }, []);

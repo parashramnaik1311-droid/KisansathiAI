@@ -808,7 +808,7 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
   const dismissToastAlert = useCallback(() => setToastAlert(null), []);
 
   const syncLiveEvents = useCallback(
-    async (sellerFlag: boolean, token: string) => {
+    async (_sellerFlag: boolean, token: string) => {
       if (!token || syncInFlightRef.current) return;
       syncInFlightRef.current = true;
       try {
@@ -817,14 +817,10 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
           fetch("/api/bookings", { headers }),
           fetch("/api/orders", { headers }),
           fetch("/api/enquiries", { headers }),
+          fetch("/api/bookings?scope=seller", { headers }),
+          fetch("/api/orders?scope=seller", { headers }),
+          fetch("/api/enquiries?scope=seller", { headers }),
         ];
-        if (sellerFlag) {
-          reqs.push(
-            fetch("/api/bookings?scope=seller", { headers }),
-            fetch("/api/orders?scope=seller", { headers }),
-            fetch("/api/enquiries?scope=seller", { headers })
-          );
-        }
         const responses = await Promise.all(reqs);
         const jsons = await Promise.all(responses.map((r) => r.json().catch(() => ({}))));
 
@@ -832,9 +828,9 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
         const buyerOrd = Array.isArray(jsons[1]?.orders) ? jsons[1].orders : [];
         const buyerEnq = Array.isArray(jsons[2]?.enquiries) ? jsons[2].enquiries : [];
 
-        const sellerBk = sellerFlag && Array.isArray(jsons[3]?.bookings) ? jsons[3].bookings : [];
-        const sellerOrd = sellerFlag && Array.isArray(jsons[4]?.orders) ? jsons[4].orders : [];
-        const sellerEnq = sellerFlag && Array.isArray(jsons[5]?.enquiries) ? jsons[5].enquiries : [];
+        const sellerBk = Array.isArray(jsons[3]?.bookings) ? jsons[3].bookings : [];
+        const sellerOrd = Array.isArray(jsons[4]?.orders) ? jsons[4].orders : [];
+        const sellerEnq = Array.isArray(jsons[5]?.enquiries) ? jsons[5].enquiries : [];
 
         const candidates: LiveNotificationItem[] = [];
         for (const enq of sellerEnq) {
@@ -851,33 +847,44 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
           }
         }
         for (const bk of sellerBk) {
-          if (bk.status === "pending") {
+          if (bk.status === "pending" || bk.status === "cancelled") {
             candidates.push({
               id: `sb:${bk.id}:${bk.status}`,
               kind: "booking",
-              title: `नवीन ऑनलाईन बुकिंग • ${bk.farmer_name}`,
+              title:
+                bk.status === "cancelled"
+                  ? `बुकिंग रद्द • ${bk.farmer_name}`
+                  : `नवीन ऑनलाईन बुकिंग • ${bk.farmer_name}`,
               body: `${bk.providers?.name || bk.booking_code} • ${bk.booking_date} • ₹${bk.estimated_amount}`,
               href: "/seller",
-              createdAt: bk.created_at || new Date().toISOString(),
+              createdAt: bk.updated_at || bk.created_at || new Date().toISOString(),
               read: false,
             });
           }
         }
         for (const ord of sellerOrd) {
-          if (ord.status === "pending") {
+          if (ord.status === "pending" || ord.status === "cancelled") {
             candidates.push({
               id: `so:${ord.id}:${ord.status}`,
               kind: "order",
-              title: `नवीन ऑर्डर • ${ord.farmer_name}`,
+              title:
+                ord.status === "cancelled"
+                  ? `ऑर्डर रद्द • ${ord.farmer_name}`
+                  : `नवीन ऑर्डर • ${ord.farmer_name}`,
               body: `${ord.agro_shops?.shop_name || ord.order_code} • ₹${ord.total_amount}`,
               href: "/seller",
-              createdAt: ord.created_at || new Date().toISOString(),
+              createdAt: ord.updated_at || ord.created_at || new Date().toISOString(),
               read: false,
             });
           }
         }
         for (const bk of buyerBk) {
-          if (bk.status === "accepted" || bk.status === "done" || bk.status === "rejected") {
+          if (
+            bk.status === "accepted" ||
+            bk.status === "done" ||
+            bk.status === "rejected" ||
+            bk.status === "cancelled"
+          ) {
             candidates.push({
               id: `bb:${bk.id}:${bk.status}`,
               kind: "buyer_update",
@@ -890,7 +897,12 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
           }
         }
         for (const ord of buyerOrd) {
-          if (ord.status === "accepted" || ord.status === "delivered" || ord.status === "rejected") {
+          if (
+            ord.status === "accepted" ||
+            ord.status === "delivered" ||
+            ord.status === "rejected" ||
+            ord.status === "cancelled"
+          ) {
             candidates.push({
               id: `bo:${ord.id}:${ord.status}`,
               kind: "buyer_update",
@@ -903,18 +915,22 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
           }
         }
         for (const enq of buyerEnq) {
-          if (enq.status === "contacted" || enq.status === "resolved") {
+          if (enq.status === "contacted" || enq.status === "resolved" || enq.status === "closed") {
             candidates.push({
               id: `be:${enq.id}:${enq.status}`,
               kind: "buyer_update",
               title: `चौकशी अपडेट #${enq.enquiry_code}: ${enq.status.toUpperCase()}`,
               body: `${enq.target_name} ने प्रतिसाद दिला आहे.`,
               href: "/bookings",
-              createdAt: enq.created_at || new Date().toISOString(),
+              createdAt: enq.updated_at || enq.created_at || new Date().toISOString(),
               read: false,
             });
           }
         }
+
+        candidates.sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
 
         let seenIds: string[] = [];
         let pushedIds: string[] = [];
@@ -949,6 +965,9 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
             href: firstNew.href,
           });
           playAlertTone();
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("kisan-live-sync"));
+          }
         }
 
         if (
@@ -1113,6 +1132,7 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
       if (debounceTimer) window.clearTimeout(debounceTimer);
       debounceTimer = window.setTimeout(() => {
         triggerSync();
+        window.dispatchEvent(new CustomEvent("kisan-live-sync"));
       }, 250);
     };
 

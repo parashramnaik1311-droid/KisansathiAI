@@ -35,6 +35,8 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
     sendTestNotification,
     liveNotifications,
     markAllNotificationsRead,
+    isSeller,
+    setAppMode,
   } = useKisan();
 
   useEffect(() => {
@@ -126,14 +128,14 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
                 <p className="font-extrabold">
                   {notificationPermission === "granted"
                     ? "Live Alerts Enabled"
-                    : "Enable Instant Enquiry / Booking Alerts"}
+                    : "Enable Seller Hub & Buyer Alerts"}
                 </p>
                 <p className="text-[10.5px] text-gray-500">
                   {notificationPermission === "granted"
-                    ? "नवीन बुकिंग/चौकशी येताच तात्काळ नोटिफिकेशन मिळेल."
+                    ? "नवीन ऑर्डर, बुकिंग, चौकशी आणि अपडेट्स एकाच ठिकाणी तात्काळ मिळतील."
                     : notificationPermission === "denied"
                     ? "Browser settings मधून Notifications Allow करा."
-                    : "Allow दाबा म्हणजे नवीन ऑर्डर व चौकशी लगेच समजतील."}
+                    : "Allow दाबा म्हणजे Seller Hub व Buyer चे सर्व नोटिफिकेशन लगेच समजतील."}
                 </p>
               </div>
             </div>
@@ -168,11 +170,17 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
         <div className="space-y-2.5">
           {liveNotifications.map((item) => {
             const Icon = getLiveIcon(item.kind);
+            const isSellerAlert = item.kind !== "buyer_update";
             return (
               <Link
                 key={item.id}
                 href={item.href}
-                onClick={onClose}
+                onClick={() => {
+                  if (item.href === "/seller" && isSeller) {
+                    setAppMode("seller");
+                  }
+                  onClose();
+                }}
                 className="flex gap-3 rounded-2xl border border-[#CBE0C4] bg-[#F1F8E9] p-3.5 transition hover:brightness-95 dark:border-[#2E7D32]/60 dark:bg-[#102016]"
               >
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
@@ -180,9 +188,20 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="truncate text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
-                      {item.title}
-                    </p>
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span
+                        className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-extrabold ${
+                          isSellerAlert
+                            ? "bg-[#FDD835] text-[#142815]"
+                            : "bg-emerald-700 text-white dark:bg-emerald-500 dark:text-[#0B120E]"
+                        }`}
+                      >
+                        {isSellerAlert ? "Seller Hub" : "Order/Booking"}
+                      </span>
+                      <p className="truncate text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                        {item.title}
+                      </p>
+                    </div>
                     <span className="shrink-0 text-[10px] text-gray-500">
                       {new Date(item.createdAt).toLocaleTimeString([], {
                         hour: "2-digit",

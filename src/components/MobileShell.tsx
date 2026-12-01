@@ -202,7 +202,12 @@ export default function MobileShell({ children }: { children: React.ReactNode })
             </div>
             <Link
               href={toastAlert.href}
-              onClick={dismissToastAlert}
+              onClick={() => {
+                if (toastAlert.href === "/seller" && isSeller) {
+                  setAppMode("seller");
+                }
+                dismissToastAlert();
+              }}
               className="min-w-0 flex-1"
             >
               <p className="truncate text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">

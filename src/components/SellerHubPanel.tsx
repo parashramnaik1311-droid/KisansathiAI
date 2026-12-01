@@ -245,6 +245,14 @@ export default function SellerHubPanel({
     loadSellerData();
   }, [loadSellerData]);
 
+  useEffect(() => {
+    const onLiveSync = () => {
+      void loadSellerData();
+    };
+    window.addEventListener("kisan-live-sync", onLiveSync);
+    return () => window.removeEventListener("kisan-live-sync", onLiveSync);
+  }, [loadSellerData]);
+
   const updateBookingStatus = async (id: string, status: string) => {
     if (!accessToken) return;
     setBusyId(id);

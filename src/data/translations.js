@@ -3041,6 +3041,11 @@ const ORDER_CATALOG_KEYS = {
     latestOrderPrefix: "शेवटची ऑर्डर",
     paidOnlineTag: "ऑनलाइन पेड ✓",
     noSellerOrderPermissionHint: "विक्रेता ऑर्डर्स आणि बुकिंग व्यवस्थापित करण्यासाठी साइन इन करा.",
+    productListBtn: "प्रोडक्ट लिस्ट",
+    sellerProductCatalogHeading: "विक्रेता प्रोडक्ट कॅटलॉग (फोटो आणि दर)",
+    selectItemsToOrderHint: "ऑर्डर करण्यासाठी वस्तू निवडा (फोटो व किंमतीसह):",
+    proceedWithSelectedBtn: "निवडलेल्या वस्तू ऑर्डर करा →",
+    noCatalogProductsMsg: "या दुकानाने अजून ऑनलाइन प्रोडक्ट कॅटलॉग जोडलेला नाही. खाली नाव लिहून ऑर्डर करू शकता.",
   },
   en: {
     myOrdersLabel: "My Orders",
@@ -3148,6 +3153,11 @@ const ORDER_CATALOG_KEYS = {
     latestOrderPrefix: "Latest order",
     paidOnlineTag: "PAID ONLINE ✓",
     noSellerOrderPermissionHint: "Sign in to manage seller orders and bookings.",
+    productListBtn: "Product List",
+    sellerProductCatalogHeading: "Seller Product Catalog (Images & Prices)",
+    selectItemsToOrderHint: "Select items from Seller Catalog (with photo & price):",
+    proceedWithSelectedBtn: "Order Selected Items →",
+    noCatalogProductsMsg: "This shop has not published products in its catalog yet. Enter item details below to order.",
   },
   hi: {
     myOrdersLabel: "मेरे ऑर्डर",
@@ -3255,6 +3265,11 @@ const ORDER_CATALOG_KEYS = {
     latestOrderPrefix: "अंतिम ऑर्डर",
     paidOnlineTag: "ऑनलाइन पेड ✓",
     noSellerOrderPermissionHint: "विक्रेता ऑर्डर और बुकिंग प्रबंधित करने के लिए साइन इन करें।",
+    productListBtn: "प्रोडक्ट लिस्ट",
+    sellerProductCatalogHeading: "विक्रेता उत्पाद कैटलॉग (फोटो और कीमत)",
+    selectItemsToOrderHint: "ऑर्डर के लिए उत्पाद चुनें (फोटो व कीमत सहित):",
+    proceedWithSelectedBtn: "चुने हुए उत्पाद ऑर्डर करें →",
+    noCatalogProductsMsg: "इस दुकान ने अभी ऑनलाइन कैटलॉग नहीं जोड़ा है। नीचे सामान का नाम लिखकर ऑर्डर करें।",
   },
 };
 

@@ -244,6 +244,8 @@ export default function BookingsPage() {
   const [confirmedOrder, setConfirmedOrder] = useState<OrderRow | null>(null);
   const [checkoutStep, setCheckoutStep] = useState<"details" | "payment_choice" | "upi_qr">("details");
   const [upiQrDataUrl, setUpiQrDataUrl] = useState<string>("");
+  const [catalogModalShop, setCatalogModalShop] = useState<AgroShopRow | null>(null);
+  const [shopCatalogLoading, setShopCatalogLoading] = useState(false);
 
   // Unified Add Modal: Tractor / Drone / Harvester / Labor Crew / Krushi Seva Kendra
   const [listModalOpen, setListModalOpen] = useState(false);
@@ -546,7 +548,80 @@ export default function BookingsPage() {
     }
   };
 
-  const openShopCheckoutModal = (shop: AgroShopRow) => {
+  const refreshShopCatalogProducts = async (
+    shop: AgroShopRow,
+    target: "checkout" | "catalog"
+  ) => {
+    if (!shop?.id || shop.id.startsWith("osm-")) return;
+    setShopCatalogLoading(true);
+    try {
+      const res = await fetch(`/api/shop-products?shopId=${encodeURIComponent(shop.id)}`, {
+        cache: "no-store",
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && Array.isArray(json.shopProducts)) {
+        const mapped: ShopProductRow[] = json.shopProducts
+          .filter((sp: { products?: Record<string, unknown> }) => Boolean(sp?.products))
+          .map(
+            (sp: {
+              id: string;
+              price: number;
+              in_stock: boolean;
+              photo?: string;
+              products: {
+                name?: string;
+                technical_name?: string;
+                type?: string;
+                pack_size?: string;
+              };
+            }) => ({
+              id: sp.id,
+              name: String(sp.products.name || "Product"),
+              technical_name: String(sp.products.technical_name || ""),
+              type: String(sp.products.type || "chemical"),
+              pack_size: String(sp.products.pack_size || "1 Pack"),
+              price: Number(sp.price || 0),
+              in_stock: Boolean(sp.in_stock),
+              photo: sp.photo || "",
+            })
+          );
+
+        setShops((prev) =>
+          prev.map((s) => (s.id === shop.id ? { ...s, products: mapped } : s))
+        );
+        if (target === "checkout") {
+          setOrderShop((prev) => (prev && prev.id === shop.id ? { ...prev, products: mapped } : prev));
+        } else {
+          setCatalogModalShop((prev) =>
+            prev && prev.id === shop.id ? { ...prev, products: mapped } : prev
+          );
+        }
+        setShopCartQty((prev) => {
+          if (Object.keys(prev).length > 0) return prev;
+          const firstInStock = mapped.find((p) => p.in_stock);
+          return firstInStock ? { [firstInStock.id]: 1 } : {};
+        });
+      }
+    } finally {
+      setShopCatalogLoading(false);
+    }
+  };
+
+  const openProductListModal = (shop: AgroShopRow) => {
+    setCatalogModalShop(shop);
+    const initialQty: Record<string, number> = {};
+    const firstInStock = Array.isArray(shop.products)
+      ? shop.products.find((p) => p.in_stock)
+      : undefined;
+    if (firstInStock) initialQty[firstInStock.id] = 1;
+    setShopCartQty((prev) => (Object.keys(prev).length > 0 ? prev : initialQty));
+    void refreshShopCatalogProducts(shop, "catalog");
+  };
+
+  const openShopCheckoutModal = (
+    shop: AgroShopRow,
+    prefilledQty?: Record<string, number>
+  ) => {
     setOrderName(farmerName || "");
     setOrderPhone((prev) => prev || farmerPhone || "");
     setOrderVillage(location?.name || "");
@@ -555,12 +630,21 @@ export default function BookingsPage() {
     setOrderError(null);
     setCheckoutStep("details");
     setUpiQrDataUrl("");
-    const initialQty: Record<string, number> = {};
-    if (Array.isArray(shop.products) && shop.products.length > 0) {
-      initialQty[shop.products[0].id] = 1;
+    if (prefilledQty && Object.values(prefilledQty).some((q) => q > 0)) {
+      setShopCartQty(prefilledQty);
+    } else {
+      const initialQty: Record<string, number> = {};
+      const firstInStock = Array.isArray(shop.products)
+        ? shop.products.find((p) => p.in_stock) || shop.products[0]
+        : undefined;
+      if (firstInStock && firstInStock.in_stock) {
+        initialQty[firstInStock.id] = 1;
+      }
+      setShopCartQty(initialQty);
     }
-    setShopCartQty(initialQty);
+    setCatalogModalShop(null);
     setOrderShop(shop);
+    void refreshShopCatalogProducts(shop, "checkout");
   };
 
   const getCheckoutAmounts = () => {
@@ -1434,23 +1518,34 @@ export default function BookingsPage() {
                     )}
 
                     {Array.isArray(shop.products) && shop.products.length > 0 && (
-                      <div className="mt-2 flex flex-wrap gap-1.5">
+                      <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1 no-scrollbar">
                         {shop.products.slice(0, 6).map((prod) => (
-                          <span
+                          <button
                             key={prod.id}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#DCE8D8] bg-[#F5F7F5] px-2 py-0.5 text-[10px] font-bold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
+                            type="button"
+                            onClick={() => openProductListModal(shop)}
+                            className="flex shrink-0 items-center gap-2 rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] p-1.5 pr-2.5 text-left transition hover:border-[#8BC34A] dark:border-[#26382E] dark:bg-[#0B120E]"
                           >
                             {prod.photo ? (
                               <img
                                 src={prod.photo}
                                 alt={prod.name}
-                                className="h-4 w-4 rounded object-cover"
+                                className="h-9 w-9 shrink-0 rounded-lg object-cover"
                               />
                             ) : (
-                              <span>💊</span>
+                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#E8F5E9] text-[#1B5E20] dark:bg-[#16221B] dark:text-[#8BC34A]">
+                                <Package className="h-4 w-4" />
+                              </div>
                             )}
-                            {prod.name} • ₹{prod.price}/{prod.pack_size}
-                          </span>
+                            <div className="min-w-0">
+                              <p className="max-w-[120px] truncate text-[10.5px] font-extrabold text-[#142815] dark:text-[#F1F5F2]">
+                                {prod.name}
+                              </p>
+                              <p className="text-[10px] font-bold text-[#1B5E20] dark:text-[#8BC34A]">
+                                ₹{prod.price} / {prod.pack_size}
+                              </p>
+                            </div>
+                          </button>
                         ))}
                       </div>
                     )}
@@ -1506,21 +1601,31 @@ export default function BookingsPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-4 py-2.5 text-white dark:from-[#0F2A1B] dark:to-[#1F5638]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-3.5 py-2.5 text-white dark:from-[#0F2A1B] dark:to-[#1F5638]">
                     <div>
                       <span className="text-[10px] text-[#DCEDC8]">
                         {shop.products?.length || 0} Products
                       </span>
                       <p className="text-xs font-extrabold">{t.shopDeliveryTag || "Online Order"}</p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => openShopCheckoutModal(shop)}
-                      className="inline-flex items-center gap-1 rounded-full bg-white px-4 py-1.5 text-xs font-extrabold text-[#114C22] shadow-sm transition hover:bg-[#E8F5E9]"
-                    >
-                      <ShoppingBag className="h-3.5 w-3.5" />
-                      {t.orderOnlineBtn}
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openProductListModal(shop)}
+                        className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-[11px] font-extrabold text-white backdrop-blur-sm transition hover:bg-white/25"
+                      >
+                        <Package className="h-3.5 w-3.5 text-[#FDD835]" />
+                        {t.productListBtn}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openShopCheckoutModal(shop)}
+                        className="inline-flex items-center gap-1 rounded-full bg-white px-3.5 py-1.5 text-xs font-extrabold text-[#114C22] shadow-sm transition hover:bg-[#E8F5E9]"
+                      >
+                        <ShoppingBag className="h-3.5 w-3.5" />
+                        {t.orderOnlineBtn}
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -2345,6 +2450,141 @@ export default function BookingsPage() {
         </div>
       )}
 
+      {/* SELLER PRODUCT LIST / CATALOG MODAL (With Images, Prices & Stock) */}
+      {catalogModalShop && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center">
+          <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-white p-5 text-[#142815] shadow-2xl dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] sm:rounded-[28px]">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                  <Package className="h-3 w-3" />
+                  {t.productListBtn}
+                </span>
+                <h3 className="mt-1 truncate text-base font-extrabold">
+                  {catalogModalShop.shop_name}
+                </h3>
+                <p className="text-xs text-gray-500">
+                  {t.sellerProductCatalogHeading} • {catalogModalShop.village}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCatalogModalShop(null)}
+                className="rounded-full bg-gray-100 p-1.5 text-gray-600 dark:bg-[#0B120E] dark:text-gray-300"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-2.5">
+              {shopCatalogLoading && (!catalogModalShop.products || catalogModalShop.products.length === 0) ? (
+                <div className="flex items-center justify-center gap-2 py-8 text-xs font-bold text-gray-500">
+                  <Loader2 className="h-4 w-4 animate-spin text-[#1B5E20]" />
+                  <span>{t.loadingProvidersLabel}</span>
+                </div>
+              ) : !catalogModalShop.products || catalogModalShop.products.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-[#CBE0C4] bg-[#F8FCF6] p-5 text-center text-xs font-semibold text-gray-500 dark:border-[#26382E] dark:bg-[#0B120E]">
+                  {t.noCatalogProductsMsg}
+                </div>
+              ) : (
+                catalogModalShop.products.map((prod) => {
+                  const qty = shopCartQty[prod.id] || 0;
+                  return (
+                    <div
+                      key={prod.id}
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-[#DCE8D8] bg-[#F8FCF6] p-2.5 text-xs dark:border-[#26382E] dark:bg-[#0B120E]"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        {prod.photo ? (
+                          <img
+                            src={prod.photo}
+                            alt={prod.name}
+                            className="h-16 w-16 shrink-0 rounded-xl border border-[#DCE8D8] object-cover dark:border-[#26382E]"
+                          />
+                        ) : (
+                          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-[#E8F5E9] text-[#1B5E20] dark:bg-[#16221B] dark:text-[#8BC34A]">
+                            <Package className="h-6 w-6" />
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-extrabold">{prod.name}</p>
+                          {prod.technical_name && (
+                            <p className="truncate text-[10.5px] font-semibold text-gray-500">
+                              {prod.technical_name}
+                            </p>
+                          )}
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                            <span className="font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                              ₹{prod.price} / {prod.pack_size}
+                            </span>
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[9.5px] font-extrabold ${
+                                prod.in_stock
+                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                  : "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+                              }`}
+                            >
+                              {prod.in_stock ? t.inStockBadge : t.outOfStockBadge}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {prod.in_stock && (
+                        <div className="flex shrink-0 items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setShopCartQty((prev) => ({
+                                ...prev,
+                                [prod.id]: Math.max(0, (prev[prod.id] || 0) - 1),
+                              }))
+                            }
+                            className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#DCE8D8] bg-white font-extrabold dark:border-[#26382E] dark:bg-[#16221B]"
+                          >
+                            <Minus className="h-3.5 w-3.5" />
+                          </button>
+                          <span className="w-6 text-center font-extrabold">{qty}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setShopCartQty((prev) => ({
+                                ...prev,
+                                [prod.id]: (prev[prod.id] || 0) + 1,
+                              }))
+                            }
+                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#1B5E20] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="mt-4 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setCatalogModalShop(null)}
+                className="flex-1 rounded-2xl border border-[#DCE8D8] py-3 text-xs font-extrabold dark:border-[#26382E]"
+              >
+                {t.goBackBtn}
+              </button>
+              <button
+                type="button"
+                onClick={() => openShopCheckoutModal(catalogModalShop, shopCartQty)}
+                className="flex-[2] rounded-2xl bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 text-xs font-extrabold text-white shadow-card"
+              >
+                {t.proceedWithSelectedBtn}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* BUYER ONLINE AGRO SHOP CHECKOUT MODAL */}
       {orderShop && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center">
@@ -2372,62 +2612,100 @@ export default function BookingsPage() {
             </div>
 
             <div className="mt-4 space-y-3">
-              {Array.isArray(orderShop.products) && orderShop.products.length > 0 && (
-                <div className="space-y-2">
-                  {orderShop.products.map((prod) => {
-                    const qty = shopCartQty[prod.id] || 0;
-                    return (
-                      <div
-                        key={prod.id}
-                        className="flex items-center justify-between gap-2 rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] p-2.5 text-xs dark:border-[#26382E] dark:bg-[#0B120E]"
-                      >
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          {prod.photo && (
-                            <img
-                              src={prod.photo}
-                              alt={prod.name}
-                              className="h-10 w-10 shrink-0 rounded-xl object-cover"
-                            />
-                          )}
-                          <div className="min-w-0">
-                            <p className="truncate font-extrabold">{prod.name}</p>
-                            <p className="text-[10.5px] text-gray-500">
-                              ₹{prod.price} / {prod.pack_size}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setShopCartQty((prev) => ({
-                                ...prev,
-                                [prod.id]: Math.max(0, (prev[prod.id] || 0) - 1),
-                              }))
-                            }
-                            className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#DCE8D8] bg-white font-extrabold dark:border-[#26382E] dark:bg-[#16221B]"
-                          >
-                            <Minus className="h-3.5 w-3.5" />
-                          </button>
-                          <span className="w-6 text-center font-extrabold">{qty}</span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setShopCartQty((prev) => ({
-                                ...prev,
-                                [prod.id]: (prev[prod.id] || 0) + 1,
-                              }))
-                            }
-                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#1B5E20] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
+              {/* Seller Product Catalog List with Images & Prices */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="flex items-center gap-1.5 text-[11px] font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                    <Package className="h-3.5 w-3.5" />
+                    {t.selectItemsToOrderHint}
+                  </p>
+                  {shopCatalogLoading && (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#1B5E20]" />
+                  )}
                 </div>
-              )}
+                {Array.isArray(orderShop.products) && orderShop.products.length > 0 ? (
+                  <div className="max-h-60 space-y-2 overflow-y-auto pr-0.5">
+                    {orderShop.products.map((prod) => {
+                      const qty = shopCartQty[prod.id] || 0;
+                      return (
+                        <div
+                          key={prod.id}
+                          className={`flex items-center justify-between gap-2.5 rounded-2xl border p-2.5 text-xs ${
+                            qty > 0
+                              ? "border-[#2E7D32] bg-[#E8F5E9]/70 dark:border-[#8BC34A] dark:bg-[#102016]"
+                              : "border-[#DCE8D8] bg-[#F5F7F5] dark:border-[#26382E] dark:bg-[#0B120E]"
+                          }`}
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            {prod.photo ? (
+                              <img
+                                src={prod.photo}
+                                alt={prod.name}
+                                className="h-14 w-14 shrink-0 rounded-xl border border-[#DCE8D8] object-cover dark:border-[#26382E]"
+                              />
+                            ) : (
+                              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#E8F5E9] text-[#1B5E20] dark:bg-[#16221B] dark:text-[#8BC34A]">
+                                <Package className="h-5 w-5" />
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <p className="truncate font-extrabold">{prod.name}</p>
+                              {prod.technical_name && (
+                                <p className="truncate text-[10px] font-semibold text-gray-500">
+                                  {prod.technical_name}
+                                </p>
+                              )}
+                              <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                                <span className="font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                                  ₹{prod.price} / {prod.pack_size}
+                                </span>
+                                {!prod.in_stock && (
+                                  <span className="rounded-full bg-rose-100 px-1.5 py-0.5 text-[9px] font-extrabold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
+                                    {t.outOfStockBadge}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                          {prod.in_stock && (
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setShopCartQty((prev) => ({
+                                    ...prev,
+                                    [prod.id]: Math.max(0, (prev[prod.id] || 0) - 1),
+                                  }))
+                                }
+                                className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#DCE8D8] bg-white font-extrabold dark:border-[#26382E] dark:bg-[#16221B]"
+                              >
+                                <Minus className="h-3.5 w-3.5" />
+                              </button>
+                              <span className="w-6 text-center font-extrabold">{qty}</span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setShopCartQty((prev) => ({
+                                    ...prev,
+                                    [prod.id]: (prev[prod.id] || 0) + 1,
+                                  }))
+                                }
+                                className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#1B5E20] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : !shopCatalogLoading ? (
+                  <p className="rounded-xl border border-dashed border-[#CBE0C4] bg-[#F8FCF6] p-3 text-[11px] font-semibold text-gray-500 dark:border-[#26382E] dark:bg-[#0B120E]">
+                    {t.noCatalogProductsMsg}
+                  </p>
+                ) : null}
+              </div>
 
               <div>
                 <label className="text-xs font-bold">

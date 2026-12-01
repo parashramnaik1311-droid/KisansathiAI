@@ -3,7 +3,6 @@
 import React, { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import {
-  Bell,
   MapPin,
   Search,
   ScanLine,
@@ -24,7 +23,6 @@ import { useKisan } from "@/context/KisanContext";
 import { FEATURED_CROPS } from "@/data/crops";
 import { getIrrigationAdvice, getWeatherCondition } from "@/lib/weatherUtils";
 import LocationModal from "@/components/LocationModal";
-import NotificationModal from "@/components/NotificationModal";
 import SafePhoto from "@/components/SafePhoto";
 import SellerHubPanel from "@/components/SellerHubPanel";
 
@@ -57,7 +55,6 @@ export default function HomePage() {
     isSeller,
     appMode,
     setAppMode,
-    unreadNotificationCount,
     notificationPermission,
     requestNotificationPermission,
   } = useKisan();
@@ -65,7 +62,6 @@ export default function HomePage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [cropCatFilter, setCropCatFilter] = useState("all");
   const [locModalOpen, setLocModalOpen] = useState(false);
-  const [notifModalOpen, setNotifModalOpen] = useState(false);
   const [selectedCrop, setSelectedCrop] = useState<(typeof FEATURED_CROPS)[number] | null>(
     null
   );
@@ -182,18 +178,6 @@ export default function HomePage() {
                 <ShoppingBag className="h-3.5 w-3.5" />
                 {t.switchToBuyerLabel}
               </button>
-              <button
-                onClick={() => setNotifModalOpen(true)}
-                aria-label="Notifications"
-                className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#14532D] shadow-sm transition hover:bg-[#E8F5E9] active:scale-95 dark:bg-[#16221B] dark:text-[#8BC34A]"
-              >
-                <Bell className="h-4 w-4" />
-                {unreadNotificationCount > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-extrabold text-white">
-                    {unreadNotificationCount > 9 ? "9+" : unreadNotificationCount}
-                  </span>
-                )}
-              </button>
             </div>
           </div>
         </header>
@@ -254,7 +238,6 @@ export default function HomePage() {
         </div>
 
         <LocationModal open={locModalOpen} onClose={() => setLocModalOpen(false)} />
-        <NotificationModal open={notifModalOpen} onClose={() => setNotifModalOpen(false)} />
       </div>
     );
   }
@@ -279,8 +262,8 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {isSeller && (
+          {isSeller && (
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setAppMode("seller")}
@@ -289,20 +272,8 @@ export default function HomePage() {
                 <Store className="h-3.5 w-3.5" />
                 Seller Hub
               </button>
-            )}
-            <button
-              onClick={() => setNotifModalOpen(true)}
-              aria-label="Notifications"
-              className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#14532D] shadow-sm transition hover:bg-[#E8F5E9] active:scale-95 dark:bg-[#16221B] dark:text-[#8BC34A]"
-            >
-              <Bell className="h-4 w-4" />
-              {unreadNotificationCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-extrabold text-white">
-                  {unreadNotificationCount > 9 ? "9+" : unreadNotificationCount}
-                </span>
-              )}
-            </button>
-          </div>
+            </div>
+          )}
         </div>
       </header>
 
@@ -713,7 +684,6 @@ export default function HomePage() {
       )}
 
       <LocationModal open={locModalOpen} onClose={() => setLocModalOpen(false)} />
-      <NotificationModal open={notifModalOpen} onClose={() => setNotifModalOpen(false)} />
     </div>
   );
 }

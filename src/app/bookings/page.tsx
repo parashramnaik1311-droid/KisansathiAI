@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
+import QRCode from "qrcode";
 import {
   MapPin,
   CheckCircle2,
@@ -23,6 +25,9 @@ import {
   Truck,
   KeyRound,
   Radio,
+  QrCode,
+  Banknote,
+  Package,
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import { BOOKING_CATEGORIES } from "@/data/bookings";
@@ -237,6 +242,8 @@ export default function BookingsPage() {
   const [orderBusy, setOrderBusy] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<OrderRow | null>(null);
+  const [checkoutStep, setCheckoutStep] = useState<"details" | "payment_choice" | "upi_qr">("details");
+  const [upiQrDataUrl, setUpiQrDataUrl] = useState<string>("");
 
   // Unified Add Modal: Tractor / Drone / Harvester / Labor Crew / Krushi Seva Kendra
   const [listModalOpen, setListModalOpen] = useState(false);
@@ -546,6 +553,8 @@ export default function BookingsPage() {
     setCustomOrderNote("");
     setOrderDeliveryMode("delivery");
     setOrderError(null);
+    setCheckoutStep("details");
+    setUpiQrDataUrl("");
     const initialQty: Record<string, number> = {};
     if (Array.isArray(shop.products) && shop.products.length > 0) {
       initialQty[shop.products[0].id] = 1;
@@ -554,18 +563,38 @@ export default function BookingsPage() {
     setOrderShop(shop);
   };
 
-  const handleConfirmShopOrder = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const getCheckoutAmounts = () => {
+    if (!orderShop) {
+      return { itemsSubtotal: 0, distKm: 1, deliveryFee: 0, grandTotal: 0 };
+    }
+    const itemsSubtotal = (orderShop.products || []).reduce(
+      (sum, p) => sum + (shopCartQty[p.id] || 0) * Number(p.price || 0),
+      0
+    );
+    const distKm =
+      typeof orderShop.distanceKm === "number" && orderShop.distanceKm > 0
+        ? orderShop.distanceKm
+        : 1;
+    const deliveryFee =
+      orderDeliveryMode === "delivery"
+        ? distKm <= 1
+          ? 20
+          : Math.max(20, Math.round(distKm * 20))
+        : 0;
+    return {
+      itemsSubtotal,
+      distKm,
+      deliveryFee,
+      grandTotal: itemsSubtotal + deliveryFee,
+    };
+  };
+
+  const submitOrderWithPayment = async (
+    paymentMethod: "cod" | "upi_qr",
+    paymentCollected: boolean
+  ) => {
     if (!orderShop) return;
     const cleanPhone = orderPhone.replace(/\D/g, "");
-    if (cleanPhone.length < 10) {
-      setOrderError(t.invalidMobileMsg);
-      return;
-    }
-    if (!orderVillage.trim()) {
-      setOrderError(t.onboardingLocationReq);
-      return;
-    }
     const chosenItems = (orderShop.products || [])
       .filter((p) => (shopCartQty[p.id] || 0) > 0)
       .map((p) => ({
@@ -576,11 +605,6 @@ export default function BookingsPage() {
         quantity: shopCartQty[p.id],
         price: Number(p.price),
       }));
-
-    if (chosenItems.length === 0 && !customOrderNote.trim()) {
-      setOrderError("Select at least one item or enter your order requirement.");
-      return;
-    }
 
     const finalItems =
       chosenItems.length > 0
@@ -614,6 +638,8 @@ export default function BookingsPage() {
           buyer_lat: location?.lat ?? undefined,
           buyer_lng: location?.lon ?? undefined,
           distance_km: orderShop.distanceKm ?? 1,
+          payment_method: paymentMethod,
+          payment_collected: paymentCollected,
         }),
       });
       const json = await res.json();
@@ -626,12 +652,56 @@ export default function BookingsPage() {
         return next;
       });
       setOrderShop(null);
+      setCheckoutStep("details");
+      setUpiQrDataUrl("");
       setConfirmedOrder(json.order);
       void triggerNotificationSync();
     } catch (err) {
       setOrderError(err instanceof Error ? err.message : "Failed to place order");
     } finally {
       setOrderBusy(false);
+    }
+  };
+
+  const handleConfirmShopOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!orderShop) return;
+    const cleanPhone = orderPhone.replace(/\D/g, "");
+    if (cleanPhone.length < 10) {
+      setOrderError(t.invalidMobileMsg);
+      return;
+    }
+    if (!orderVillage.trim()) {
+      setOrderError(t.onboardingLocationReq);
+      return;
+    }
+    const chosenItems = (orderShop.products || []).filter((p) => (shopCartQty[p.id] || 0) > 0);
+    if (chosenItems.length === 0 && !customOrderNote.trim()) {
+      setOrderError("Select at least one item or enter your order requirement.");
+      return;
+    }
+    setOrderError(null);
+    setCheckoutStep("payment_choice");
+  };
+
+  const handleSelectPayNowQr = async () => {
+    if (!orderShop) return;
+    const { grandTotal } = getCheckoutAmounts();
+    const payable = Math.max(1, grandTotal);
+    const upiUri = `upi://pay?pa=mekisan.pay@okaxis&pn=${encodeURIComponent(
+      orderShop.shop_name || "MeKisan Shop"
+    )}&am=${payable}&cu=INR&tn=${encodeURIComponent("MeKisan Prepaid Order")}`;
+    try {
+      const dataUrl = await QRCode.toDataURL(upiUri, {
+        width: 240,
+        margin: 2,
+        color: { dark: "#14532D", light: "#FFFFFF" },
+      });
+      setUpiQrDataUrl(dataUrl);
+      setCheckoutStep("upi_qr");
+      setOrderError(null);
+    } catch {
+      setOrderError("UPI QR तयार करताना त्रुटी आली. कृपया पुन्हा प्रयत्न करा.");
     }
   };
 
@@ -694,6 +764,16 @@ export default function BookingsPage() {
       const lngNum = Number(pLng || location?.lon);
 
       if (pType === "agro") {
+        const invalidZeroPrice = shopItems.find(
+          (item) =>
+            (item.product_id || (item.name.trim() && item.technical_name.trim())) &&
+            (!Number.isFinite(Number(item.price)) || Number(item.price) <= 0)
+        );
+        if (invalidZeroPrice) {
+          throw new Error(
+            "किंमतीशिवाय कोणतेही प्रोडक्ट लिस्ट होणार नाही. कृपया सर्व प्रोडक्ट्सची किंमत (₹ > 0) भरा."
+          );
+        }
         const preparedProducts = shopItems
           .filter(
             (item) =>
@@ -718,6 +798,10 @@ export default function BookingsPage() {
               photo: item.photo || "",
             };
           });
+
+        if (preparedProducts.length === 0) {
+          throw new Error("दुकान लिस्ट करण्यासाठी किमान एक प्रोडक्ट किंमत (₹ > 0) सह जोडा.");
+        }
 
         const res = await fetch("/api/shops", {
           method: "POST",
@@ -922,6 +1006,7 @@ export default function BookingsPage() {
                   <p className="text-[11px] font-semibold text-gray-600 dark:text-gray-300">
                     {confirmedOrder.agro_shops?.shop_name} • {confirmedOrder.delivery_mode} • ₹
                     {confirmedOrder.total_amount}
+                    {confirmedOrder.payment_collected ? " • PAID (UPI QR) ✓" : " • Cash on Delivery"}
                   </p>
                   {confirmedOrder.delivery_mode === "delivery" && confirmedOrder.delivery_otp && (
                     <p className="mt-1 inline-flex items-center gap-1 rounded-lg bg-[#E8F5E9] px-2 py-0.5 text-[11px] font-extrabold text-[#14532D] dark:bg-[#0B120E] dark:text-[#A5D6A7]">
@@ -929,6 +1014,15 @@ export default function BookingsPage() {
                       Delivery OTP: {confirmedOrder.delivery_otp} (पार्टनर आल्यावर द्या)
                     </p>
                   )}
+                  <div className="mt-2">
+                    <Link
+                      href="/orders"
+                      className="inline-flex items-center gap-1 rounded-xl bg-[#1B5E20] px-3 py-1.5 text-[11px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                    >
+                      <Package className="h-3.5 w-3.5" />
+                      My Orders मध्ये लाइव्ह ट्रॅक करा →
+                    </Link>
+                  </div>
                 </div>
               </div>
               <button
@@ -1068,175 +1162,29 @@ export default function BookingsPage() {
           </div>
         )}
 
-        {/* Active Medicine Orders (Zomato-style Live Order Tracking) */}
+        {/* My Orders Link Banner (Full Order Tracking & Cancellation moved to /orders) */}
         {myOrders.length > 0 && (
-          <div className="rounded-[22px] border border-[#A5D6A7] bg-[#E8F5E9]/70 p-3.5 dark:border-[#26382E] dark:bg-[#16221B]">
-            <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
-              <Truck className="h-4 w-4" />
-              {t.medOrdersHeading} ({myOrders.length})
-            </p>
-            <div className="mt-2.5 space-y-2.5">
-              {myOrders.map((ord) => {
-                const isDelivery = ord.delivery_mode === "delivery";
-                const isTerminalFail = ord.status === "rejected" || ord.status === "cancelled";
-                const ds = ord.delivery_status;
-                const stepIdx =
-                  ord.status === "delivered" || ds === "delivered"
-                    ? 4
-                    : ds === "picked_up" || ds === "out_for_delivery"
-                    ? 3
-                    : ds === "assigned"
-                    ? 2
-                    : ord.status === "accepted"
-                    ? 1
-                    : 0;
-                const zomatoSteps = [
-                  "Order Sent",
-                  "Shop Accepted",
-                  "Partner Assigned",
-                  "On the Way",
-                  "Delivered",
-                ];
-                const partnerPhone10 = ord.delivery_partner?.phone
-                  ? ord.delivery_partner.phone.replace(/\D/g, "").slice(-10)
-                  : "";
-                const hasLiveCoords =
-                  typeof ord.partner_lat === "number" && typeof ord.partner_lng === "number";
-
-                return (
-                  <div
-                    key={ord.id}
-                    className="rounded-2xl border border-[#DCE8D8] bg-white p-3 text-xs shadow-sm dark:border-[#26382E] dark:bg-[#0B120E]"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="truncate font-extrabold text-[#142815] dark:text-[#F1F5F2]">
-                          {ord.order_code} • {ord.agro_shops?.shop_name || t.agroShopOption}
-                        </p>
-                        <p className="text-[10.5px] text-gray-500">
-                          ₹{ord.total_amount} • {ord.delivery_mode.toUpperCase()}
-                          {ord.payment_collected ? " • PAID ✓" : ""}
-                        </p>
-                      </div>
-                      <span
-                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${
-                          isTerminalFail
-                            ? "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
-                            : stepIdx === 4
-                            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                            : "bg-[#E8F5E9] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]"
-                        }`}
-                      >
-                        {isTerminalFail
-                          ? ord.status
-                          : isDelivery
-                          ? zomatoSteps[stepIdx]
-                          : ord.status}
-                      </span>
-                    </div>
-
-                    {/* Zomato 5-step Live Progress Bar for Delivery Orders */}
-                    {isDelivery && !isTerminalFail && (
-                      <div className="mt-2.5">
-                        <div className="grid grid-cols-5 gap-1">
-                          {zomatoSteps.map((label, i) => (
-                            <div key={label} className="text-center">
-                              <div
-                                className={`h-1.5 rounded-full transition-all ${
-                                  i <= stepIdx
-                                    ? "bg-[#1B5E20] dark:bg-[#8BC34A]"
-                                    : "bg-gray-200 dark:bg-[#26382E]"
-                                }`}
-                              />
-                              <p
-                                className={`mt-1 truncate text-[8.5px] font-bold ${
-                                  i <= stepIdx
-                                    ? "text-[#1B5E20] dark:text-[#8BC34A]"
-                                    : "text-gray-400"
-                                }`}
-                              >
-                                {label}
-                              </p>
-                            </div>
-                          ))}
-                        </div>
-
-                        {/* Live Delivery Partner Details + OTP */}
-                        {ord.status === "accepted" && !ord.delivery_partner && (
-                          <p className="mt-2 flex items-center gap-1.5 rounded-xl bg-[#F8FCF6] px-2.5 py-1.5 text-[10.5px] font-bold text-[#1B5E20] dark:bg-[#16221B] dark:text-[#A5D6A7]">
-                            <Radio className="h-3.5 w-3.5 shrink-0 animate-pulse" />
-                            दुकानदाराने ऑर्डर स्वीकारली — जवळचा डिलिव्हरी पार्टनर जोडला जात आहे...
-                          </p>
-                        )}
-
-                        {ord.delivery_partner && (
-                          <div className="mt-2 rounded-xl border border-[#CBE0C4] bg-[#F1F8E9]/80 p-2.5 dark:border-[#2E7D32]/50 dark:bg-[#102016]">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="min-w-0">
-                                <p className="flex items-center gap-1 font-extrabold text-[#14532D] dark:text-[#A5D6A7]">
-                                  <Truck className="h-3.5 w-3.5 shrink-0" />
-                                  <span className="truncate">
-                                    {ord.delivery_partner.full_name} •{" "}
-                                    {ord.delivery_partner.vehicle_type.toUpperCase()} (
-                                    {ord.delivery_partner.vehicle_number})
-                                  </span>
-                                </p>
-                                <p className="text-[10px] font-bold text-gray-600 dark:text-gray-300">
-                                  {ds === "assigned"
-                                    ? "पार्टनर दुकानातून ऑर्डर घेण्यासाठी निघाले आहेत"
-                                    : ds === "picked_up"
-                                    ? "पार्टनरने दुकानातून ऑर्डर उचलली आहे"
-                                    : ds === "out_for_delivery"
-                                    ? "पार्टनर तुमच्या लोकेशनकडे येत आहेत!"
-                                    : ds === "delivered" || ord.status === "delivered"
-                                    ? "ऑर्डर सुरक्षित पोहोचवली ✓"
-                                    : "डिलिव्हरी पार्टनर अ‍ॅक्टिव्ह"}
-                                </p>
-                              </div>
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                {partnerPhone10 && (
-                                  <a
-                                    href={`tel:+91${partnerPhone10}`}
-                                    className="inline-flex items-center gap-1 rounded-lg bg-[#1B5E20] px-2 py-1 text-[10px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
-                                  >
-                                    <Phone className="h-3 w-3" />
-                                    Call
-                                  </a>
-                                )}
-                                {hasLiveCoords && stepIdx < 4 && (
-                                  <a
-                                    href={`https://www.google.com/maps?q=${ord.partner_lat},${ord.partner_lng}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1 rounded-lg border border-[#1B5E20] bg-white px-2 py-1 text-[10px] font-extrabold text-[#1B5E20] dark:bg-[#0B120E] dark:text-[#8BC34A]"
-                                  >
-                                    <Navigation className="h-3 w-3" />
-                                    Live Map
-                                  </a>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        )}
-
-                        {ord.delivery_otp && stepIdx < 4 && (
-                          <div className="mt-2 flex items-center justify-between rounded-xl border border-dashed border-[#8BC34A] bg-[#F8FCF6] px-2.5 py-1.5 text-[10.5px] dark:bg-[#16221B]">
-                            <span className="flex items-center gap-1 font-bold text-[#142815] dark:text-gray-200">
-                              <KeyRound className="h-3.5 w-3.5 text-[#1B5E20] dark:text-[#8BC34A]" />
-                              डिलिव्हरी पार्टनर आल्यावर हा OTP सांगा:
-                            </span>
-                            <span className="rounded-lg bg-[#1B5E20] px-2 py-0.5 text-xs font-extrabold tracking-widest text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
-                              {ord.delivery_otp}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+          <Link
+            href="/orders"
+            className="flex items-center justify-between gap-3 rounded-[22px] border border-[#A5D6A7] bg-[#E8F5E9]/85 p-3.5 text-xs shadow-sm transition hover:bg-[#E8F5E9] dark:border-[#2E7D32]/50 dark:bg-[#16221B]"
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
+                <Package className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="truncate font-extrabold text-[#14532D] dark:text-[#A5D6A7]">
+                  {t.medOrdersHeading} ({myOrders.length}) — My Orders
+                </p>
+                <p className="truncate text-[10.5px] font-semibold text-gray-600 dark:text-gray-300">
+                  शेवटची ऑर्डर: {myOrders[0].order_code} • ₹{myOrders[0].total_amount} • लाईव्ह ट्रॅकिंग व रद्द करा →
+                </p>
+              </div>
             </div>
-          </div>
+            <span className="shrink-0 rounded-xl bg-[#1B5E20] px-3 py-1.5 text-[11px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
+              पहा →
+            </span>
+          </Link>
         )}
 
         {/* Sent Buyer Enquiries */}
@@ -2549,24 +2497,10 @@ export default function BookingsPage() {
               />
 
               {(() => {
-                const itemsSubtotal = (orderShop.products || []).reduce(
-                  (sum, p) => sum + (shopCartQty[p.id] || 0) * Number(p.price || 0),
-                  0
-                );
-                const distKm =
-                  typeof orderShop.distanceKm === "number" && orderShop.distanceKm > 0
-                    ? orderShop.distanceKm
-                    : 1;
-                const deliveryFee =
-                  orderDeliveryMode === "delivery"
-                    ? distKm <= 1
-                      ? 20
-                      : Math.max(20, Math.round(distKm * 20))
-                    : 0;
-                const grandTotal = itemsSubtotal + deliveryFee;
+                const { itemsSubtotal, distKm, deliveryFee, grandTotal } = getCheckoutAmounts();
 
                 return (
-                  <div className="space-y-1.5 rounded-2xl bg-[#E8F5E9] px-3.5 py-2.5 text-xs dark:border dark:border-[#26382E] dark:bg-[#0B120E]">
+                  <div className="space-y-2 rounded-2xl bg-[#E8F5E9] px-3.5 py-2.5 text-xs dark:border dark:border-[#26382E] dark:bg-[#0B120E]">
                     <div className="flex items-center justify-between text-gray-600 dark:text-gray-300">
                       <span>वस्तू रक्कम (Subtotal)</span>
                       <span className="font-bold">₹{itemsSubtotal}</span>
@@ -2597,13 +2531,86 @@ export default function BookingsPage() {
                 </p>
               )}
 
-              <button
-                type="submit"
-                disabled={orderBusy}
-                className="w-full rounded-2xl bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 text-xs font-extrabold text-white shadow-card transition active:scale-[0.99] disabled:opacity-60"
-              >
-                {orderBusy ? t.savingLabel : t.placeShopOrderBtn}
-              </button>
+              {checkoutStep === "details" && (
+                <button
+                  type="submit"
+                  disabled={orderBusy}
+                  className="w-full rounded-2xl bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 text-xs font-extrabold text-white shadow-card transition active:scale-[0.99] disabled:opacity-60"
+                >
+                  {orderBusy ? t.savingLabel : t.placeShopOrderBtn}
+                </button>
+              )}
+
+              {checkoutStep === "payment_choice" && (
+                <div className="space-y-2 rounded-2xl border border-[#8BC34A] bg-[#F8FCF6] p-3 dark:border-[#2E7D32] dark:bg-[#0B120E]">
+                  <p className="text-[11px] font-extrabold text-[#14532D] dark:text-[#A5D6A7]">
+                    पेमेंट पर्याय निवडा (₹{getCheckoutAmounts().grandTotal}):
+                  </p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      disabled={orderBusy}
+                      onClick={() => void handleSelectPayNowQr()}
+                      className="flex items-center justify-center gap-1.5 rounded-xl bg-[#1B5E20] px-3 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#14532D] disabled:opacity-60 dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                    >
+                      <QrCode className="h-4 w-4" />
+                      Pay Amount (UPI QR)
+                    </button>
+                    <button
+                      type="button"
+                      disabled={orderBusy}
+                      onClick={() => void submitOrderWithPayment("cod", false)}
+                      className="flex items-center justify-center gap-1.5 rounded-xl border border-[#1B5E20] bg-white px-3 py-2.5 text-xs font-extrabold text-[#1B5E20] transition hover:bg-[#E8F5E9] disabled:opacity-60 dark:border-[#8BC34A] dark:bg-[#16221B] dark:text-[#8BC34A]"
+                    >
+                      <Banknote className="h-4 w-4" />
+                      {orderBusy ? "Order होत आहे..." : "Cash on Delivery"}
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCheckoutStep("details")}
+                    className="w-full pt-1 text-center text-[10.5px] font-bold text-gray-500 hover:underline"
+                  >
+                    ← ऑर्डर तपशील बदला
+                  </button>
+                </div>
+              )}
+
+              {checkoutStep === "upi_qr" && (
+                <div className="space-y-2.5 rounded-2xl border-2 border-[#8BC34A] bg-white p-3.5 text-center dark:border-[#2E7D32] dark:bg-[#0B120E]">
+                  <p className="text-xs font-extrabold text-[#14532D] dark:text-[#A5D6A7]">
+                    UPI अ‍ॅपने ₹{getCheckoutAmounts().grandTotal} स्कॅन करून पे करा
+                  </p>
+                  {upiQrDataUrl && (
+                    <div className="mx-auto inline-block rounded-2xl border border-[#DCE8D8] bg-white p-2 shadow-sm">
+                      <img
+                        src={upiQrDataUrl}
+                        alt="MeKisan Order Payment QR"
+                        className="h-44 w-44 object-contain"
+                      />
+                    </div>
+                  )}
+                  <p className="text-[10px] font-semibold text-gray-500">
+                    पेमेंट यशस्वी झाल्यावर खालील बटणावर क्लिक करा, तुमची ऑर्डर लगेच कन्फर्म होईल.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={orderBusy}
+                    onClick={() => void submitOrderWithPayment("upi_qr", true)}
+                    className="w-full rounded-xl bg-emerald-700 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-emerald-800 disabled:opacity-60"
+                  >
+                    {orderBusy ? "ऑर्डर कन्फर्म होत आहे..." : "Payment Success ✓ — Order Place करा"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={orderBusy}
+                    onClick={() => setCheckoutStep("payment_choice")}
+                    className="w-full text-[10.5px] font-bold text-gray-500 hover:underline"
+                  >
+                    ← मागे जा / पेमेंट पर्याय बदला
+                  </button>
+                </div>
+              )}
             </div>
           </form>
         </div>

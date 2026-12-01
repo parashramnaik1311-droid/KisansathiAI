@@ -302,6 +302,13 @@ export async function POST(request) {
 
     const rawProducts = Array.isArray(body?.products) ? body.products : [];
     for (const item of rawProducts) {
+      const pVal = Number(item?.price);
+      if (!Number.isFinite(pVal) || pVal <= 0) {
+        return NextResponse.json(
+          { error: "Every listed product must have a valid price greater than ₹0.", code: "VALIDATION_ERROR" },
+          { status: 400 }
+        );
+      }
       if (isBannedPesticide(item?.name) || isBannedPesticide(item?.technical_name)) {
         return NextResponse.json(
           {

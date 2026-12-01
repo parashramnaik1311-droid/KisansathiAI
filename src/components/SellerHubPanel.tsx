@@ -27,6 +27,7 @@ import {
   Truck,
   KeyRound,
   Radio,
+  Trash2,
 } from "lucide-react";
 import { useKisan } from "@/context/KisanContext";
 import { compressImageFile } from "@/lib/compressImage";
@@ -75,6 +76,10 @@ interface SellerOrder {
   delivery_otp?: string | null;
   partner_lat?: number | null;
   partner_lng?: number | null;
+  cancel_reason?: string | null;
+  cancelled_by?: string | null;
+  payment_method?: string | null;
+  payment_collected?: boolean | null;
   delivery_partner?: {
     id: string;
     full_name: string;
@@ -172,6 +177,14 @@ function cleanTenDigits(phone?: string | null) {
   return String(phone || "").replace(/\D/g, "").slice(-10);
 }
 
+const SELLER_CANCEL_REASONS = [
+  "उत्पादन सध्या स्टॉकमध्ये नाही (Out of Stock)",
+  "दुकान आज बंद / उपलब्ध नाही",
+  "जवळचा डिलिव्हरी पार्टनर उपलब्ध नाही",
+  "किंमत किंवा प्रमाणात तफावत आहे",
+  "इतर कारण (खाली लिहा)",
+];
+
 export default function SellerHubPanel({
   compact = false,
   listingsOnly = false,
@@ -225,6 +238,35 @@ export default function SellerHubPanel({
   });
   const [editBusy, setEditBusy] = useState(false);
   const [editErr, setEditErr] = useState<string | null>(null);
+
+  // Seller order cancellation modal state
+  const [cancelOrderTarget, setCancelOrderTarget] = useState<{
+    id: string;
+    orderCode: string;
+    nextStatus: "rejected" | "cancelled";
+  } | null>(null);
+  const [sellerCancelChoice, setSellerCancelChoice] = useState(SELLER_CANCEL_REASONS[0]);
+  const [sellerCancelCustom, setSellerCancelCustom] = useState("");
+  const [sellerCancelErr, setSellerCancelErr] = useState<string | null>(null);
+
+  // Seller add product modal state
+  const [addProdShop, setAddProdShop] = useState<OwnedShop | null>(null);
+  const [prodCatalog, setProdCatalog] = useState<
+    Array<{ id: string; name: string; technical_name: string; type: string; pack_size: string }>
+  >([]);
+  const [prodMode, setProdMode] = useState<"custom" | "catalog">("custom");
+  const [selectedCatalogId, setSelectedCatalogId] = useState("");
+  const [prodForm, setProdForm] = useState({
+    name: "",
+    technical_name: "",
+    type: "chemical" as "chemical" | "organic",
+    pack_size: "",
+    price: "",
+    in_stock: true,
+    photo: "",
+  });
+  const [prodBusy, setProdBusy] = useState(false);
+  const [prodErr, setProdErr] = useState<string | null>(null);
 
   const loadSellerData = useCallback(async (silent = false) => {
     if (!accessToken) return;
@@ -303,9 +345,14 @@ export default function SellerHubPanel({
     }
   };
 
-  const updateOrderStatus = async (id: string, status: string) => {
-    if (!accessToken) return;
+  const updateOrderStatus = async (
+    id: string,
+    status: string,
+    cancelReason?: string
+  ): Promise<boolean> => {
+    if (!accessToken) return false;
     setBusyId(id);
+    setStatusError(null);
     try {
       const res = await fetch("/api/orders", {
         method: "PATCH",
@@ -313,12 +360,155 @@ export default function SellerHubPanel({
           "Content-Type": "application/json",
           Authorization: `Bearer ${accessToken}`,
         },
-        body: JSON.stringify({ id, status }),
+        body: JSON.stringify({
+          id,
+          status,
+          ...(cancelReason ? { cancel_reason: cancelReason, cancelled_by: "seller" } : {}),
+        }),
       });
-      if (res.ok) {
-        await loadSellerData();
-        void triggerNotificationSync();
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setStatusError(json?.error || "Failed to update order status");
+        return false;
       }
+      await loadSellerData();
+      void triggerNotificationSync();
+      return true;
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const openSellerCancelModal = (ord: SellerOrder, nextStatus: "rejected" | "cancelled") => {
+    setCancelOrderTarget({ id: ord.id, orderCode: ord.order_code, nextStatus });
+    setSellerCancelChoice(SELLER_CANCEL_REASONS[0]);
+    setSellerCancelCustom("");
+    setSellerCancelErr(null);
+  };
+
+  const handleConfirmSellerCancel = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cancelOrderTarget) return;
+    const isOther = sellerCancelChoice === SELLER_CANCEL_REASONS[SELLER_CANCEL_REASONS.length - 1];
+    const reason = (isOther ? sellerCancelCustom : sellerCancelChoice).trim();
+    if (reason.length < 3) {
+      setSellerCancelErr("ऑर्डर रद्द करण्याचे स्पष्ट कारण लिहिणे आवश्यक आहे.");
+      return;
+    }
+    const ok = await updateOrderStatus(
+      cancelOrderTarget.id,
+      cancelOrderTarget.nextStatus,
+      reason
+    );
+    if (ok) {
+      setCancelOrderTarget(null);
+    }
+  };
+
+  const openAddProductModal = async (shop: OwnedShop) => {
+    setAddProdShop(shop);
+    setProdMode("custom");
+    setSelectedCatalogId("");
+    setProdForm({
+      name: "",
+      technical_name: "",
+      type: "chemical",
+      pack_size: "",
+      price: "",
+      in_stock: true,
+      photo: "",
+    });
+    setProdErr(null);
+    if (prodCatalog.length === 0) {
+      try {
+        const res = await fetch("/api/shop-products");
+        const json = await res.json().catch(() => ({}));
+        if (res.ok && Array.isArray(json.catalog)) {
+          setProdCatalog(json.catalog);
+        }
+      } catch {
+        // non-fatal; custom add always works
+      }
+    }
+  };
+
+  const handleSaveNewProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!accessToken || !addProdShop) return;
+    const priceNum = Number(prodForm.price);
+    if (!Number.isFinite(priceNum) || priceNum <= 0) {
+      setProdErr("किंमतीशिवाय कोणतेही प्रोडक्ट लिस्ट होणार नाही. कृपया ₹ > 0 किंमत भरा.");
+      return;
+    }
+    if (prodMode === "catalog" && !selectedCatalogId) {
+      setProdErr("कृपया यादीतून एक प्रोडक्ट निवडा.");
+      return;
+    }
+    if (
+      prodMode === "custom" &&
+      (!prodForm.name.trim() || !prodForm.technical_name.trim() || !prodForm.pack_size.trim())
+    ) {
+      setProdErr("प्रोडक्ट नाव, घटक/ब्रँड नाव आणि पॅक साईझ भरणे आवश्यक आहे.");
+      return;
+    }
+    setProdBusy(true);
+    setProdErr(null);
+    try {
+      const payload =
+        prodMode === "catalog"
+          ? {
+              shop_id: addProdShop.id,
+              product_id: selectedCatalogId,
+              price: priceNum,
+              in_stock: prodForm.in_stock,
+              photo: prodForm.photo || undefined,
+            }
+          : {
+              shop_id: addProdShop.id,
+              name: prodForm.name.trim(),
+              technical_name: prodForm.technical_name.trim(),
+              type: prodForm.type,
+              pack_size: prodForm.pack_size.trim(),
+              price: priceNum,
+              in_stock: prodForm.in_stock,
+              photo: prodForm.photo || undefined,
+            };
+      const res = await fetch("/api/shop-products", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json?.error || "प्रोडक्ट सेव्ह करण्यात त्रुटी आली");
+      }
+      setAddProdShop(null);
+      await loadSellerData();
+    } catch (err) {
+      setProdErr(err instanceof Error ? err.message : "प्रोडक्ट सेव्ह करण्यात त्रुटी आली");
+    } finally {
+      setProdBusy(false);
+    }
+  };
+
+  const deleteShopProduct = async (prod: OwnedShopProduct) => {
+    if (!accessToken) return;
+    setBusyId(prod.id);
+    setStatusError(null);
+    try {
+      const res = await fetch(`/api/shop-products?id=${encodeURIComponent(prod.id)}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setStatusError(json?.error || "Failed to delete product");
+        return;
+      }
+      await loadSellerData();
     } finally {
       setBusyId(null);
     }
@@ -937,7 +1127,16 @@ export default function SellerHubPanel({
                       </div>
                       <p className="mt-0.5 text-[11px] text-gray-600 dark:text-gray-300">
                         📍 {ord.village} • 📞 {phone10}
+                        {ord.payment_method === "upi_qr" && ord.payment_collected
+                          ? " • PAID ONLINE ✓"
+                          : ""}
                       </p>
+                      {(ord.status === "cancelled" || ord.status === "rejected") &&
+                        ord.cancel_reason && (
+                          <p className="mt-1.5 rounded-lg bg-rose-50 px-2 py-1 text-[10.5px] font-bold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
+                            रद्द/नाकारण्याचे कारण: {ord.cancel_reason}
+                          </p>
+                        )}
                       {Array.isArray(ord.items) && ord.items.length > 0 && (
                         <div className="mt-1.5 flex flex-wrap gap-1">
                           {ord.items.map((it, idx) => (
@@ -1045,7 +1244,7 @@ export default function SellerHubPanel({
                           <button
                             type="button"
                             disabled={busyId === ord.id}
-                            onClick={() => updateOrderStatus(ord.id, "rejected")}
+                            onClick={() => openSellerCancelModal(ord, "rejected")}
                             className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-2.5 py-1.5 text-[10.5px] font-extrabold text-white disabled:opacity-50"
                           >
                             <XCircle className="h-3 w-3" />
@@ -1053,6 +1252,19 @@ export default function SellerHubPanel({
                           </button>
                         </>
                       )}
+                      {ord.status === "accepted" &&
+                        ord.delivery_status !== "out_for_delivery" &&
+                        ord.delivery_status !== "delivered" && (
+                          <button
+                            type="button"
+                            disabled={busyId === ord.id}
+                            onClick={() => openSellerCancelModal(ord, "cancelled")}
+                            className="inline-flex items-center gap-1 rounded-xl border border-rose-500 px-2.5 py-1.5 text-[10.5px] font-extrabold text-rose-700 disabled:opacity-50 dark:text-rose-300"
+                          >
+                            <XCircle className="h-3 w-3" />
+                            Cancel Order
+                          </button>
+                        )}
                       {ord.status === "accepted" &&
                         (!ord.delivery_partner_id || ord.delivery_mode === "pickup") && (
                           <button
@@ -1192,7 +1404,15 @@ export default function SellerHubPanel({
                               {shop.village} • 📞 {shop.phone}
                             </p>
                           </div>
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => void openAddProductModal(shop)}
+                              className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-1 text-[10.5px] font-extrabold text-white shadow-sm"
+                            >
+                              <Plus className="h-3 w-3" />
+                              Add Product
+                            </button>
                             <button
                               type="button"
                               onClick={() => openEditShop(shop)}
@@ -1204,7 +1424,7 @@ export default function SellerHubPanel({
                           </div>
                         </div>
 
-                        {Array.isArray(shop.products) && shop.products.length > 0 && (
+                        {Array.isArray(shop.products) && shop.products.length > 0 ? (
                           <div className="mt-2.5 space-y-1.5">
                             {shop.products.map((prod) => (
                               <div
@@ -1228,21 +1448,37 @@ export default function SellerHubPanel({
                                     </p>
                                   </div>
                                 </div>
-                                <button
-                                  type="button"
-                                  disabled={busyId === prod.id}
-                                  onClick={() => toggleShopProductStock(shop.id, prod)}
-                                  className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold ${
-                                    prod.in_stock
-                                      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                                      : "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
-                                  }`}
-                                >
-                                  {prod.in_stock ? t.inStockBadge : "Out of Stock"}
-                                </button>
+                                <div className="flex shrink-0 items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={busyId === prod.id}
+                                    onClick={() => toggleShopProductStock(shop.id, prod)}
+                                    className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold ${
+                                      prod.in_stock
+                                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                        : "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+                                    }`}
+                                  >
+                                    {prod.in_stock ? t.inStockBadge : "Out of Stock"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busyId === prod.id}
+                                    onClick={() => void deleteShopProduct(prod)}
+                                    aria-label={`Delete ${prod.name}`}
+                                    title="Delete product"
+                                    className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 transition hover:bg-rose-100 disabled:opacity-50 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
                               </div>
                             ))}
                           </div>
+                        ) : (
+                          <p className="mt-2 rounded-xl border border-dashed border-[#CBE0C4] px-3 py-2 text-[11px] font-semibold text-gray-500 dark:border-[#26382E]">
+                            या दुकानात अजून प्रोडक्ट्स नाहीत. वर &quot;+ Add Product&quot; दाबून किंमतीसह प्रोडक्ट जोडा.
+                          </p>
                         )}
                       </div>
                     ))}
@@ -1600,6 +1836,265 @@ export default function SellerHubPanel({
                 className="w-full rounded-2xl bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 font-extrabold text-white"
               >
                 {editBusy ? t.savingLabel : t.saveServiceBtn}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* SELLER MANDATORY CANCEL REASON MODAL */}
+      {cancelOrderTarget && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center">
+          <form
+            onSubmit={handleConfirmSellerCancel}
+            className="w-full max-w-md rounded-t-[28px] bg-white p-5 text-[#142815] shadow-2xl dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] sm:rounded-[28px]"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-rose-700 dark:text-rose-400">
+                ऑर्डर {cancelOrderTarget.nextStatus === "rejected" ? "नाकारा (Reject)" : "रद्द करा (Cancel)"} •{" "}
+                {cancelOrderTarget.orderCode}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setCancelOrderTarget(null)}
+                className="rounded-full bg-gray-100 p-1.5 text-gray-600 dark:bg-[#0B120E] dark:text-gray-300"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="mt-1 text-[11px] font-semibold text-gray-500 dark:text-gray-300">
+              शेतकऱ्याला स्पष्ट माहिती जाण्यासाठी कारण निवडणे अनिवार्य आहे:
+            </p>
+            <div className="mt-3 space-y-2 text-xs">
+              {SELLER_CANCEL_REASONS.map((reason) => (
+                <label
+                  key={reason}
+                  className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 font-bold transition ${
+                    sellerCancelChoice === reason
+                      ? "border-rose-500 bg-rose-50 text-rose-900 dark:bg-rose-950/30 dark:text-rose-200"
+                      : "border-[#DCE8D8] bg-[#F8FCF6] dark:border-[#26382E] dark:bg-[#0B120E]"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="seller_cancel_reason"
+                    checked={sellerCancelChoice === reason}
+                    onChange={() => {
+                      setSellerCancelChoice(reason);
+                      setSellerCancelErr(null);
+                    }}
+                    className="accent-rose-600"
+                  />
+                  <span>{reason}</span>
+                </label>
+              ))}
+              {sellerCancelChoice === SELLER_CANCEL_REASONS[SELLER_CANCEL_REASONS.length - 1] && (
+                <textarea
+                  rows={2}
+                  value={sellerCancelCustom}
+                  onChange={(e) => setSellerCancelCustom(e.target.value)}
+                  placeholder="ऑर्डर रद्द करण्याचे कारण येथे लिहा..."
+                  className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                />
+              )}
+              {sellerCancelErr && <p className="font-bold text-rose-600">{sellerCancelErr}</p>}
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setCancelOrderTarget(null)}
+                  className="flex-1 rounded-xl border border-[#DCE8D8] py-2.5 font-extrabold dark:border-[#26382E]"
+                >
+                  मागे जा
+                </button>
+                <button
+                  type="submit"
+                  disabled={busyId === cancelOrderTarget.id}
+                  className="flex-1 rounded-xl bg-rose-600 py-2.5 font-extrabold text-white disabled:opacity-60"
+                >
+                  {busyId === cancelOrderTarget.id ? "रद्द होत आहे..." : "Confirm करा"}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* SELLER ADD PRODUCT MODAL (Mandatory Price > 0) */}
+      {addProdShop && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center">
+          <form
+            onSubmit={handleSaveNewProduct}
+            className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-white p-5 text-[#142815] shadow-2xl dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] sm:rounded-[28px]"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-extrabold">+ Add Product</h3>
+                <p className="text-[11px] font-semibold text-gray-500">
+                  {addProdShop.shop_name} • किंमत (₹) अनिवार्य आहे
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAddProdShop(null)}
+                className="rounded-full bg-gray-100 p-1.5 text-gray-600 dark:bg-[#0B120E] dark:text-gray-300"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setProdMode("custom")}
+                className={`rounded-xl py-2 font-extrabold ${
+                  prodMode === "custom"
+                    ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                    : "border border-[#DCE8D8] bg-[#F5F7F5] dark:border-[#26382E] dark:bg-[#0B120E]"
+                }`}
+              >
+                नवीन प्रोडक्ट लिहा
+              </button>
+              <button
+                type="button"
+                onClick={() => setProdMode("catalog")}
+                className={`rounded-xl py-2 font-extrabold ${
+                  prodMode === "catalog"
+                    ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                    : "border border-[#DCE8D8] bg-[#F5F7F5] dark:border-[#26382E] dark:bg-[#0B120E]"
+                }`}
+              >
+                Catalog मधून निवडा
+              </button>
+            </div>
+
+            <div className="mt-3 space-y-2.5 text-xs">
+              {prodMode === "catalog" ? (
+                <select
+                  required
+                  value={selectedCatalogId}
+                  onChange={(e) => setSelectedCatalogId(e.target.value)}
+                  className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                >
+                  <option value="">-- प्रोडक्ट निवडा --</option>
+                  {prodCatalog.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.pack_size}) • {c.technical_name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <>
+                  <input
+                    type="text"
+                    required
+                    value={prodForm.name}
+                    onChange={(e) => setProdForm((p) => ({ ...p, name: e.target.value }))}
+                    placeholder="प्रोडक्टचे नाव (उदा. Rogor 30% EC / 19:19:19 खत)"
+                    className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={prodForm.technical_name}
+                    onChange={(e) =>
+                      setProdForm((p) => ({ ...p, technical_name: e.target.value }))
+                    }
+                    placeholder="घटक / ब्रँड (उदा. Dimethoate 30% EC / NPK)"
+                    className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      required
+                      value={prodForm.pack_size}
+                      onChange={(e) => setProdForm((p) => ({ ...p, pack_size: e.target.value }))}
+                      placeholder="पॅक साईझ (उदा. 500 ml)"
+                      className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                    />
+                    <select
+                      value={prodForm.type}
+                      onChange={(e) =>
+                        setProdForm((p) => ({
+                          ...p,
+                          type: e.target.value === "organic" ? "organic" : "chemical",
+                        }))
+                      }
+                      className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                    >
+                      <option value="chemical">Chemical / Standard</option>
+                      <option value="organic">Organic / सेंद्रिय</option>
+                    </select>
+                  </div>
+                </>
+              )}
+
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  step="any"
+                  value={prodForm.price}
+                  onChange={(e) => setProdForm((p) => ({ ...p, price: e.target.value }))}
+                  placeholder="किंमत ₹ (उदा. 450) *"
+                  className="rounded-xl border border-[#8BC34A] bg-[#F5F7F5] px-3 py-2 font-extrabold dark:border-[#2E7D32] dark:bg-[#0B120E]"
+                />
+                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-bold dark:border-[#26382E] dark:bg-[#0B120E]">
+                  <span>In Stock</span>
+                  <input
+                    type="checkbox"
+                    checked={prodForm.in_stock}
+                    onChange={(e) =>
+                      setProdForm((p) => ({ ...p, in_stock: e.target.checked }))
+                    }
+                    className="h-4 w-4 accent-[#1B5E20]"
+                  />
+                </label>
+              </div>
+
+              <div className="rounded-xl border border-[#DCE8D8] bg-[#F8FCF6] p-2.5 dark:border-[#26382E] dark:bg-[#0B120E]">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold">प्रोडक्ट फोटो (ऐच्छिक)</span>
+                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#1B5E20] px-2.5 py-1 text-[10.5px] font-extrabold text-white">
+                    <Camera className="h-3 w-3" />
+                    फोटो निवडा
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        try {
+                          const dataUrl = await compressImageFile(file);
+                          setProdForm((p) => ({ ...p, photo: dataUrl }));
+                        } catch {}
+                      }}
+                    />
+                  </label>
+                </div>
+                {prodForm.photo && (
+                  <div className="mt-2 flex items-center gap-2">
+                    <img src={prodForm.photo} alt="" className="h-12 w-12 rounded-lg object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => setProdForm((p) => ({ ...p, photo: "" }))}
+                      className="text-[10px] font-bold text-rose-600"
+                    >
+                      फोटो काढा
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {prodErr && <p className="font-bold text-rose-600">{prodErr}</p>}
+
+              <button
+                type="submit"
+                disabled={prodBusy}
+                className="w-full rounded-2xl bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 font-extrabold text-white disabled:opacity-60"
+              >
+                {prodBusy ? "सेव्ह होत आहे..." : "प्रोडक्ट सेव्ह करा"}
               </button>
             </div>
           </form>

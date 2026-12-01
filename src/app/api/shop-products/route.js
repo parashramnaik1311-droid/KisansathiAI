@@ -205,3 +205,45 @@ export async function POST(request) {
     );
   }
 }
+
+export async function DELETE(request) {
+  const limit = checkRateLimit(request, { keyPrefix: "shop-products-del", max: 20 });
+  if (!limit.allowed) return limit.response;
+
+  const supabase = getSupabaseAdminClient();
+  if (!supabase) return missingSupabaseResponse("Shop inventory");
+
+  const { user } = await getAuthUserFromRequest(request);
+  if (!user) {
+    return NextResponse.json({ error: "Sign in required", code: "UNAUTHORIZED" }, { status: 401 });
+  }
+
+  try {
+    const { searchParams } = new URL(request.url);
+    const id = (searchParams.get("id") || "").trim();
+    if (!id) {
+      return NextResponse.json({ error: "Product id is required", code: "VALIDATION_ERROR" }, { status: 400 });
+    }
+
+    const { data: existing } = await supabase
+      .from("shop_products")
+      .select("id, shop_id, agro_shops(owner_user_id)")
+      .eq("id", id)
+      .single();
+
+    if (!existing) {
+      return NextResponse.json({ error: "Product not found", code: "NOT_FOUND" }, { status: 404 });
+    }
+    if (existing.agro_shops?.owner_user_id && existing.agro_shops.owner_user_id !== user.id) {
+      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+    }
+
+    const { error } = await supabase.from("shop_products").delete().eq("id", id);
+    if (error) {
+      return NextResponse.json({ error: error.message, code: "DB_ERROR" }, { status: 500 });
+    }
+    return NextResponse.json({ ok: true, deletedId: id });
+  } catch (err) {
+    return NextResponse.json({ error: String(err), code: "BAD_REQUEST" }, { status: 400 });
+  }
+}

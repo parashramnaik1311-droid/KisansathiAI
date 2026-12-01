@@ -800,6 +800,13 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
       const next = prev.map((n) => ({ ...n, read: true }));
       try {
         localStorage.setItem("kisan_live_notifs_v1", JSON.stringify(next));
+        const prevRead: string[] = JSON.parse(
+          localStorage.getItem("kisan_read_notif_ids_v1") || "[]"
+        );
+        const mergedRead = Array.from(
+          new Set([...next.map((n) => n.id), ...prevRead])
+        ).slice(0, 200);
+        localStorage.setItem("kisan_read_notif_ids_v1", JSON.stringify(mergedRead));
       } catch {}
       return next;
     });
@@ -871,7 +878,10 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
                 ord.status === "cancelled"
                   ? `ऑर्डर रद्द • ${ord.farmer_name}`
                   : `नवीन ऑर्डर • ${ord.farmer_name}`,
-              body: `${ord.agro_shops?.shop_name || ord.order_code} • ₹${ord.total_amount}`,
+              body:
+                ord.status === "cancelled" && ord.cancel_reason
+                  ? `${ord.order_code} • कारण: ${ord.cancel_reason}`
+                  : `${ord.agro_shops?.shop_name || ord.order_code} • ₹${ord.total_amount}`,
               href: "/seller",
               createdAt: ord.updated_at || ord.created_at || new Date().toISOString(),
               read: false,
@@ -920,6 +930,8 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
           const ds = ord.delivery_status;
           const pName = ord.delivery_partner?.full_name || "Delivery Partner";
           if (
+            ord.status !== "cancelled" &&
+            ord.status !== "rejected" &&
             ord.delivery_mode === "delivery" &&
             (ds === "assigned" || ds === "picked_up" || ds === "out_for_delivery" || ds === "delivered")
           ) {
@@ -936,7 +948,7 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
               kind: "buyer_update",
               title: titleMap[ds],
               body: `${pName} (${ord.agro_shops?.shop_name || "Shop"})${otpNote}`,
-              href: "/bookings",
+              href: "/orders",
               createdAt: ord.updated_at || ord.created_at || new Date().toISOString(),
               read: false,
             });
@@ -952,9 +964,14 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
               title:
                 ord.status === "accepted"
                   ? `दुकानदाराने ऑर्डर स्वीकारली ✓ #${ord.order_code}`
+                  : ord.status === "cancelled" || ord.status === "rejected"
+                  ? `ऑर्डर रद्द #${ord.order_code}`
                   : `ऑर्डर अपडेट #${ord.order_code}: ${ord.status.toUpperCase()}`,
-              body: `${ord.agro_shops?.shop_name || ""} • ₹${ord.total_amount}`,
-              href: "/bookings",
+              body:
+                (ord.status === "cancelled" || ord.status === "rejected") && ord.cancel_reason
+                  ? `${ord.agro_shops?.shop_name || "Shop"} • कारण: ${ord.cancel_reason}`
+                  : `${ord.agro_shops?.shop_name || ""} • ₹${ord.total_amount}`,
+              href: "/orders",
               createdAt: ord.updated_at || ord.created_at || new Date().toISOString(),
               read: false,
             });
@@ -980,28 +997,37 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
 
         let seenIds: string[] = [];
         let pushedIds: string[] = [];
+        let readIds: string[] = [];
         try {
           seenIds = JSON.parse(localStorage.getItem("kisan_seen_notif_ids_v1") || "[]");
           pushedIds = JSON.parse(localStorage.getItem("kisan_os_pushed_ids_v1") || "[]");
+          readIds = JSON.parse(localStorage.getItem("kisan_read_notif_ids_v1") || "[]");
         } catch {}
         const seenSet = new Set(seenIds);
         const pushedSet = new Set(pushedIds);
+        const readSet = new Set(readIds);
         const brandNew = candidates.filter((c) => !seenSet.has(c.id));
+
+        // Always keep liveNotifications populated with latest recent Seller & Buyer alerts
+        if (candidates.length > 0) {
+          setLiveNotifications((prev) => {
+            const prevReadIds = new Set(prev.filter((p) => p.read).map((p) => p.id));
+            const hydrated = candidates.slice(0, 30).map((c) => ({
+              ...c,
+              read: readSet.has(c.id) || prevReadIds.has(c.id),
+            }));
+            try {
+              localStorage.setItem("kisan_live_notifs_v1", JSON.stringify(hydrated));
+            } catch {}
+            return hydrated;
+          });
+        }
 
         if (brandNew.length > 0) {
           const updatedSeen = [...brandNew.map((b) => b.id), ...seenIds].slice(0, 150);
           try {
             localStorage.setItem("kisan_seen_notif_ids_v1", JSON.stringify(updatedSeen));
           } catch {}
-
-          setLiveNotifications((prev) => {
-            const existingIds = new Set(prev.map((p) => p.id));
-            const merged = [...brandNew.filter((b) => !existingIds.has(b.id)), ...prev].slice(0, 30);
-            try {
-              localStorage.setItem("kisan_live_notifs_v1", JSON.stringify(merged));
-            } catch {}
-            return merged;
-          });
 
           const firstNew = brandNew[0];
           setToastAlert({

@@ -31,6 +31,7 @@ export default function BottomNav() {
         { href: "/", label: t.navHome, icon: Home },
         { href: "/scan", label: t.navScan, icon: ScanLine },
         { href: "/bookings", label: t.navBookings, icon: CalendarCheck },
+        { href: "/orders", label: "My Orders", icon: ShoppingBag },
         { href: "/profile", label: t.navProfile, icon: User },
       ];
 

@@ -94,15 +94,16 @@ export default function HeaderControls({
           type="button"
           onClick={onOpenNotifications}
           aria-label="Notifications"
-          className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm transition hover:bg-white/25 active:scale-95"
+          title="Notifications"
+          className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#14532D] shadow-sm transition hover:bg-[#E8F5E9] active:scale-95 dark:bg-[#16221B] dark:text-[#8BC34A]"
         >
-          <Bell className="h-4 w-4 text-[#DCEDC8]" />
+          <Bell className="h-4 w-4" />
           {unreadNotificationCount > 0 ? (
-            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-extrabold text-white ring-2 ring-[#14532D]">
+            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-extrabold text-white ring-2 ring-white dark:ring-[#16221B]">
               {unreadNotificationCount > 9 ? "9+" : unreadNotificationCount}
             </span>
           ) : notificationPermission === "default" ? (
-            <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#FDD835]" />
+            <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#F59E0B]" />
           ) : null}
         </button>
       )}

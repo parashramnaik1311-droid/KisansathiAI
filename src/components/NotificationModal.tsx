@@ -33,6 +33,7 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
     notificationPermission,
     requestNotificationPermission,
     sendTestNotification,
+    triggerNotificationSync,
     liveNotifications,
     markAllNotificationsRead,
     isSeller,
@@ -41,9 +42,11 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
 
   useEffect(() => {
     if (open) {
-      markAllNotificationsRead();
+      void triggerNotificationSync();
+      const timer = window.setTimeout(() => markAllNotificationsRead(), 1200);
+      return () => window.clearTimeout(timer);
     }
-  }, [open, markAllNotificationsRead]);
+  }, [open, markAllNotificationsRead, triggerNotificationSync]);
 
   if (!open) return null;
 

@@ -20,6 +20,9 @@ import {
   Trash2,
   CalendarCheck,
   Camera,
+  Truck,
+  KeyRound,
+  Radio,
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import { BOOKING_CATEGORIES } from "@/data/bookings";
@@ -114,10 +117,27 @@ interface OrderRow {
   farmer_name: string;
   mobile?: string;
   village: string;
+  items?: Array<{ name?: string; quantity?: number; price?: number }>;
   total_amount: number;
   delivery_mode: string;
   status: string;
-  agro_shops?: { shop_name: string; phone?: string };
+  delivery_partner_id?: string | null;
+  delivery_status?: string | null;
+  delivery_fee?: number | null;
+  delivery_otp?: string | null;
+  partner_lat?: number | null;
+  partner_lng?: number | null;
+  payment_collected?: boolean;
+  delivery_partner?: {
+    id: string;
+    full_name: string;
+    phone: string;
+    vehicle_type: string;
+    vehicle_number: string;
+    lat?: number | null;
+    lng?: number | null;
+  } | null;
+  agro_shops?: { shop_name: string; phone?: string; village?: string };
 }
 
 interface EnquiryRow {
@@ -377,6 +397,28 @@ export default function BookingsPage() {
   useEffect(() => {
     loadMyRecords();
   }, [loadMyRecords]);
+
+  useEffect(() => {
+    const onLiveSync = () => {
+      void loadMyRecords();
+    };
+    window.addEventListener("kisan-live-sync", onLiveSync);
+    const hasActiveOrder = myOrders.some(
+      (o) => !["delivered", "rejected", "cancelled"].includes(o.status)
+    );
+    const timer =
+      hasActiveOrder && accessToken
+        ? window.setInterval(() => {
+            if (document.visibilityState === "visible") {
+              void loadMyRecords();
+            }
+          }, 6000)
+        : null;
+    return () => {
+      window.removeEventListener("kisan-live-sync", onLiveSync);
+      if (timer) window.clearInterval(timer);
+    };
+  }, [loadMyRecords, myOrders, accessToken]);
 
   useEffect(() => {
     if (!listModalOpen || pType !== "agro" || catalog.length > 0) return;
@@ -878,6 +920,12 @@ export default function BookingsPage() {
                     {confirmedOrder.agro_shops?.shop_name} • {confirmedOrder.delivery_mode} • ₹
                     {confirmedOrder.total_amount}
                   </p>
+                  {confirmedOrder.delivery_mode === "delivery" && confirmedOrder.delivery_otp && (
+                    <p className="mt-1 inline-flex items-center gap-1 rounded-lg bg-[#E8F5E9] px-2 py-0.5 text-[11px] font-extrabold text-[#14532D] dark:bg-[#0B120E] dark:text-[#A5D6A7]">
+                      <KeyRound className="h-3 w-3" />
+                      Delivery OTP: {confirmedOrder.delivery_otp} (पार्टनर आल्यावर द्या)
+                    </p>
+                  )}
                 </div>
               </div>
               <button
@@ -1017,31 +1065,173 @@ export default function BookingsPage() {
           </div>
         )}
 
-        {/* Active Medicine Orders */}
+        {/* Active Medicine Orders (Zomato-style Live Order Tracking) */}
         {myOrders.length > 0 && (
           <div className="rounded-[22px] border border-[#A5D6A7] bg-[#E8F5E9]/70 p-3.5 dark:border-[#26382E] dark:bg-[#16221B]">
-            <p className="text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+            <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+              <Truck className="h-4 w-4" />
               {t.medOrdersHeading} ({myOrders.length})
             </p>
-            <div className="mt-2 space-y-2">
-              {myOrders.map((ord) => (
-                <div
-                  key={ord.id}
-                  className="flex items-center justify-between rounded-xl bg-white p-2.5 text-xs shadow-sm dark:bg-[#0B120E]"
-                >
-                  <div>
-                    <p className="font-bold">
-                      {ord.order_code} • {ord.agro_shops?.shop_name || t.agroShopOption}
-                    </p>
-                    <p className="text-[10.5px] text-gray-500">
-                      ₹{ord.total_amount} • {ord.delivery_mode}
-                    </p>
+            <div className="mt-2.5 space-y-2.5">
+              {myOrders.map((ord) => {
+                const isDelivery = ord.delivery_mode === "delivery";
+                const isTerminalFail = ord.status === "rejected" || ord.status === "cancelled";
+                const ds = ord.delivery_status;
+                const stepIdx =
+                  ord.status === "delivered" || ds === "delivered"
+                    ? 4
+                    : ds === "picked_up" || ds === "out_for_delivery"
+                    ? 3
+                    : ds === "assigned"
+                    ? 2
+                    : ord.status === "accepted"
+                    ? 1
+                    : 0;
+                const zomatoSteps = [
+                  "Order Sent",
+                  "Shop Accepted",
+                  "Partner Assigned",
+                  "On the Way",
+                  "Delivered",
+                ];
+                const partnerPhone10 = ord.delivery_partner?.phone
+                  ? ord.delivery_partner.phone.replace(/\D/g, "").slice(-10)
+                  : "";
+                const hasLiveCoords =
+                  typeof ord.partner_lat === "number" && typeof ord.partner_lng === "number";
+
+                return (
+                  <div
+                    key={ord.id}
+                    className="rounded-2xl border border-[#DCE8D8] bg-white p-3 text-xs shadow-sm dark:border-[#26382E] dark:bg-[#0B120E]"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate font-extrabold text-[#142815] dark:text-[#F1F5F2]">
+                          {ord.order_code} • {ord.agro_shops?.shop_name || t.agroShopOption}
+                        </p>
+                        <p className="text-[10.5px] text-gray-500">
+                          ₹{ord.total_amount} • {ord.delivery_mode.toUpperCase()}
+                          {ord.payment_collected ? " • PAID ✓" : ""}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${
+                          isTerminalFail
+                            ? "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+                            : stepIdx === 4
+                            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                            : "bg-[#E8F5E9] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]"
+                        }`}
+                      >
+                        {isTerminalFail
+                          ? ord.status
+                          : isDelivery
+                          ? zomatoSteps[stepIdx]
+                          : ord.status}
+                      </span>
+                    </div>
+
+                    {/* Zomato 5-step Live Progress Bar for Delivery Orders */}
+                    {isDelivery && !isTerminalFail && (
+                      <div className="mt-2.5">
+                        <div className="grid grid-cols-5 gap-1">
+                          {zomatoSteps.map((label, i) => (
+                            <div key={label} className="text-center">
+                              <div
+                                className={`h-1.5 rounded-full transition-all ${
+                                  i <= stepIdx
+                                    ? "bg-[#1B5E20] dark:bg-[#8BC34A]"
+                                    : "bg-gray-200 dark:bg-[#26382E]"
+                                }`}
+                              />
+                              <p
+                                className={`mt-1 truncate text-[8.5px] font-bold ${
+                                  i <= stepIdx
+                                    ? "text-[#1B5E20] dark:text-[#8BC34A]"
+                                    : "text-gray-400"
+                                }`}
+                              >
+                                {label}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Live Delivery Partner Details + OTP */}
+                        {ord.status === "accepted" && !ord.delivery_partner && (
+                          <p className="mt-2 flex items-center gap-1.5 rounded-xl bg-[#F8FCF6] px-2.5 py-1.5 text-[10.5px] font-bold text-[#1B5E20] dark:bg-[#16221B] dark:text-[#A5D6A7]">
+                            <Radio className="h-3.5 w-3.5 shrink-0 animate-pulse" />
+                            दुकानदाराने ऑर्डर स्वीकारली — जवळचा डिलिव्हरी पार्टनर जोडला जात आहे...
+                          </p>
+                        )}
+
+                        {ord.delivery_partner && (
+                          <div className="mt-2 rounded-xl border border-[#CBE0C4] bg-[#F1F8E9]/80 p-2.5 dark:border-[#2E7D32]/50 dark:bg-[#102016]">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="flex items-center gap-1 font-extrabold text-[#14532D] dark:text-[#A5D6A7]">
+                                  <Truck className="h-3.5 w-3.5 shrink-0" />
+                                  <span className="truncate">
+                                    {ord.delivery_partner.full_name} •{" "}
+                                    {ord.delivery_partner.vehicle_type.toUpperCase()} (
+                                    {ord.delivery_partner.vehicle_number})
+                                  </span>
+                                </p>
+                                <p className="text-[10px] font-bold text-gray-600 dark:text-gray-300">
+                                  {ds === "assigned"
+                                    ? "पार्टनर दुकानातून ऑर्डर घेण्यासाठी निघाले आहेत"
+                                    : ds === "picked_up"
+                                    ? "पार्टनरने दुकानातून ऑर्डर उचलली आहे"
+                                    : ds === "out_for_delivery"
+                                    ? "पार्टनर तुमच्या लोकेशनकडे येत आहेत!"
+                                    : ds === "delivered" || ord.status === "delivered"
+                                    ? "ऑर्डर सुरक्षित पोहोचवली ✓"
+                                    : "डिलिव्हरी पार्टनर अ‍ॅक्टिव्ह"}
+                                </p>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {partnerPhone10 && (
+                                  <a
+                                    href={`tel:+91${partnerPhone10}`}
+                                    className="inline-flex items-center gap-1 rounded-lg bg-[#1B5E20] px-2 py-1 text-[10px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                                  >
+                                    <Phone className="h-3 w-3" />
+                                    Call
+                                  </a>
+                                )}
+                                {hasLiveCoords && stepIdx < 4 && (
+                                  <a
+                                    href={`https://www.google.com/maps?q=${ord.partner_lat},${ord.partner_lng}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 rounded-lg border border-[#1B5E20] bg-white px-2 py-1 text-[10px] font-extrabold text-[#1B5E20] dark:bg-[#0B120E] dark:text-[#8BC34A]"
+                                  >
+                                    <Navigation className="h-3 w-3" />
+                                    Live Map
+                                  </a>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {ord.delivery_otp && stepIdx < 4 && (
+                          <div className="mt-2 flex items-center justify-between rounded-xl border border-dashed border-[#8BC34A] bg-[#F8FCF6] px-2.5 py-1.5 text-[10.5px] dark:bg-[#16221B]">
+                            <span className="flex items-center gap-1 font-bold text-[#142815] dark:text-gray-200">
+                              <KeyRound className="h-3.5 w-3.5 text-[#1B5E20] dark:text-[#8BC34A]" />
+                              डिलिव्हरी पार्टनर आल्यावर हा OTP सांगा:
+                            </span>
+                            <span className="rounded-lg bg-[#1B5E20] px-2 py-0.5 text-xs font-extrabold tracking-widest text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
+                              {ord.delivery_otp}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
-                  <span className="rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
-                    {ord.status}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}

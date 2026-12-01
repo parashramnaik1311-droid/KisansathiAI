@@ -24,6 +24,9 @@ import {
   Camera,
   X,
   Navigation,
+  Truck,
+  KeyRound,
+  Radio,
 } from "lucide-react";
 import { useKisan } from "@/context/KisanContext";
 import { compressImageFile } from "@/lib/compressImage";
@@ -65,6 +68,22 @@ interface SellerOrder {
   total_amount: number;
   delivery_mode: string;
   status: string;
+  delivery_partner_id?: string | null;
+  delivery_status?: string | null;
+  delivery_fee?: number | null;
+  pickup_otp?: string | null;
+  delivery_otp?: string | null;
+  partner_lat?: number | null;
+  partner_lng?: number | null;
+  delivery_partner?: {
+    id: string;
+    full_name: string;
+    phone: string;
+    vehicle_type: string;
+    vehicle_number: string;
+    lat?: number | null;
+    lng?: number | null;
+  } | null;
   created_at: string;
   agro_shops?: {
     id: string;
@@ -207,9 +226,9 @@ export default function SellerHubPanel({
   const [editBusy, setEditBusy] = useState(false);
   const [editErr, setEditErr] = useState<string | null>(null);
 
-  const loadSellerData = useCallback(async () => {
+  const loadSellerData = useCallback(async (silent = false) => {
     if (!accessToken) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     setStatusError(null);
     const headers = { Authorization: `Bearer ${accessToken}` };
     try {
@@ -235,22 +254,32 @@ export default function SellerHubPanel({
       if (provRes.ok && Array.isArray(provJ.providers)) setProviders(provJ.providers);
       if (shopRes.ok && Array.isArray(shopJ.shops)) setShops(shopJ.shops);
     } catch (err) {
-      setStatusError(err instanceof Error ? err.message : "Failed to load Seller Hub");
+      if (!silent) {
+        setStatusError(err instanceof Error ? err.message : "Failed to load Seller Hub");
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [accessToken]);
 
   useEffect(() => {
-    loadSellerData();
+    loadSellerData(false);
   }, [loadSellerData]);
 
   useEffect(() => {
     const onLiveSync = () => {
-      void loadSellerData();
+      void loadSellerData(true);
     };
     window.addEventListener("kisan-live-sync", onLiveSync);
-    return () => window.removeEventListener("kisan-live-sync", onLiveSync);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void loadSellerData(true);
+      }
+    }, 6000);
+    return () => {
+      window.removeEventListener("kisan-live-sync", onLiveSync);
+      window.clearInterval(timer);
+    };
   }, [loadSellerData]);
 
   const updateBookingStatus = async (id: string, status: string) => {
@@ -518,7 +547,9 @@ export default function SellerHubPanel({
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={loadSellerData}
+              onClick={() => {
+                void loadSellerData(false);
+              }}
               disabled={loading}
               aria-label="Refresh Seller Hub"
               className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25 disabled:opacity-50"
@@ -921,6 +952,64 @@ export default function SellerHubPanel({
                       )}
                     </div>
 
+                    {/* Live Delivery Partner Sync Strip (Zomato-style) */}
+                    {ord.delivery_mode === "delivery" && ord.status !== "rejected" && ord.status !== "cancelled" && (
+                      <div className="mt-2 rounded-xl border border-[#CBE0C4] bg-[#F1F8E9]/80 p-2 dark:border-[#2E7D32]/50 dark:bg-[#102016]">
+                        {ord.status === "pending" ? (
+                          <p className="flex items-center gap-1.5 text-[10.5px] font-bold text-amber-800 dark:text-amber-300">
+                            <Radio className="h-3.5 w-3.5 shrink-0" />
+                            Accept केल्यावर जवळच्या Delivery Partner ला लगेच ही ऑर्डर दिसेल.
+                          </p>
+                        ) : !ord.delivery_partner ? (
+                          <p className="flex items-center gap-1.5 text-[10.5px] font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                            <Radio className="h-3.5 w-3.5 shrink-0 animate-pulse" />
+                            Delivery Partner शोधत आहे (Partner App वर लाईव्ह)
+                            {ord.pickup_otp ? (
+                              <span className="ml-auto rounded-md bg-white px-1.5 py-0.5 text-[10px] text-[#14532D] dark:bg-[#0B120E] dark:text-[#A5D6A7]">
+                                Pickup OTP: {ord.pickup_otp}
+                              </span>
+                            ) : null}
+                          </p>
+                        ) : (
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="flex items-center gap-1 text-[11px] font-extrabold text-[#14532D] dark:text-[#A5D6A7]">
+                                <Truck className="h-3.5 w-3.5 shrink-0" />
+                                <span className="truncate">
+                                  {ord.delivery_partner.full_name} ({ord.delivery_partner.vehicle_type.toUpperCase()} • {ord.delivery_partner.vehicle_number})
+                                </span>
+                              </p>
+                              <p className="mt-0.5 text-[10px] font-bold text-gray-600 dark:text-gray-300">
+                                {ord.delivery_status === "assigned"
+                                  ? "दुकानाकडे पिकअपसाठी येत आहेत"
+                                  : ord.delivery_status === "picked_up"
+                                  ? "दुकानातून पिकअप झाले"
+                                  : ord.delivery_status === "out_for_delivery"
+                                  ? "शेतकऱ्याकडे डिलिव्हरीसाठी निघाले"
+                                  : ord.delivery_status === "delivered" || ord.status === "delivered"
+                                  ? "डिलिव्हरी पूर्ण झाली ✓"
+                                  : "पार्टनर जोडला गेला"}
+                                {ord.pickup_otp && ord.delivery_status === "assigned"
+                                  ? ` • Pickup OTP: ${ord.pickup_otp}`
+                                  : ""}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              {ord.delivery_partner.phone && (
+                                <a
+                                  href={`tel:+91${cleanTenDigits(ord.delivery_partner.phone)}`}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[#1B5E20] px-2 py-1 text-[10px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                                >
+                                  <Phone className="h-3 w-3" />
+                                  Partner Call
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     <div className="mt-2.5 flex flex-wrap gap-1.5">
                       {phone10 && (
                         <a
@@ -964,16 +1053,17 @@ export default function SellerHubPanel({
                           </button>
                         </>
                       )}
-                      {ord.status === "accepted" && (
-                        <button
-                          type="button"
-                          disabled={busyId === ord.id}
-                          onClick={() => updateOrderStatus(ord.id, "delivered")}
-                          className="rounded-xl bg-[#1B5E20] px-3 py-1.5 text-[10.5px] font-extrabold text-white disabled:opacity-50"
-                        >
-                          {t.markDeliveredBtn}
-                        </button>
-                      )}
+                      {ord.status === "accepted" &&
+                        (!ord.delivery_partner_id || ord.delivery_mode === "pickup") && (
+                          <button
+                            type="button"
+                            disabled={busyId === ord.id}
+                            onClick={() => updateOrderStatus(ord.id, "delivered")}
+                            className="rounded-xl bg-[#1B5E20] px-3 py-1.5 text-[10.5px] font-extrabold text-white disabled:opacity-50"
+                          >
+                            {t.markDeliveredBtn}
+                          </button>
+                        )}
                     </div>
                   </div>
                 );

@@ -876,6 +876,26 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
               createdAt: ord.updated_at || ord.created_at || new Date().toISOString(),
               read: false,
             });
+          } else if (ord.delivery_mode === "delivery" && ord.delivery_status) {
+            const ds = ord.delivery_status;
+            const pName = ord.delivery_partner?.full_name || "Delivery Partner";
+            if (ds === "assigned" || ds === "picked_up" || ds === "out_for_delivery" || ds === "delivered") {
+              const titleMap: Record<string, string> = {
+                assigned: `डिलिव्हरी पार्टनर मिळाला • ${pName}`,
+                picked_up: `पार्टनरने ऑर्डर पिकअप केली • #${ord.order_code}`,
+                out_for_delivery: `ऑर्डर डिलिव्हरीसाठी निघाली • #${ord.order_code}`,
+                delivered: `ऑर्डर डिलिव्हर झाली ✓ • #${ord.order_code}`,
+              };
+              candidates.push({
+                id: `sod:${ord.id}:${ds}`,
+                kind: "order",
+                title: titleMap[ds] || `डिलिव्हरी अपडेट • #${ord.order_code}`,
+                body: `${ord.farmer_name} • ${ord.village} • ₹${ord.total_amount}`,
+                href: "/seller",
+                createdAt: ord.updated_at || ord.created_at || new Date().toISOString(),
+                read: false,
+              });
+            }
           }
         }
         for (const bk of buyerBk) {
@@ -897,7 +917,30 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
           }
         }
         for (const ord of buyerOrd) {
+          const ds = ord.delivery_status;
+          const pName = ord.delivery_partner?.full_name || "Delivery Partner";
           if (
+            ord.delivery_mode === "delivery" &&
+            (ds === "assigned" || ds === "picked_up" || ds === "out_for_delivery" || ds === "delivered")
+          ) {
+            const titleMap: Record<string, string> = {
+              assigned: `डिलिव्हरी पार्टनर निघाले! #${ord.order_code}`,
+              picked_up: `ऑर्डर दुकानातून पिकअप झाली! #${ord.order_code}`,
+              out_for_delivery: `ऑर्डर तुमच्या दारात येत आहे! #${ord.order_code}`,
+              delivered: `ऑर्डर डिलिव्हर झाली ✓ #${ord.order_code}`,
+            };
+            const otpNote =
+              ord.delivery_otp && ds !== "delivered" ? ` • OTP: ${ord.delivery_otp}` : "";
+            candidates.push({
+              id: `bod:${ord.id}:${ds}`,
+              kind: "buyer_update",
+              title: titleMap[ds],
+              body: `${pName} (${ord.agro_shops?.shop_name || "Shop"})${otpNote}`,
+              href: "/bookings",
+              createdAt: ord.updated_at || ord.created_at || new Date().toISOString(),
+              read: false,
+            });
+          } else if (
             ord.status === "accepted" ||
             ord.status === "delivered" ||
             ord.status === "rejected" ||
@@ -906,7 +949,10 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
             candidates.push({
               id: `bo:${ord.id}:${ord.status}`,
               kind: "buyer_update",
-              title: `ऑर्डर अपडेट #${ord.order_code}: ${ord.status.toUpperCase()}`,
+              title:
+                ord.status === "accepted"
+                  ? `दुकानदाराने ऑर्डर स्वीकारली ✓ #${ord.order_code}`
+                  : `ऑर्डर अपडेट #${ord.order_code}: ${ord.status.toUpperCase()}`,
               body: `${ord.agro_shops?.shop_name || ""} • ₹${ord.total_amount}`,
               href: "/bookings",
               createdAt: ord.updated_at || ord.created_at || new Date().toISOString(),
@@ -1115,7 +1161,7 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
       if (document.visibilityState === "visible") {
         triggerSync();
       }
-    }, 8000);
+    }, 5000);
 
     const onVisibility = () => {
       if (document.visibilityState === "visible") {

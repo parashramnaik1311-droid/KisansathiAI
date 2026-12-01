@@ -10,6 +10,33 @@ import {
 
 export const dynamic = "force-dynamic";
 
+function generateFourDigitOtp() {
+  return String(Math.floor(1000 + Math.random() * 9000));
+}
+
+async function attachDeliveryPartners(supabase, rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  const partnerIds = Array.from(
+    new Set(list.map((r) => r.delivery_partner_id).filter(Boolean))
+  );
+  if (partnerIds.length === 0) {
+    return list.map((r) => ({ ...r, delivery_partner: null }));
+  }
+  try {
+    const { data: partners } = await supabase
+      .from("delivery_partners")
+      .select("id, full_name, phone, vehicle_type, vehicle_number, lat, lng, is_online")
+      .in("id", partnerIds);
+    const map = new Map((partners || []).map((p) => [p.id, p]));
+    return list.map((r) => ({
+      ...r,
+      delivery_partner: r.delivery_partner_id ? map.get(r.delivery_partner_id) || null : null,
+    }));
+  } catch {
+    return list.map((r) => ({ ...r, delivery_partner: null }));
+  }
+}
+
 export async function GET(request) {
   const limit = checkRateLimit(request, { keyPrefix: "orders-get", max: 120 });
   if (!limit.allowed) return limit.response;
@@ -104,10 +131,12 @@ export async function GET(request) {
     );
   }
 
+  const enrichedOrders = await attachDeliveryPartners(supabase, data || []);
+
   return NextResponse.json({
     source: "Supabase Orders",
     updated_at: new Date().toISOString(),
-    orders: data || [],
+    orders: enrichedOrders,
   });
 }
 
@@ -168,23 +197,53 @@ export async function POST(request) {
     }, 0);
 
     const order_code = `ORD-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+    const isDelivery = delivery_mode === "delivery";
+    const insertPayload = {
+      order_code,
+      farmer_user_id: user?.id || null,
+      farmer_name,
+      mobile,
+      village,
+      shop_id,
+      items,
+      total_amount,
+      delivery_mode,
+      status: "pending",
+      ...(isDelivery
+        ? {
+            delivery_otp: generateFourDigitOtp(),
+            pickup_otp: generateFourDigitOtp(),
+          }
+        : {}),
+    };
 
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from("orders")
-      .insert({
-        order_code,
-        farmer_user_id: user?.id || null,
-        farmer_name,
-        mobile,
-        village,
-        shop_id,
-        items,
-        total_amount,
-        delivery_mode,
-        status: "pending",
-      })
+      .insert(insertPayload)
       .select("*, agro_shops(id, shop_name, phone, village)")
       .single();
+
+    // Fallback if optional delivery OTP columns are unavailable in older schema
+    if (error && isDelivery) {
+      const retry = await supabase
+        .from("orders")
+        .insert({
+          order_code,
+          farmer_user_id: user?.id || null,
+          farmer_name,
+          mobile,
+          village,
+          shop_id,
+          items,
+          total_amount,
+          delivery_mode,
+          status: "pending",
+        })
+        .select("*, agro_shops(id, shop_name, phone, village)")
+        .single();
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
       return NextResponse.json(
@@ -193,12 +252,24 @@ export async function POST(request) {
       );
     }
 
+    if (data?.id) {
+      try {
+        await supabase.from("order_tracking_events").insert({
+          order_id: data.id,
+          status: "pending",
+          note: "Order placed by Farmer",
+        });
+      } catch {}
+    }
+
+    const [enriched] = await attachDeliveryPartners(supabase, [data]);
+
     return NextResponse.json(
       {
         ok: true,
         source: "Supabase Orders",
         updated_at: data.created_at,
-        order: data,
+        order: enriched || data,
       },
       { status: 201 }
     );
@@ -249,12 +320,34 @@ export async function PATCH(request) {
       );
     }
 
-    const { data, error } = await supabase
+    const nowIso = new Date().toISOString();
+    const updatePatch = { status, updated_at: nowIso };
+    if (status === "accepted" && existing.delivery_mode === "delivery") {
+      updatePatch.delivery_status = existing.delivery_status || "ready_for_pickup";
+      if (!existing.pickup_otp) updatePatch.pickup_otp = generateFourDigitOtp();
+      if (!existing.delivery_otp) updatePatch.delivery_otp = generateFourDigitOtp();
+    } else if (status === "delivered" && existing.delivery_mode === "delivery") {
+      updatePatch.delivery_status = "delivered";
+      updatePatch.delivered_at = existing.delivered_at || nowIso;
+    }
+
+    let { data, error } = await supabase
       .from("orders")
-      .update({ status, updated_at: new Date().toISOString() })
+      .update(updatePatch)
       .eq("id", id)
       .select("*, agro_shops(id, shop_name, phone, village)")
       .single();
+
+    if (error) {
+      const retry = await supabase
+        .from("orders")
+        .update({ status, updated_at: nowIso })
+        .eq("id", id)
+        .select("*, agro_shops(id, shop_name, phone, village)")
+        .single();
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
       return NextResponse.json(
@@ -263,7 +356,26 @@ export async function PATCH(request) {
       );
     }
 
-    return NextResponse.json({ ok: true, order: data });
+    try {
+      await supabase.from("order_tracking_events").insert({
+        order_id: id,
+        partner_id: data?.delivery_partner_id || null,
+        status:
+          status === "accepted" && existing.delivery_mode === "delivery"
+            ? "ready_for_pickup"
+            : status,
+        note:
+          status === "accepted"
+            ? existing.delivery_mode === "delivery"
+              ? "Order accepted by Shop & live on Delivery Partner radar"
+              : "Order accepted by Shop"
+            : `Order marked ${status}`,
+      });
+    } catch {}
+
+    const [enriched] = await attachDeliveryPartners(supabase, [data]);
+
+    return NextResponse.json({ ok: true, order: enriched || data });
   } catch (err) {
     return NextResponse.json(
       { error: "Invalid update payload", code: "BAD_REQUEST", details: String(err) },

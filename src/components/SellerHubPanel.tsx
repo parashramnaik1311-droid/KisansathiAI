@@ -28,6 +28,7 @@ import {
   KeyRound,
   Radio,
   Trash2,
+  Share2,
 } from "lucide-react";
 import { useKisan } from "@/context/KisanContext";
 import { compressImageFile } from "@/lib/compressImage";
@@ -177,14 +178,6 @@ function cleanTenDigits(phone?: string | null) {
   return String(phone || "").replace(/\D/g, "").slice(-10);
 }
 
-const SELLER_CANCEL_REASONS = [
-  "उत्पादन सध्या स्टॉकमध्ये नाही (Out of Stock)",
-  "दुकान आज बंद / उपलब्ध नाही",
-  "जवळचा डिलिव्हरी पार्टनर उपलब्ध नाही",
-  "किंमत किंवा प्रमाणात तफावत आहे",
-  "इतर कारण (खाली लिहा)",
-];
-
 export default function SellerHubPanel({
   compact = false,
   listingsOnly = false,
@@ -193,6 +186,9 @@ export default function SellerHubPanel({
   listingsOnly?: boolean;
 }) {
   const { accessToken, supabaseUser, triggerNotificationSync, t } = useKisan();
+  const sellerCancelReasons: string[] = Array.isArray(t.sellerCancelReasons)
+    ? t.sellerCancelReasons
+    : [];
 
   const [tab, setTab] = useState<SellerTab>(listingsOnly ? "listings" : "all");
   const [loading, setLoading] = useState(false);
@@ -203,6 +199,7 @@ export default function SellerHubPanel({
   const [providers, setProviders] = useState<OwnedProvider[]>([]);
   const [shops, setShops] = useState<OwnedShop[]>([]);
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [catalogNotice, setCatalogNotice] = useState<string | null>(null);
 
   // Edit Shop modal state
   const [editingShop, setEditingShop] = useState<OwnedShop | null>(null);
@@ -245,12 +242,13 @@ export default function SellerHubPanel({
     orderCode: string;
     nextStatus: "rejected" | "cancelled";
   } | null>(null);
-  const [sellerCancelChoice, setSellerCancelChoice] = useState(SELLER_CANCEL_REASONS[0]);
+  const [sellerCancelChoice, setSellerCancelChoice] = useState<string>(sellerCancelReasons[0]);
   const [sellerCancelCustom, setSellerCancelCustom] = useState("");
   const [sellerCancelErr, setSellerCancelErr] = useState<string | null>(null);
 
-  // Seller add product modal state
+  // Seller add/edit product modal state
   const [addProdShop, setAddProdShop] = useState<OwnedShop | null>(null);
+  const [editingProdProductId, setEditingProdProductId] = useState<string | null>(null);
   const [prodCatalog, setProdCatalog] = useState<
     Array<{ id: string; name: string; technical_name: string; type: string; pack_size: string }>
   >([]);
@@ -381,7 +379,7 @@ export default function SellerHubPanel({
 
   const openSellerCancelModal = (ord: SellerOrder, nextStatus: "rejected" | "cancelled") => {
     setCancelOrderTarget({ id: ord.id, orderCode: ord.order_code, nextStatus });
-    setSellerCancelChoice(SELLER_CANCEL_REASONS[0]);
+    setSellerCancelChoice(sellerCancelReasons[0]);
     setSellerCancelCustom("");
     setSellerCancelErr(null);
   };
@@ -389,10 +387,10 @@ export default function SellerHubPanel({
   const handleConfirmSellerCancel = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!cancelOrderTarget) return;
-    const isOther = sellerCancelChoice === SELLER_CANCEL_REASONS[SELLER_CANCEL_REASONS.length - 1];
+    const isOther = sellerCancelChoice === sellerCancelReasons[sellerCancelReasons.length - 1];
     const reason = (isOther ? sellerCancelCustom : sellerCancelChoice).trim();
     if (reason.length < 3) {
-      setSellerCancelErr("ऑर्डर रद्द करण्याचे स्पष्ट कारण लिहिणे आवश्यक आहे.");
+      setSellerCancelErr(t.reasonValidationErr);
       return;
     }
     const ok = await updateOrderStatus(
@@ -405,21 +403,22 @@ export default function SellerHubPanel({
     }
   };
 
-  const openAddProductModal = async (shop: OwnedShop) => {
+  const openAddProductModal = async (shop: OwnedShop, existingProd?: OwnedShopProduct) => {
     setAddProdShop(shop);
-    setProdMode("custom");
-    setSelectedCatalogId("");
+    setEditingProdProductId(existingProd ? existingProd.product_id : null);
+    setProdMode(existingProd ? "catalog" : "custom");
+    setSelectedCatalogId(existingProd ? existingProd.product_id : "");
     setProdForm({
-      name: "",
+      name: existingProd?.name || "",
       technical_name: "",
       type: "chemical",
-      pack_size: "",
-      price: "",
-      in_stock: true,
-      photo: "",
+      pack_size: existingProd?.pack_size || "",
+      price: existingProd ? String(existingProd.price) : "",
+      in_stock: existingProd ? existingProd.in_stock : true,
+      photo: existingProd?.photo || "",
     });
     setProdErr(null);
-    if (prodCatalog.length === 0) {
+    if (!existingProd && prodCatalog.length === 0) {
       try {
         const res = await fetch("/api/shop-products");
         const json = await res.json().catch(() => ({}));
@@ -432,30 +431,96 @@ export default function SellerHubPanel({
     }
   };
 
+  const buildCatalogText = (targetShop?: OwnedShop) => {
+    const shopList = targetShop ? [targetShop] : shops;
+    if (shopList.length === 0) return "";
+    const sections = shopList.map((s) => {
+      const inStockProds = (s.products || []).filter((p) => p.in_stock && Number(p.price) > 0);
+      const lines = inStockProds.map(
+        (p, i) => `${i + 1}. ${p.name} (${p.pack_size}) - ₹${p.price}`
+      );
+      return `*${s.shop_name}* (${s.village})\n📞 +91 ${cleanTenDigits(s.phone)}\n${
+        lines.length > 0 ? lines.join("\n") : "• Contact us for latest stock & rates."
+      }`;
+    });
+    return `📦 *MeKisan ${t.sellerCatalogTitle}*\n\n${sections.join("\n\n")}`;
+  };
+
+  const handleShareCatalog = async (shop: OwnedShop) => {
+    const text = buildCatalogText(shop);
+    if (!text) return;
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({ title: `${shop.shop_name} — ${t.sellerCatalogTitle}`, text });
+        return;
+      } catch {}
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      setCatalogNotice(t.catalogCopiedMsg);
+      window.setTimeout(() => setCatalogNotice(null), 4000);
+    } catch {
+      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+    }
+  };
+
+  const handleSendCatalogToEnquirer = (enq: SellerEnquiry) => {
+    const phone10 = cleanTenDigits(enq.buyer_phone);
+    const catalogBody = buildCatalogText();
+    const fullMsg = catalogBody
+      ? `${enq.buyer_name},\n\n${catalogBody}`
+      : `${enq.buyer_name}, we received your enquiry: "${enq.message}".`;
+    if (phone10) {
+      window.open(
+        `https://wa.me/91${phone10}?text=${encodeURIComponent(fullMsg)}`,
+        "_blank",
+        "noopener,noreferrer"
+      );
+    } else {
+      try {
+        void navigator.clipboard.writeText(fullMsg);
+        setCatalogNotice(t.catalogCopiedMsg);
+        window.setTimeout(() => setCatalogNotice(null), 4000);
+      } catch {}
+    }
+    if (enq.status === "pending") {
+      void updateEnquiryStatus(enq.id, "contacted");
+    }
+  };
+
   const handleSaveNewProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!accessToken || !addProdShop) return;
     const priceNum = Number(prodForm.price);
     if (!Number.isFinite(priceNum) || priceNum <= 0) {
-      setProdErr("किंमतीशिवाय कोणतेही प्रोडक्ट लिस्ट होणार नाही. कृपया ₹ > 0 किंमत भरा.");
+      setProdErr(t.priceRequiredListingErr);
       return;
     }
-    if (prodMode === "catalog" && !selectedCatalogId) {
-      setProdErr("कृपया यादीतून एक प्रोडक्ट निवडा.");
+    if (!editingProdProductId && prodMode === "catalog" && !selectedCatalogId) {
+      setProdErr(t.selectCatalogPlaceholder);
       return;
     }
     if (
+      !editingProdProductId &&
       prodMode === "custom" &&
       (!prodForm.name.trim() || !prodForm.technical_name.trim() || !prodForm.pack_size.trim())
     ) {
-      setProdErr("प्रोडक्ट नाव, घटक/ब्रँड नाव आणि पॅक साईझ भरणे आवश्यक आहे.");
+      setProdErr(`${t.productNamePlaceholder} / ${t.techBrandPlaceholder} / ${t.packSizePlaceholder}`);
       return;
     }
     setProdBusy(true);
     setProdErr(null);
     try {
       const payload =
-        prodMode === "catalog"
+        editingProdProductId
+          ? {
+              shop_id: addProdShop.id,
+              product_id: editingProdProductId,
+              price: priceNum,
+              in_stock: prodForm.in_stock,
+              photo: prodForm.photo || undefined,
+            }
+          : prodMode === "catalog"
           ? {
               shop_id: addProdShop.id,
               product_id: selectedCatalogId,
@@ -483,12 +548,13 @@ export default function SellerHubPanel({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(json?.error || "प्रोडक्ट सेव्ह करण्यात त्रुटी आली");
+        throw new Error(json?.error || "Failed to save product");
       }
       setAddProdShop(null);
+      setEditingProdProductId(null);
       await loadSellerData();
     } catch (err) {
-      setProdErr(err instanceof Error ? err.message : "प्रोडक्ट सेव्ह करण्यात त्रुटी आली");
+      setProdErr(err instanceof Error ? err.message : "Failed to save product");
     } finally {
       setProdBusy(false);
     }
@@ -718,7 +784,7 @@ export default function SellerHubPanel({
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center gap-1 rounded-full bg-[#FDD835] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#142815]">
                 <Store className="h-3 w-3" />
-                {listingsOnly ? "MY SHOP & SERVICES" : "SELLER HUB"}
+                {listingsOnly ? t.sellerCatalogTitle : t.navSellerHub}
               </span>
               {!listingsOnly && totalPending > 0 && (
                 <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-extrabold text-white">
@@ -861,7 +927,7 @@ export default function SellerHubPanel({
           </div>
         )}
 
-        {/* INCOMING ENQUIRIES */}
+        {/* INCOMING ENQUIRIES (Clean Name, Phone, Address, Enquiry + Call/WhatsApp/Send Catalog) */}
         {visibleEnquiries.length > 0 && (
           <div className="space-y-2">
             <p className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[#1B5E20] dark:text-[#8BC34A]">
@@ -873,26 +939,21 @@ export default function SellerHubPanel({
                 const phone10 = cleanTenDigits(enq.buyer_phone);
                 const waUrl = phone10
                   ? `https://wa.me/91${phone10}?text=${encodeURIComponent(
-                      `नमस्कार ${enq.buyer_name}, MeKisan OS वरील तुमच्या "${enq.target_name}" च्या चौकशी (${enq.enquiry_code}) संदर्भात संपर्क करत आहोत.`
+                      `${enq.buyer_name}, regarding your enquiry on MeKisan: "${enq.message}"`
                     )}`
                   : "#";
                 return (
                   <div
                     key={enq.id}
-                    className="rounded-2xl border border-[#DCE8D8] bg-[#F8FCF6] p-3 text-xs shadow-sm dark:border-[#26382E] dark:bg-[#0D1711]"
+                    className="rounded-2xl border border-[#DCE8D8] bg-[#F8FCF6] p-3.5 text-xs shadow-sm dark:border-[#26382E] dark:bg-[#0D1711]"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="truncate font-extrabold text-[#142815] dark:text-[#F1F5F2]">
-                          {enq.target_name}
+                        <p className="truncate text-sm font-extrabold text-[#142815] dark:text-[#F1F5F2]">
+                          {enq.buyer_name}
                         </p>
-                        <p className="text-[10.5px] font-semibold text-gray-500">
-                          #{enq.enquiry_code} •{" "}
-                          {enq.channel === "whatsapp"
-                            ? "WhatsApp"
-                            : enq.channel === "call"
-                            ? "Call"
-                            : "Online"}
+                        <p className="mt-0.5 text-[11px] font-bold text-[#1B5E20] dark:text-[#8BC34A]">
+                          📞 {phone10 || enq.buyer_phone}
                         </p>
                       </div>
                       <span
@@ -904,59 +965,59 @@ export default function SellerHubPanel({
                       </span>
                     </div>
 
+                    <p className="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-gray-600 dark:text-gray-300">
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
+                      <span className="truncate">{enq.village}</span>
+                    </p>
+
                     <div className="mt-2 rounded-xl border border-[#DCE8D8] bg-white p-2.5 dark:border-[#26382E] dark:bg-[#16221B]">
-                      <p className="font-bold text-[#142815] dark:text-[#F1F5F2]">
-                        {t.buyerLabel}: {enq.buyer_name} ({phone10 || enq.buyer_phone})
+                      <p className="text-[10px] font-extrabold uppercase tracking-wide text-gray-400">
+                        {t.enquiryLabel}
                       </p>
-                      <p className="text-[11px] text-gray-600 dark:text-gray-300">
-                        📍 {enq.village}
-                      </p>
-                      <p className="mt-1 rounded-lg bg-[#F5F7F5] px-2 py-1.5 text-[11px] font-semibold text-[#1B5E20] dark:bg-[#0B120E] dark:text-[#A5D6A7]">
+                      <p className="mt-0.5 text-xs font-bold text-[#142815] dark:text-[#F1F5F2]">
                         “{enq.message}”
                       </p>
                     </div>
 
-                    <div className="mt-2.5 flex flex-wrap gap-1.5">
-                      {phone10 && (
+                    <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+                      {phone10 ? (
                         <a
                           href={`tel:+91${phone10}`}
-                          className="inline-flex items-center gap-1 rounded-xl border border-[#2E7D32] bg-white px-2.5 py-1.5 text-[10.5px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
+                          onClick={() => {
+                            if (enq.status === "pending") void updateEnquiryStatus(enq.id, "contacted");
+                          }}
+                          className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#2E7D32] bg-white px-2 py-2 text-[10.5px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
                         >
-                          <Phone className="h-3 w-3" />
-                          {t.callNowBtn}
+                          <Phone className="h-3 w-3 shrink-0" />
+                          <span className="truncate">{t.callNowBtn}</span>
                         </a>
+                      ) : (
+                        <span />
                       )}
-                      {phone10 && (
+                      {phone10 ? (
                         <a
                           href={waUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-xl bg-[#25D366] px-2.5 py-1.5 text-[10.5px] font-extrabold text-white"
+                          onClick={() => {
+                            if (enq.status === "pending") void updateEnquiryStatus(enq.id, "contacted");
+                          }}
+                          className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#25D366] px-2 py-2 text-[10.5px] font-extrabold text-white"
                         >
-                          <MessageCircle className="h-3 w-3" />
-                          WhatsApp
+                          <MessageCircle className="h-3 w-3 shrink-0" />
+                          <span className="truncate">WhatsApp</span>
                         </a>
+                      ) : (
+                        <span />
                       )}
-                      {enq.status === "pending" && (
-                        <button
-                          type="button"
-                          disabled={busyId === enq.id}
-                          onClick={() => updateEnquiryStatus(enq.id, "contacted")}
-                          className="rounded-xl bg-[#1B5E20] px-2.5 py-1.5 text-[10.5px] font-extrabold text-white disabled:opacity-50"
-                        >
-                          {t.markContactedBtn}
-                        </button>
-                      )}
-                      {(enq.status === "pending" || enq.status === "contacted") && (
-                        <button
-                          type="button"
-                          disabled={busyId === enq.id}
-                          onClick={() => updateEnquiryStatus(enq.id, "resolved")}
-                          className="rounded-xl bg-emerald-600 px-2.5 py-1.5 text-[10.5px] font-extrabold text-white disabled:opacity-50"
-                        >
-                          {t.markResolvedBtn}
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleSendCatalogToEnquirer(enq)}
+                        className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#1B5E20] px-2 py-2 text-[10.5px] font-extrabold text-white shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                      >
+                        <Share2 className="h-3 w-3 shrink-0" />
+                        <span className="truncate">{t.sendCatalogBtn}</span>
+                      </button>
                     </div>
                   </div>
                 );
@@ -1088,9 +1149,35 @@ export default function SellerHubPanel({
             <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
               {visibleOrders.map((ord) => {
                 const phone10 = cleanTenDigits(ord.mobile);
+                const isCancelledOrRejected =
+                  ord.status === "cancelled" || ord.status === "rejected";
+                const isDelivered =
+                  !isCancelledOrRejected &&
+                  (ord.status === "delivered" || ord.delivery_status === "delivered");
+                const isOutForDelivery =
+                  !isCancelledOrRejected &&
+                  !isDelivered &&
+                  ord.delivery_status === "out_for_delivery";
+                const effectiveStatus = isCancelledOrRejected
+                  ? ord.status
+                  : isDelivered
+                  ? "delivered"
+                  : isOutForDelivery
+                  ? "out_for_delivery"
+                  : ord.delivery_status === "picked_up"
+                  ? "picked_up"
+                  : ord.delivery_status === "assigned"
+                  ? "assigned"
+                  : ord.status;
+                const cancelledByLabel =
+                  ord.cancelled_by === "partner"
+                    ? t.cancelledByPartner
+                    : ord.cancelled_by === "seller"
+                    ? t.cancelledBySeller
+                    : t.cancelledByBuyer;
                 const waUrl = phone10
                   ? `https://wa.me/91${phone10}?text=${encodeURIComponent(
-                      `नमस्कार ${ord.farmer_name}, तुमची ऑर्डर #${ord.order_code} (${ord.agro_shops?.shop_name || "Krushi Kendra"}) स्थिती: ${ord.status.toUpperCase()}. एकूण: ₹${ord.total_amount}.`
+                      `${ord.farmer_name} — #${ord.order_code} (${ord.agro_shops?.shop_name || "Krushi Kendra"}): ${effectiveStatus.toUpperCase()} • ₹${ord.total_amount}`
                     )}`
                   : "#";
                 return (
@@ -1109,10 +1196,16 @@ export default function SellerHubPanel({
                       </div>
                       <span
                         className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${statusPillClasses(
-                          ord.status
+                          effectiveStatus
                         )}`}
                       >
-                        {ord.status}
+                        {effectiveStatus === "delivered"
+                          ? t.stepDelivered
+                          : effectiveStatus === "cancelled"
+                          ? t.statusCancelledLabel
+                          : effectiveStatus === "rejected"
+                          ? t.statusRejectedLabel
+                          : effectiveStatus.replace(/_/g, " ")}
                       </span>
                     </div>
 
@@ -1128,15 +1221,28 @@ export default function SellerHubPanel({
                       <p className="mt-0.5 text-[11px] text-gray-600 dark:text-gray-300">
                         📍 {ord.village} • 📞 {phone10}
                         {ord.payment_method === "upi_qr" && ord.payment_collected
-                          ? " • PAID ONLINE ✓"
+                          ? ` • ${t.paidOnlineTag}`
                           : ""}
                       </p>
-                      {(ord.status === "cancelled" || ord.status === "rejected") &&
-                        ord.cancel_reason && (
-                          <p className="mt-1.5 rounded-lg bg-rose-50 px-2 py-1 text-[10.5px] font-bold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
-                            रद्द/नाकारण्याचे कारण: {ord.cancel_reason}
-                          </p>
-                        )}
+
+                      {isCancelledOrRejected && (
+                        <div className="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] font-bold text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300">
+                          {t.cancelReasonPrefix} ({cancelledByLabel}):{" "}
+                          {ord.cancel_reason || t.noCancelReasonProvided}
+                        </div>
+                      )}
+
+                      {isDelivered && (
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] font-extrabold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                          <span>{t.orderDeliveredSafeMsg}</span>
+                          {ord.delivery_partner && (
+                            <span className="text-[10px] font-bold">
+                              {ord.delivery_partner.full_name}
+                            </span>
+                          )}
+                        </div>
+                      )}
+
                       {Array.isArray(ord.items) && ord.items.length > 0 && (
                         <div className="mt-1.5 flex flex-wrap gap-1">
                           {ord.items.map((it, idx) => (
@@ -1151,18 +1257,18 @@ export default function SellerHubPanel({
                       )}
                     </div>
 
-                    {/* Live Delivery Partner Sync Strip (Zomato-style) */}
-                    {ord.delivery_mode === "delivery" && ord.status !== "rejected" && ord.status !== "cancelled" && (
+                    {/* Live Delivery Partner Sync Strip ONLY when order is active (NOT delivered, NOT cancelled/rejected) */}
+                    {ord.delivery_mode === "delivery" && !isCancelledOrRejected && !isDelivered && (
                       <div className="mt-2 rounded-xl border border-[#CBE0C4] bg-[#F1F8E9]/80 p-2 dark:border-[#2E7D32]/50 dark:bg-[#102016]">
                         {ord.status === "pending" ? (
                           <p className="flex items-center gap-1.5 text-[10.5px] font-bold text-amber-800 dark:text-amber-300">
                             <Radio className="h-3.5 w-3.5 shrink-0" />
-                            Accept केल्यावर जवळच्या Delivery Partner ला लगेच ही ऑर्डर दिसेल.
+                            {t.partnerAcceptLiveHint}
                           </p>
                         ) : !ord.delivery_partner ? (
                           <p className="flex items-center gap-1.5 text-[10.5px] font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
                             <Radio className="h-3.5 w-3.5 shrink-0 animate-pulse" />
-                            Delivery Partner शोधत आहे (Partner App वर लाईव्ह)
+                            {t.searchingPartnerLiveHint}
                             {ord.pickup_otp ? (
                               <span className="ml-auto rounded-md bg-white px-1.5 py-0.5 text-[10px] text-[#14532D] dark:bg-[#0B120E] dark:text-[#A5D6A7]">
                                 Pickup OTP: {ord.pickup_otp}
@@ -1180,14 +1286,12 @@ export default function SellerHubPanel({
                               </p>
                               <p className="mt-0.5 text-[10px] font-bold text-gray-600 dark:text-gray-300">
                                 {ord.delivery_status === "assigned"
-                                  ? "दुकानाकडे पिकअपसाठी येत आहेत"
+                                  ? t.partnerHeadingPickupMsg
                                   : ord.delivery_status === "picked_up"
-                                  ? "दुकानातून पिकअप झाले"
+                                  ? t.partnerPickedUpMsg
                                   : ord.delivery_status === "out_for_delivery"
-                                  ? "शेतकऱ्याकडे डिलिव्हरीसाठी निघाले"
-                                  : ord.delivery_status === "delivered" || ord.status === "delivered"
-                                  ? "डिलिव्हरी पूर्ण झाली ✓"
-                                  : "पार्टनर जोडला गेला"}
+                                  ? t.partnerOutForDelMsg
+                                  : t.partnerActiveMsg}
                                 {ord.pickup_otp && ord.delivery_status === "assigned"
                                   ? ` • Pickup OTP: ${ord.pickup_otp}`
                                   : ""}
@@ -1200,7 +1304,7 @@ export default function SellerHubPanel({
                                   className="inline-flex items-center gap-1 rounded-lg bg-[#1B5E20] px-2 py-1 text-[10px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
                                 >
                                   <Phone className="h-3 w-3" />
-                                  Partner Call
+                                  {t.partnerCallBtn}
                                 </a>
                               )}
                             </div>
@@ -1209,7 +1313,7 @@ export default function SellerHubPanel({
                       </div>
                     )}
 
-                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                       {phone10 && (
                         <a
                           href={`tel:+91${phone10}`}
@@ -1230,7 +1334,7 @@ export default function SellerHubPanel({
                           WhatsApp
                         </a>
                       )}
-                      {ord.status === "pending" && (
+                      {!isCancelledOrRejected && !isDelivered && ord.status === "pending" && (
                         <>
                           <button
                             type="button"
@@ -1252,9 +1356,12 @@ export default function SellerHubPanel({
                           </button>
                         </>
                       )}
-                      {ord.status === "accepted" &&
-                        ord.delivery_status !== "out_for_delivery" &&
-                        ord.delivery_status !== "delivered" && (
+                      {!isCancelledOrRejected && !isDelivered && ord.status === "accepted" && (
+                        isOutForDelivery ? (
+                          <span className="rounded-xl bg-amber-50 px-2.5 py-1.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+                            {t.outForDeliveryCancelLocked}
+                          </span>
+                        ) : (
                           <button
                             type="button"
                             disabled={busyId === ord.id}
@@ -1262,10 +1369,13 @@ export default function SellerHubPanel({
                             className="inline-flex items-center gap-1 rounded-xl border border-rose-500 px-2.5 py-1.5 text-[10.5px] font-extrabold text-rose-700 disabled:opacity-50 dark:text-rose-300"
                           >
                             <XCircle className="h-3 w-3" />
-                            Cancel Order
+                            {t.cancelOrderBtn}
                           </button>
-                        )}
-                      {ord.status === "accepted" &&
+                        )
+                      )}
+                      {!isCancelledOrRejected &&
+                        !isDelivered &&
+                        ord.status === "accepted" &&
                         (!ord.delivery_partner_id || ord.delivery_mode === "pickup") && (
                           <button
                             type="button"
@@ -1375,113 +1485,142 @@ export default function SellerHubPanel({
                 )}
 
                 {shops.length > 0 && (
-                  <div className="space-y-2.5">
-                    {shops.map((shop) => (
-                      <div
-                        key={shop.id}
-                        className="rounded-2xl border border-[#DCE8D8] bg-[#F8FCF6] p-3 text-xs dark:border-[#26382E] dark:bg-[#0D1711]"
-                      >
-                        {Array.isArray(shop.photos) && shop.photos.length > 0 && (
-                          <div className="mb-2 flex gap-1.5 overflow-x-auto">
-                            {shop.photos.map((url, idx) => (
-                              <img
-                                key={idx}
-                                src={url}
-                                alt={`${shop.shop_name} ${idx + 1}`}
-                                className="h-16 w-24 shrink-0 rounded-xl object-cover"
-                              />
-                            ))}
-                          </div>
-                        )}
-                        <div className="flex items-center justify-between gap-2">
-                          <div>
-                            <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase text-[#1B5E20] dark:text-[#8BC34A]">
-                              <Store className="h-3 w-3" />
-                              {t.agroShopOption}
-                            </span>
-                            <h4 className="text-sm font-extrabold">{shop.shop_name}</h4>
-                            <p className="text-[11px] text-gray-500">
-                              {shop.village} • 📞 {shop.phone}
-                            </p>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => void openAddProductModal(shop)}
-                              className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-1 text-[10.5px] font-extrabold text-white shadow-sm"
-                            >
-                              <Plus className="h-3 w-3" />
-                              Add Product
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => openEditShop(shop)}
-                              className="inline-flex items-center gap-1 rounded-full bg-[#1B5E20] px-2.5 py-1 text-[10.5px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
-                            >
-                              <Edit3 className="h-3 w-3" />
-                              {t.editShopBtnLabel}
-                            </button>
-                          </div>
-                        </div>
-
-                        {Array.isArray(shop.products) && shop.products.length > 0 ? (
-                          <div className="mt-2.5 space-y-1.5">
-                            {shop.products.map((prod) => (
-                              <div
-                                key={prod.id}
-                                className="flex items-center justify-between gap-2 rounded-xl border border-[#DCE8D8] bg-white px-2.5 py-2 dark:border-[#26382E] dark:bg-[#16221B]"
+                  <div className="space-y-3">
+                    {catalogNotice && (
+                      <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                        {catalogNotice}
+                      </p>
+                    )}
+                    {shops.map((shop) => {
+                      const inStockCount = (shop.products || []).filter((p) => p.in_stock).length;
+                      return (
+                        <div
+                          key={shop.id}
+                          className="rounded-2xl border border-[#CBE0C4] bg-[#F8FCF6] p-3.5 text-xs shadow-sm dark:border-[#26382E] dark:bg-[#0D1711]"
+                        >
+                          {Array.isArray(shop.photos) && shop.photos.length > 0 && (
+                            <div className="mb-2.5 flex gap-1.5 overflow-x-auto">
+                              {shop.photos.map((url, idx) => (
+                                <img
+                                  key={idx}
+                                  src={url}
+                                  alt={`${shop.shop_name} ${idx + 1}`}
+                                  className="h-16 w-24 shrink-0 rounded-xl object-cover"
+                                />
+                              ))}
+                            </div>
+                          )}
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase text-[#1B5E20] dark:text-[#8BC34A]">
+                                <Store className="h-3 w-3" />
+                                {t.sellerCatalogTitle}
+                              </span>
+                              <h4 className="truncate text-sm font-extrabold">{shop.shop_name}</h4>
+                              <p className="text-[11px] text-gray-500">
+                                {shop.village} • 📞 {shop.phone} • {inStockCount}/
+                                {(shop.products || []).length} {t.inStockBadge}
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => void openAddProductModal(shop)}
+                                className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1.5 text-[10.5px] font-extrabold text-white shadow-sm"
                               >
-                                <div className="flex min-w-0 items-center gap-2">
-                                  {prod.photo ? (
-                                    <img
-                                      src={prod.photo}
-                                      alt={prod.name}
-                                      className="h-9 w-9 shrink-0 rounded-lg object-cover"
-                                    />
-                                  ) : (
-                                    <Package className="h-4 w-4 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
-                                  )}
-                                  <div className="min-w-0">
-                                    <p className="truncate font-bold">{prod.name}</p>
-                                    <p className="text-[10.5px] text-gray-500">
-                                      ₹{prod.price} / {prod.pack_size}
-                                    </p>
+                                <Plus className="h-3 w-3" />
+                                {t.addProductBtn}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleShareCatalog(shop)}
+                                className="inline-flex items-center gap-1 rounded-full border border-[#1B5E20] bg-white px-2.5 py-1.5 text-[10.5px] font-extrabold text-[#1B5E20] dark:border-[#2E7D32] dark:bg-[#16221B] dark:text-[#8BC34A]"
+                              >
+                                <Share2 className="h-3 w-3" />
+                                {t.shareCatalogBtn}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openEditShop(shop)}
+                                className="inline-flex items-center gap-1 rounded-full bg-[#1B5E20] px-2.5 py-1.5 text-[10.5px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                              >
+                                <Edit3 className="h-3 w-3" />
+                                {t.editShopBtnLabel}
+                              </button>
+                            </div>
+                          </div>
+
+                          <p className="mt-1.5 text-[10.5px] font-medium text-gray-500 dark:text-gray-400">
+                            {t.sellerCatalogSubtitle}
+                          </p>
+
+                          {Array.isArray(shop.products) && shop.products.length > 0 ? (
+                            <div className="mt-2.5 space-y-1.5">
+                              {shop.products.map((prod) => (
+                                <div
+                                  key={prod.id}
+                                  className="flex items-center justify-between gap-2 rounded-xl border border-[#DCE8D8] bg-white px-2.5 py-2 dark:border-[#26382E] dark:bg-[#16221B]"
+                                >
+                                  <div className="flex min-w-0 items-center gap-2">
+                                    {prod.photo ? (
+                                      <img
+                                        src={prod.photo}
+                                        alt={prod.name}
+                                        className="h-9 w-9 shrink-0 rounded-lg object-cover"
+                                      />
+                                    ) : (
+                                      <Package className="h-4 w-4 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
+                                    )}
+                                    <div className="min-w-0">
+                                      <p className="truncate font-bold">{prod.name}</p>
+                                      <p className="text-[10.5px] font-semibold text-gray-500">
+                                        ₹{prod.price} / {prod.pack_size}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  <div className="flex shrink-0 items-center gap-1">
+                                    <button
+                                      type="button"
+                                      disabled={busyId === prod.id}
+                                      onClick={() => toggleShopProductStock(shop.id, prod)}
+                                      className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold ${
+                                        prod.in_stock
+                                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                          : "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+                                      }`}
+                                    >
+                                      {prod.in_stock ? t.inStockBadge : t.outOfStockBadge}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={busyId === prod.id}
+                                      onClick={() => void openAddProductModal(shop, prod)}
+                                      aria-label={`Edit ${prod.name}`}
+                                      className="rounded-lg border border-[#DCE8D8] bg-[#F8FCF6] p-1.5 text-[#1B5E20] transition hover:bg-[#E8F5E9] disabled:opacity-50 dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
+                                    >
+                                      <Edit3 className="h-3.5 w-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={busyId === prod.id}
+                                      onClick={() => void deleteShopProduct(prod)}
+                                      aria-label={`Delete ${prod.name}`}
+                                      className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 transition hover:bg-rose-100 disabled:opacity-50 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </button>
                                   </div>
                                 </div>
-                                <div className="flex shrink-0 items-center gap-1.5">
-                                  <button
-                                    type="button"
-                                    disabled={busyId === prod.id}
-                                    onClick={() => toggleShopProductStock(shop.id, prod)}
-                                    className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold ${
-                                      prod.in_stock
-                                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                                        : "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
-                                    }`}
-                                  >
-                                    {prod.in_stock ? t.inStockBadge : "Out of Stock"}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={busyId === prod.id}
-                                    onClick={() => void deleteShopProduct(prod)}
-                                    aria-label={`Delete ${prod.name}`}
-                                    title="Delete product"
-                                    className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 transition hover:bg-rose-100 disabled:opacity-50 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300"
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </button>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <p className="mt-2 rounded-xl border border-dashed border-[#CBE0C4] px-3 py-2 text-[11px] font-semibold text-gray-500 dark:border-[#26382E]">
-                            या दुकानात अजून प्रोडक्ट्स नाहीत. वर &quot;+ Add Product&quot; दाबून किंमतीसह प्रोडक्ट जोडा.
-                          </p>
-                        )}
-                      </div>
-                    ))}
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="mt-2.5 rounded-xl border border-dashed border-[#CBE0C4] px-3 py-2.5 text-[11px] font-semibold text-gray-500 dark:border-[#26382E]">
+                              {t.noProductsCatalogHint}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </>
@@ -1851,8 +1990,10 @@ export default function SellerHubPanel({
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-extrabold text-rose-700 dark:text-rose-400">
-                ऑर्डर {cancelOrderTarget.nextStatus === "rejected" ? "नाकारा (Reject)" : "रद्द करा (Cancel)"} •{" "}
-                {cancelOrderTarget.orderCode}
+                {cancelOrderTarget.nextStatus === "rejected"
+                  ? t.rejectOrderModalTitle
+                  : t.cancelOrderModalTitle}{" "}
+                • {cancelOrderTarget.orderCode}
               </h3>
               <button
                 type="button"
@@ -1863,10 +2004,10 @@ export default function SellerHubPanel({
               </button>
             </div>
             <p className="mt-1 text-[11px] font-semibold text-gray-500 dark:text-gray-300">
-              शेतकऱ्याला स्पष्ट माहिती जाण्यासाठी कारण निवडणे अनिवार्य आहे:
+              {t.cancelReasonMandatoryHint}
             </p>
             <div className="mt-3 space-y-2 text-xs">
-              {SELLER_CANCEL_REASONS.map((reason) => (
+              {sellerCancelReasons.map((reason) => (
                 <label
                   key={reason}
                   className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 font-bold transition ${
@@ -1888,12 +2029,12 @@ export default function SellerHubPanel({
                   <span>{reason}</span>
                 </label>
               ))}
-              {sellerCancelChoice === SELLER_CANCEL_REASONS[SELLER_CANCEL_REASONS.length - 1] && (
+              {sellerCancelChoice === sellerCancelReasons[sellerCancelReasons.length - 1] && (
                 <textarea
                   rows={2}
                   value={sellerCancelCustom}
                   onChange={(e) => setSellerCancelCustom(e.target.value)}
-                  placeholder="ऑर्डर रद्द करण्याचे कारण येथे लिहा..."
+                  placeholder={t.writeCancelReasonPlaceholder}
                   className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
                 />
               )}
@@ -1904,14 +2045,14 @@ export default function SellerHubPanel({
                   onClick={() => setCancelOrderTarget(null)}
                   className="flex-1 rounded-xl border border-[#DCE8D8] py-2.5 font-extrabold dark:border-[#26382E]"
                 >
-                  मागे जा
+                  {t.goBackBtn}
                 </button>
                 <button
                   type="submit"
                   disabled={busyId === cancelOrderTarget.id}
                   className="flex-1 rounded-xl bg-rose-600 py-2.5 font-extrabold text-white disabled:opacity-60"
                 >
-                  {busyId === cancelOrderTarget.id ? "रद्द होत आहे..." : "Confirm करा"}
+                  {busyId === cancelOrderTarget.id ? t.cancellingLabel : t.confirmCancelBtn}
                 </button>
               </div>
             </div>
@@ -1919,7 +2060,7 @@ export default function SellerHubPanel({
         </div>
       )}
 
-      {/* SELLER ADD PRODUCT MODAL (Mandatory Price > 0) */}
+      {/* SELLER ADD / EDIT PRODUCT MODAL (Mandatory Price > 0) */}
       {addProdShop && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center">
           <form
@@ -1928,105 +2069,113 @@ export default function SellerHubPanel({
           >
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-base font-extrabold">+ Add Product</h3>
+                <h3 className="text-base font-extrabold">
+                  {editingProdProductId ? t.editProductBtn : `+ ${t.addProductBtn}`}
+                </h3>
                 <p className="text-[11px] font-semibold text-gray-500">
-                  {addProdShop.shop_name} • किंमत (₹) अनिवार्य आहे
+                  {addProdShop.shop_name} • {prodForm.name || t.priceRequiredPlaceholder}
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setAddProdShop(null)}
+                onClick={() => {
+                  setAddProdShop(null);
+                  setEditingProdProductId(null);
+                }}
                 className="rounded-full bg-gray-100 p-1.5 text-gray-600 dark:bg-[#0B120E] dark:text-gray-300"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-              <button
-                type="button"
-                onClick={() => setProdMode("custom")}
-                className={`rounded-xl py-2 font-extrabold ${
-                  prodMode === "custom"
-                    ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
-                    : "border border-[#DCE8D8] bg-[#F5F7F5] dark:border-[#26382E] dark:bg-[#0B120E]"
-                }`}
-              >
-                नवीन प्रोडक्ट लिहा
-              </button>
-              <button
-                type="button"
-                onClick={() => setProdMode("catalog")}
-                className={`rounded-xl py-2 font-extrabold ${
-                  prodMode === "catalog"
-                    ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
-                    : "border border-[#DCE8D8] bg-[#F5F7F5] dark:border-[#26382E] dark:bg-[#0B120E]"
-                }`}
-              >
-                Catalog मधून निवडा
-              </button>
-            </div>
+            {!editingProdProductId && (
+              <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setProdMode("custom")}
+                  className={`rounded-xl py-2 font-extrabold ${
+                    prodMode === "custom"
+                      ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                      : "border border-[#DCE8D8] bg-[#F5F7F5] dark:border-[#26382E] dark:bg-[#0B120E]"
+                  }`}
+                >
+                  {t.customProductTab}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setProdMode("catalog")}
+                  className={`rounded-xl py-2 font-extrabold ${
+                    prodMode === "catalog"
+                      ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                      : "border border-[#DCE8D8] bg-[#F5F7F5] dark:border-[#26382E] dark:bg-[#0B120E]"
+                  }`}
+                >
+                  {t.fromCatalogTab}
+                </button>
+              </div>
+            )}
 
             <div className="mt-3 space-y-2.5 text-xs">
-              {prodMode === "catalog" ? (
-                <select
-                  required
-                  value={selectedCatalogId}
-                  onChange={(e) => setSelectedCatalogId(e.target.value)}
-                  className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
-                >
-                  <option value="">-- प्रोडक्ट निवडा --</option>
-                  {prodCatalog.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} ({c.pack_size}) • {c.technical_name}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <>
-                  <input
-                    type="text"
+              {!editingProdProductId &&
+                (prodMode === "catalog" ? (
+                  <select
                     required
-                    value={prodForm.name}
-                    onChange={(e) => setProdForm((p) => ({ ...p, name: e.target.value }))}
-                    placeholder="प्रोडक्टचे नाव (उदा. Rogor 30% EC / 19:19:19 खत)"
+                    value={selectedCatalogId}
+                    onChange={(e) => setSelectedCatalogId(e.target.value)}
                     className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
-                  />
-                  <input
-                    type="text"
-                    required
-                    value={prodForm.technical_name}
-                    onChange={(e) =>
-                      setProdForm((p) => ({ ...p, technical_name: e.target.value }))
-                    }
-                    placeholder="घटक / ब्रँड (उदा. Dimethoate 30% EC / NPK)"
-                    className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
-                  />
-                  <div className="grid grid-cols-2 gap-2">
+                  >
+                    <option value="">{t.selectCatalogPlaceholder}</option>
+                    {prodCatalog.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name} ({c.pack_size}) • {c.technical_name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <>
                     <input
                       type="text"
                       required
-                      value={prodForm.pack_size}
-                      onChange={(e) => setProdForm((p) => ({ ...p, pack_size: e.target.value }))}
-                      placeholder="पॅक साईझ (उदा. 500 ml)"
-                      className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                      value={prodForm.name}
+                      onChange={(e) => setProdForm((p) => ({ ...p, name: e.target.value }))}
+                      placeholder={t.productNamePlaceholder}
+                      className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
                     />
-                    <select
-                      value={prodForm.type}
+                    <input
+                      type="text"
+                      required
+                      value={prodForm.technical_name}
                       onChange={(e) =>
-                        setProdForm((p) => ({
-                          ...p,
-                          type: e.target.value === "organic" ? "organic" : "chemical",
-                        }))
+                        setProdForm((p) => ({ ...p, technical_name: e.target.value }))
                       }
-                      className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
-                    >
-                      <option value="chemical">Chemical / Standard</option>
-                      <option value="organic">Organic / सेंद्रिय</option>
-                    </select>
-                  </div>
-                </>
-              )}
+                      placeholder={t.techBrandPlaceholder}
+                      className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        required
+                        value={prodForm.pack_size}
+                        onChange={(e) => setProdForm((p) => ({ ...p, pack_size: e.target.value }))}
+                        placeholder={t.packSizePlaceholder}
+                        className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                      />
+                      <select
+                        value={prodForm.type}
+                        onChange={(e) =>
+                          setProdForm((p) => ({
+                            ...p,
+                            type: e.target.value === "organic" ? "organic" : "chemical",
+                          }))
+                        }
+                        className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                      >
+                        <option value="chemical">Chemical / Standard</option>
+                        <option value="organic">Organic</option>
+                      </select>
+                    </div>
+                  </>
+                ))}
 
               <div className="grid grid-cols-2 gap-2">
                 <input
@@ -2036,11 +2185,11 @@ export default function SellerHubPanel({
                   step="any"
                   value={prodForm.price}
                   onChange={(e) => setProdForm((p) => ({ ...p, price: e.target.value }))}
-                  placeholder="किंमत ₹ (उदा. 450) *"
+                  placeholder={t.priceRequiredPlaceholder}
                   className="rounded-xl border border-[#8BC34A] bg-[#F5F7F5] px-3 py-2 font-extrabold dark:border-[#2E7D32] dark:bg-[#0B120E]"
                 />
                 <label className="flex cursor-pointer items-center justify-between rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-bold dark:border-[#26382E] dark:bg-[#0B120E]">
-                  <span>In Stock</span>
+                  <span>{t.inStockBadge}</span>
                   <input
                     type="checkbox"
                     checked={prodForm.in_stock}
@@ -2054,10 +2203,10 @@ export default function SellerHubPanel({
 
               <div className="rounded-xl border border-[#DCE8D8] bg-[#F8FCF6] p-2.5 dark:border-[#26382E] dark:bg-[#0B120E]">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold">प्रोडक्ट फोटो (ऐच्छिक)</span>
+                  <span className="font-bold">{t.productPhotoOptional}</span>
                   <label className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#1B5E20] px-2.5 py-1 text-[10.5px] font-extrabold text-white">
                     <Camera className="h-3 w-3" />
-                    फोटो निवडा
+                    {t.choosePhotoBtn}
                     <input
                       type="file"
                       accept="image/*"
@@ -2081,7 +2230,7 @@ export default function SellerHubPanel({
                       onClick={() => setProdForm((p) => ({ ...p, photo: "" }))}
                       className="text-[10px] font-bold text-rose-600"
                     >
-                      फोटो काढा
+                      {t.removePhotoBtn}
                     </button>
                   </div>
                 )}
@@ -2094,7 +2243,7 @@ export default function SellerHubPanel({
                 disabled={prodBusy}
                 className="w-full rounded-2xl bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 font-extrabold text-white disabled:opacity-60"
               >
-                {prodBusy ? "सेव्ह होत आहे..." : "प्रोडक्ट सेव्ह करा"}
+                {prodBusy ? t.savingLabel : t.saveProductBtn}
               </button>
             </div>
           </form>

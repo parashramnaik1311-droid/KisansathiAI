@@ -202,39 +202,6 @@ export default function HomePage() {
           )}
 
           <SellerHubPanel />
-
-          {/* Quick Seller AI & Buyer Switch Cards */}
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-sm font-extrabold">Farmer AI Tools & Market</h2>
-              <button
-                type="button"
-                onClick={() => setAppMode("buyer")}
-                className="text-xs font-bold text-[#1B5E20] underline dark:text-[#8BC34A]"
-              >
-                Buy Products / Rent Services →
-              </button>
-            </div>
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              {quickCategories.map((cat) => {
-                const Icon = cat.icon;
-                return (
-                  <Link
-                    key={cat.id}
-                    href={cat.href}
-                    className="flex items-center gap-2.5 rounded-2xl border border-[#DCE8D8] bg-[#F8FCF6] p-3 text-xs font-extrabold transition hover:border-[#8BC34A] dark:border-[#26382E] dark:bg-[#16241C]"
-                  >
-                    <div
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${cat.bg} ${cat.color}`}
-                    >
-                      <Icon className="h-4 w-4" />
-                    </div>
-                    <span className="truncate">{cat.label}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
         </div>
 
         <LocationModal open={locModalOpen} onClose={() => setLocModalOpen(false)} />

@@ -36,13 +36,13 @@ export default function HeaderControls({
   const currentLang = LANGUAGES.find((l) => l.code === language) || LANGUAGES[0];
 
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex shrink-0 items-center gap-1.5">
       {/* Language Switcher Pill + Dropdown */}
-      <div className="relative" ref={menuRef}>
+      <div className="relative shrink-0" ref={menuRef}>
         <button
           onClick={() => setLangOpen((o) => !o)}
           aria-label="Language Switcher"
-          className="flex h-9 items-center gap-1 rounded-full bg-white/15 px-2.5 text-[11px] font-bold text-white backdrop-blur-sm transition hover:bg-white/25 active:scale-95"
+          className="flex h-8 items-center gap-1 rounded-full bg-white/15 px-2 text-[11px] font-bold text-white backdrop-blur-sm transition hover:bg-white/25 active:scale-95 sm:h-9 sm:px-2.5"
         >
           <Globe className="h-3.5 w-3.5 text-[#DCEDC8]" />
           <span>{currentLang.short}</span>
@@ -79,7 +79,7 @@ export default function HeaderControls({
       <button
         onClick={toggleDarkMode}
         aria-label={darkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
-        className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm transition hover:bg-white/25 active:scale-95"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm transition hover:bg-white/25 active:scale-95 sm:h-9 sm:w-9"
       >
         {darkMode ? (
           <Sun className="h-4 w-4 text-[#FDD835]" />
@@ -95,7 +95,7 @@ export default function HeaderControls({
           onClick={onOpenNotifications}
           aria-label="Notifications"
           title="Notifications"
-          className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#14532D] shadow-sm transition hover:bg-[#E8F5E9] active:scale-95 dark:bg-[#16221B] dark:text-[#8BC34A]"
+          className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[#14532D] shadow-sm transition hover:bg-[#E8F5E9] active:scale-95 dark:bg-[#16221B] dark:text-[#8BC34A] sm:h-9 sm:w-9"
         >
           <Bell className="h-4 w-4" />
           {unreadNotificationCount > 0 ? (

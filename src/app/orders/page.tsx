@@ -57,25 +57,20 @@ interface BuyerOrderRow {
   } | null;
 }
 
-const BUYER_CANCEL_REASONS = [
-  "Ordered by mistake / चुकीने ऑर्डर दिली",
-  "Found better price / nearby shop",
-  "Delivery taking too long / वेळ लागत आहे",
-  "Need to change items or quantity",
-  "Other",
-];
-
 type FilterTab = "all" | "active" | "delivered" | "cancelled";
 
 export default function MyOrdersPage() {
-  const { accessToken, triggerNotificationSync } = useKisan();
+  const { accessToken, triggerNotificationSync, t } = useKisan();
+  const buyerCancelReasons: string[] = Array.isArray(t.buyerCancelReasons)
+    ? t.buyerCancelReasons
+    : [];
   const [orders, setOrders] = useState<BuyerOrderRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<FilterTab>("all");
 
   // Buyer mandatory-reason cancel modal state
   const [cancelTarget, setCancelTarget] = useState<BuyerOrderRow | null>(null);
-  const [selectedReason, setSelectedReason] = useState(BUYER_CANCEL_REASONS[0]);
+  const [selectedReason, setSelectedReason] = useState<string>(buyerCancelReasons[0]);
   const [customReason, setCustomReason] = useState("");
   const [cancelBusy, setCancelBusy] = useState(false);
   const [cancelErr, setCancelErr] = useState<string | null>(null);
@@ -128,10 +123,10 @@ export default function MyOrdersPage() {
   const handleConfirmBuyerCancel = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!cancelTarget) return;
-    const finalReason =
-      selectedReason === "Other" ? customReason.trim() : selectedReason;
+    const isOther = selectedReason === buyerCancelReasons[buyerCancelReasons.length - 1];
+    const finalReason = isOther ? customReason.trim() : selectedReason;
     if (!finalReason || finalReason.length < 3) {
-      setCancelErr("कृपया ऑर्डर रद्द करण्याचे कारण लिहा.");
+      setCancelErr(t.reasonValidationErr);
       return;
     }
     setCancelBusy(true);
@@ -171,13 +166,19 @@ export default function MyOrdersPage() {
     return true;
   });
 
-  const zomatoSteps = ["Order Sent", "Shop Accepted", "Partner Assigned", "On the Way", "Delivered"];
+  const zomatoSteps = [
+    t.stepOrderSent,
+    t.stepShopAccepted,
+    t.stepPartnerAssigned,
+    t.stepOnTheWay,
+    t.stepDelivered,
+  ];
 
   return (
     <div className="bg-transparent text-[#142815] dark:text-[#F1F5F2]">
       <PageHeader
-        title="My Orders"
-        subtitle="तुमच्या सर्व अ‍ॅग्रो शॉप ऑर्डर्स, लाइव्ह ट्रॅकिंग व पेमेंट स्थिती"
+        title={t.myOrdersLabel}
+        subtitle={t.medOrdersHeading}
         backHref="/"
       />
 
@@ -187,10 +188,10 @@ export default function MyOrdersPage() {
           <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
             {(
               [
-                { id: "all", label: `All (${orders.length})` },
-                { id: "active", label: "Active" },
-                { id: "delivered", label: "Delivered" },
-                { id: "cancelled", label: "Cancelled" },
+                { id: "all", label: `${t.allOrdersTab} (${orders.length})` },
+                { id: "active", label: t.activeOrdersTab },
+                { id: "delivered", label: t.deliveredOrdersTab },
+                { id: "cancelled", label: t.cancelledOrdersTab },
               ] as const
             ).map((item) => (
               <button
@@ -225,15 +226,13 @@ export default function MyOrdersPage() {
         ) : filtered.length === 0 ? (
           <div className="space-y-3 rounded-[24px] border border-dashed border-[#CBE0C4] bg-white p-6 text-center dark:border-[#26382E] dark:bg-[#16221B]">
             <ShoppingBag className="mx-auto h-8 w-8 text-[#1B5E20] dark:text-[#8BC34A]" />
-            <p className="text-sm font-extrabold">या विभागात ऑर्डर नाहीत</p>
-            <p className="text-xs text-gray-500">
-              अ‍ॅग्रो शॉपमधून खते किंवा औषधे ऑनलाइन ऑर्डर करा आणि येथे लाइव्ह ट्रॅक करा.
-            </p>
+            <p className="text-sm font-extrabold">{t.noOrdersInTabTitle}</p>
+            <p className="text-xs text-gray-500">{t.noOrdersInTabDesc}</p>
             <Link
               href="/bookings"
               className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-4 py-2 text-xs font-extrabold text-white"
             >
-              Order from Agro Shop →
+              {t.orderFromAgroShopBtn}
             </Link>
           </div>
         ) : (
@@ -275,11 +274,7 @@ export default function MyOrdersPage() {
                       </p>
                       <p className="mt-0.5 text-[11px] text-gray-500">
                         ₹{ord.total_amount} • {ord.delivery_mode.toUpperCase()} •{" "}
-                        {ord.payment_collected
-                          ? "Paid Online (UPI QR) ✓"
-                          : ord.payment_method === "cod"
-                          ? "Cash on Delivery"
-                          : "Pay on Delivery"}
+                        {ord.payment_collected ? t.paidOnlineUpiLabel : t.codLabel}
                       </p>
                     </div>
                     <span
@@ -291,7 +286,13 @@ export default function MyOrdersPage() {
                           : "bg-[#E8F5E9] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]"
                       }`}
                     >
-                      {isTerminalFail ? ord.status : isDelivery ? zomatoSteps[stepIdx] : ord.status}
+                      {isTerminalFail
+                        ? ord.status === "rejected"
+                          ? t.statusRejectedLabel
+                          : t.statusCancelledLabel
+                        : isDelivery
+                        ? zomatoSteps[stepIdx]
+                        : ord.status}
                     </span>
                   </div>
 
@@ -312,15 +313,30 @@ export default function MyOrdersPage() {
                   )}
 
                   {/* Cancellation Reason Banner */}
-                  {isTerminalFail && ord.cancel_reason && (
+                  {isTerminalFail && (
                     <div className="mt-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-bold text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300">
-                      रद्द कारण ({ord.cancelled_by ? ord.cancelled_by.toUpperCase() : "Update"}):{" "}
-                      {ord.cancel_reason}
+                      {t.cancelReasonPrefix} (
+                      {ord.cancelled_by === "partner"
+                        ? t.cancelledByPartner
+                        : ord.cancelled_by === "seller"
+                        ? t.cancelledBySeller
+                        : t.cancelledByBuyer}
+                      ): {ord.cancel_reason || t.noCancelReasonProvided}
                     </div>
                   )}
 
-                  {/* Zomato 5-step Live Stepper */}
-                  {isDelivery && !isTerminalFail && (
+                  {/* Delivered Clean Strip (No old tracking bars after delivery) */}
+                  {!isTerminalFail && stepIdx === 4 && (
+                    <div className="mt-2.5 flex items-center justify-between rounded-xl bg-emerald-50 px-3 py-2 text-[11px] font-extrabold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                      <span>{t.orderDeliveredSafeMsg}</span>
+                      {ord.delivery_partner && (
+                        <span className="text-[10px] font-bold">{ord.delivery_partner.full_name}</span>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Zomato 5-step Live Stepper ONLY while active (not delivered / cancelled) */}
+                  {isDelivery && !isTerminalFail && stepIdx < 4 && (
                     <div className="mt-3 space-y-2.5">
                       <div className="grid grid-cols-5 gap-1">
                         {zomatoSteps.map((label, i) => (
@@ -348,7 +364,7 @@ export default function MyOrdersPage() {
                       {ord.status === "accepted" && !ord.delivery_partner && (
                         <p className="flex items-center gap-1.5 rounded-xl bg-[#F8FCF6] px-2.5 py-1.5 text-[10.5px] font-bold text-[#1B5E20] dark:bg-[#0B120E] dark:text-[#A5D6A7]">
                           <Radio className="h-3.5 w-3.5 shrink-0 animate-pulse" />
-                          जवळचा डिलिव्हरी पार्टनर (100m–1km) जोडला जात आहे...
+                          {t.findingPartnerMsg}
                         </p>
                       )}
 
@@ -366,14 +382,12 @@ export default function MyOrdersPage() {
                               </p>
                               <p className="text-[10px] font-bold text-gray-600 dark:text-gray-300">
                                 {ds === "assigned"
-                                  ? "पार्टनर दुकानातून ऑर्डर घेण्यासाठी निघाले आहेत"
+                                  ? t.partnerOnWayToShopMsg
                                   : ds === "picked_up"
-                                  ? "पार्टनरने दुकानातून ऑर्डर उचलली आहे"
+                                  ? t.partnerPickedUpMsg
                                   : ds === "out_for_delivery"
-                                  ? "पार्टनर तुमच्या लोकेशनकडे येत आहेत!"
-                                  : ds === "delivered" || ord.status === "delivered"
-                                  ? "ऑर्डर सुरक्षित पोहोचवली ✓"
-                                  : "डिलिव्हरी पार्टनर अ‍ॅक्टिव्ह"}
+                                  ? t.partnerOutForDelMsg
+                                  : t.partnerActiveMsg}
                               </p>
                             </div>
                             <div className="flex items-center gap-1.5">
@@ -383,10 +397,10 @@ export default function MyOrdersPage() {
                                   className="inline-flex items-center gap-1 rounded-lg bg-[#1B5E20] px-2.5 py-1 text-[10px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
                                 >
                                   <Phone className="h-3 w-3" />
-                                  Call
+                                  {t.callNowBtn}
                                 </a>
                               )}
-                              {hasLiveCoords && stepIdx < 4 && (
+                              {hasLiveCoords && (
                                 <a
                                   href={`https://www.google.com/maps?q=${ord.partner_lat},${ord.partner_lng}`}
                                   target="_blank"
@@ -394,7 +408,7 @@ export default function MyOrdersPage() {
                                   className="inline-flex items-center gap-1 rounded-lg border border-[#1B5E20] bg-white px-2.5 py-1 text-[10px] font-extrabold text-[#1B5E20] dark:bg-[#0B120E] dark:text-[#8BC34A]"
                                 >
                                   <Navigation className="h-3 w-3" />
-                                  Live Map
+                                  {t.liveMapBtn}
                                 </a>
                               )}
                             </div>
@@ -402,11 +416,11 @@ export default function MyOrdersPage() {
                         </div>
                       )}
 
-                      {ord.delivery_otp && stepIdx < 4 && (
+                      {ord.delivery_otp && (
                         <div className="flex items-center justify-between rounded-xl border border-dashed border-[#8BC34A] bg-[#F8FCF6] px-2.5 py-1.5 text-[10.5px] dark:bg-[#0B120E]">
                           <span className="flex items-center gap-1 font-bold text-[#142815] dark:text-gray-200">
                             <KeyRound className="h-3.5 w-3.5 text-[#1B5E20] dark:text-[#8BC34A]" />
-                            डिलिव्हरी पार्टनर आल्यावर हा OTP सांगा:
+                            {t.shareOtpBuyerLabel}
                           </span>
                           <span className="rounded-lg bg-[#1B5E20] px-2 py-0.5 text-xs font-extrabold tracking-widest text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
                             {ord.delivery_otp}
@@ -430,7 +444,7 @@ export default function MyOrdersPage() {
                       <button
                         type="button"
                         onClick={() => {
-                          setSelectedReason(BUYER_CANCEL_REASONS[0]);
+                          setSelectedReason(buyerCancelReasons[0]);
                           setCustomReason("");
                           setCancelErr(null);
                           setCancelTarget(ord);
@@ -438,16 +452,16 @@ export default function MyOrdersPage() {
                         className="inline-flex items-center gap-1 rounded-xl border border-rose-300 bg-rose-50 px-3 py-1.5 text-[10.5px] font-extrabold text-rose-700 hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300"
                       >
                         <XCircle className="h-3.5 w-3.5" />
-                        Cancel Order
+                        {t.cancelOrderBtn}
                       </button>
-                    ) : ds === "out_for_delivery" ? (
+                    ) : !isTerminalFail && ds === "out_for_delivery" ? (
                       <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300">
-                        Out for Delivery (रद्द करता येत नाही)
+                        {t.outForDeliveryCancelLocked}
                       </span>
                     ) : stepIdx === 4 ? (
                       <span className="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-emerald-700 dark:text-emerald-300">
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        Delivered
+                        {t.stepDelivered}
                       </span>
                     ) : null}
                   </div>
@@ -467,7 +481,7 @@ export default function MyOrdersPage() {
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-extrabold">
-                ऑर्डर रद्द करा ({cancelTarget.order_code})
+                {t.cancelOrderModalTitle} ({cancelTarget.order_code})
               </h3>
               <button
                 type="button"
@@ -477,12 +491,10 @@ export default function MyOrdersPage() {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="mt-1 text-xs text-gray-500">
-              ऑर्डर रद्द करण्यासाठी कारण निवडणे/लिहिणे अनिवार्य आहे:
-            </p>
+            <p className="mt-1 text-xs text-gray-500">{t.cancelReasonMandatoryHint}</p>
 
             <div className="mt-3 space-y-2">
-              {BUYER_CANCEL_REASONS.map((r) => (
+              {buyerCancelReasons.map((r) => (
                 <label
                   key={r}
                   className={`flex cursor-pointer items-center gap-2 rounded-xl border p-2.5 text-xs font-bold ${
@@ -501,13 +513,13 @@ export default function MyOrdersPage() {
                 </label>
               ))}
 
-              {selectedReason === "Other" && (
+              {selectedReason === buyerCancelReasons[buyerCancelReasons.length - 1] && (
                 <textarea
                   rows={2}
                   required
                   value={customReason}
                   onChange={(e) => setCustomReason(e.target.value)}
-                  placeholder="तुमचे कारण लिहा..."
+                  placeholder={t.writeCancelReasonPlaceholder}
                   className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
                 />
               )}
@@ -524,7 +536,7 @@ export default function MyOrdersPage() {
               disabled={cancelBusy}
               className="mt-4 w-full rounded-2xl bg-rose-600 py-3 text-xs font-extrabold text-white shadow disabled:opacity-60"
             >
-              {cancelBusy ? "रद्द करत आहे..." : "Confirm Cancel Order"}
+              {cancelBusy ? t.cancellingLabel : t.confirmCancelBtn}
             </button>
           </form>
         </div>

@@ -770,9 +770,7 @@ export default function BookingsPage() {
             (!Number.isFinite(Number(item.price)) || Number(item.price) <= 0)
         );
         if (invalidZeroPrice) {
-          throw new Error(
-            "किंमतीशिवाय कोणतेही प्रोडक्ट लिस्ट होणार नाही. कृपया सर्व प्रोडक्ट्सची किंमत (₹ > 0) भरा."
-          );
+          throw new Error(t.priceRequiredListingErr);
         }
         const preparedProducts = shopItems
           .filter(
@@ -1174,15 +1172,15 @@ export default function BookingsPage() {
               </div>
               <div className="min-w-0">
                 <p className="truncate font-extrabold text-[#14532D] dark:text-[#A5D6A7]">
-                  {t.medOrdersHeading} ({myOrders.length}) — My Orders
+                  {t.medOrdersHeading} ({myOrders.length}) — {t.myOrdersLabel}
                 </p>
                 <p className="truncate text-[10.5px] font-semibold text-gray-600 dark:text-gray-300">
-                  शेवटची ऑर्डर: {myOrders[0].order_code} • ₹{myOrders[0].total_amount} • लाईव्ह ट्रॅकिंग व रद्द करा →
+                  {t.latestOrderPrefix}: {myOrders[0].order_code} • ₹{myOrders[0].total_amount} • {t.liveTrackOrdersBanner}
                 </p>
               </div>
             </div>
             <span className="shrink-0 rounded-xl bg-[#1B5E20] px-3 py-1.5 text-[11px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
-              पहा →
+              {t.viewOrdersBtn}
             </span>
           </Link>
         )}
@@ -2502,15 +2500,15 @@ export default function BookingsPage() {
                 return (
                   <div className="space-y-2 rounded-2xl bg-[#E8F5E9] px-3.5 py-2.5 text-xs dark:border dark:border-[#26382E] dark:bg-[#0B120E]">
                     <div className="flex items-center justify-between text-gray-600 dark:text-gray-300">
-                      <span>वस्तू रक्कम (Subtotal)</span>
+                      <span>{t.itemsSubtotalLabel}</span>
                       <span className="font-bold">₹{itemsSubtotal}</span>
                     </div>
                     <div className="flex items-center justify-between text-gray-600 dark:text-gray-300">
                       <span>
-                        डिलिव्हरी शुल्क (
+                        {t.deliveryFeeLabel} (
                         {orderDeliveryMode === "delivery"
                           ? `~${distKm} km • ₹20/km`
-                          : "Self Pickup"}
+                          : t.selfPickupFree}
                         )
                       </span>
                       <span className="font-bold text-[#1B5E20] dark:text-[#8BC34A]">
@@ -2518,7 +2516,7 @@ export default function BookingsPage() {
                       </span>
                     </div>
                     <div className="flex items-center justify-between border-t border-[#CBE0C4] pt-1.5 text-sm font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:text-[#8BC34A]">
-                      <span>{t.totalLabel || "Total"} (Payable)</span>
+                      <span>{t.payableTotalLabel}</span>
                       <span>₹{grandTotal}</span>
                     </div>
                   </div>
@@ -2544,7 +2542,7 @@ export default function BookingsPage() {
               {checkoutStep === "payment_choice" && (
                 <div className="space-y-2 rounded-2xl border border-[#8BC34A] bg-[#F8FCF6] p-3 dark:border-[#2E7D32] dark:bg-[#0B120E]">
                   <p className="text-[11px] font-extrabold text-[#14532D] dark:text-[#A5D6A7]">
-                    पेमेंट पर्याय निवडा (₹{getCheckoutAmounts().grandTotal}):
+                    {t.choosePaymentPrompt} (₹{getCheckoutAmounts().grandTotal}):
                   </p>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <button
@@ -2554,7 +2552,7 @@ export default function BookingsPage() {
                       className="flex items-center justify-center gap-1.5 rounded-xl bg-[#1B5E20] px-3 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#14532D] disabled:opacity-60 dark:bg-[#8BC34A] dark:text-[#0B120E]"
                     >
                       <QrCode className="h-4 w-4" />
-                      Pay Amount (UPI QR)
+                      {t.payAmountQrBtn}
                     </button>
                     <button
                       type="button"
@@ -2563,7 +2561,7 @@ export default function BookingsPage() {
                       className="flex items-center justify-center gap-1.5 rounded-xl border border-[#1B5E20] bg-white px-3 py-2.5 text-xs font-extrabold text-[#1B5E20] transition hover:bg-[#E8F5E9] disabled:opacity-60 dark:border-[#8BC34A] dark:bg-[#16221B] dark:text-[#8BC34A]"
                     >
                       <Banknote className="h-4 w-4" />
-                      {orderBusy ? "Order होत आहे..." : "Cash on Delivery"}
+                      {orderBusy ? t.savingLabel : t.codLabel}
                     </button>
                   </div>
                   <button
@@ -2571,7 +2569,7 @@ export default function BookingsPage() {
                     onClick={() => setCheckoutStep("details")}
                     className="w-full pt-1 text-center text-[10.5px] font-bold text-gray-500 hover:underline"
                   >
-                    ← ऑर्डर तपशील बदला
+                    {t.changeOrderDetailsBtn}
                   </button>
                 </div>
               )}
@@ -2579,7 +2577,7 @@ export default function BookingsPage() {
               {checkoutStep === "upi_qr" && (
                 <div className="space-y-2.5 rounded-2xl border-2 border-[#8BC34A] bg-white p-3.5 text-center dark:border-[#2E7D32] dark:bg-[#0B120E]">
                   <p className="text-xs font-extrabold text-[#14532D] dark:text-[#A5D6A7]">
-                    UPI अ‍ॅपने ₹{getCheckoutAmounts().grandTotal} स्कॅन करून पे करा
+                    ₹{getCheckoutAmounts().grandTotal} • {t.payAmountQrBtn}
                   </p>
                   {upiQrDataUrl && (
                     <div className="mx-auto inline-block rounded-2xl border border-[#DCE8D8] bg-white p-2 shadow-sm">
@@ -2591,7 +2589,7 @@ export default function BookingsPage() {
                     </div>
                   )}
                   <p className="text-[10px] font-semibold text-gray-500">
-                    पेमेंट यशस्वी झाल्यावर खालील बटणावर क्लिक करा, तुमची ऑर्डर लगेच कन्फर्म होईल.
+                    {t.scanPayQrInstruction}
                   </p>
                   <button
                     type="button"
@@ -2599,7 +2597,7 @@ export default function BookingsPage() {
                     onClick={() => void submitOrderWithPayment("upi_qr", true)}
                     className="w-full rounded-xl bg-emerald-700 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-emerald-800 disabled:opacity-60"
                   >
-                    {orderBusy ? "ऑर्डर कन्फर्म होत आहे..." : "Payment Success ✓ — Order Place करा"}
+                    {orderBusy ? t.savingLabel : t.paymentSuccessPlaceBtn}
                   </button>
                   <button
                     type="button"
@@ -2607,7 +2605,7 @@ export default function BookingsPage() {
                     onClick={() => setCheckoutStep("payment_choice")}
                     className="w-full text-[10.5px] font-bold text-gray-500 hover:underline"
                   >
-                    ← मागे जा / पेमेंट पर्याय बदला
+                    {t.changePaymentMethodBtn}
                   </button>
                 </div>
               )}

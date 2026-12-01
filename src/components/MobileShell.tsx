@@ -70,17 +70,9 @@ export default function MobileShell({ children }: { children: React.ReactNode })
     }
   }, [authLoading, isSellerMode, pathname, router]);
 
-  const handleModeSwitch = () => {
-    const nextMode: "buyer" | "seller" = isSellerMode ? "buyer" : "seller";
-    setAppMode(nextMode);
-    if (pathname !== "/" && pathname !== "/profile") {
-      router.replace("/");
-    }
-  };
-
   const DESKTOP_NAV = isSellerMode
     ? [
-        { href: "/", label: "Seller Hub", icon: Store },
+        { href: "/", label: t.navSellerHub, icon: Store },
         { href: "/seller", label: t.tabAllIncoming, icon: CalendarCheck },
         { href: "/bookings", label: t.catBookings, icon: ShoppingBag },
         { href: "/mandi", label: t.catMandi, icon: TrendingUp },
@@ -93,7 +85,7 @@ export default function MobileShell({ children }: { children: React.ReactNode })
         { href: "/weather", label: t.catWeather, icon: Droplets },
         { href: "/mandi", label: t.catMandi, icon: TrendingUp },
         { href: "/bookings", label: t.navBookings, icon: CalendarCheck },
-        { href: "/orders", label: "My Orders", icon: ShoppingBag },
+        { href: "/orders", label: t.myOrdersLabel, icon: ShoppingBag },
         { href: "/ask", label: t.askAiTitle, icon: Bot },
         { href: "/profile", label: t.navProfile, icon: User },
       ];
@@ -102,7 +94,7 @@ export default function MobileShell({ children }: { children: React.ReactNode })
     <div className="flex min-h-screen w-full flex-col bg-gradient-to-br from-[#F4FAF0] via-white to-[#ECF6E7] text-[#142815] transition-colors duration-200 dark:from-[#050A07] dark:via-[#0B150F] dark:to-[#07110B] dark:text-[#F1F5F2]">
       <LaunchSplash />
 
-      {/* Global Sticky Top Brand Bar with Kisan OS Name & Role Switcher */}
+      {/* Global Sticky Top Brand Bar (Clean layout — Bell always inside viewport) */}
       <div
         className={`sticky top-0 z-40 w-full border-b border-white/15 text-white shadow-md dark:border-[#26382E] ${
           isSellerMode
@@ -110,23 +102,23 @@ export default function MobileShell({ children }: { children: React.ReactNode })
             : "bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638]"
         }`}
       >
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 py-2.5 sm:px-6">
-          <Link href="/" className="flex shrink-0 items-center gap-2.5">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6">
+          <Link href="/" className="flex min-w-0 items-center gap-2">
             <KisanLogo
-              className="h-10 w-10 shrink-0"
+              className="h-9 w-9 shrink-0 sm:h-10 sm:w-10"
               alt="MeKisan OS"
               glow={false}
             />
-            <div className="leading-none">
-              <span className="text-[16px] font-extrabold tracking-tight text-white sm:text-[17px]">
+            <div className="flex min-w-0 items-center leading-none">
+              <span className="truncate text-[15px] font-extrabold tracking-tight text-white sm:text-[17px]">
                 MeKisan OS
               </span>
               {isSellerMode ? (
-                <span className="ml-1.5 inline-block rounded-full bg-[#FDD835] px-2 py-0.5 text-[9.5px] font-extrabold text-[#142815]">
+                <span className="ml-1.5 shrink-0 rounded-full bg-[#FDD835] px-2 py-0.5 text-[9.5px] font-extrabold text-[#142815]">
                   SELLER
                 </span>
               ) : (
-                <span className="ml-1.5 hidden rounded-full bg-white/15 px-2 py-0.5 text-[9.5px] font-bold text-[#DCEDC8] sm:inline-block">
+                <span className="ml-1.5 hidden shrink-0 rounded-full bg-white/15 px-2 py-0.5 text-[9.5px] font-bold text-[#DCEDC8] sm:inline-block">
                   AI
                 </span>
               )}
@@ -161,32 +153,7 @@ export default function MobileShell({ children }: { children: React.ReactNode })
             </nav>
           )}
 
-          <div className="flex items-center gap-1.5">
-            {isUnlocked && isSeller && (
-              <button
-                type="button"
-                onClick={handleModeSwitch}
-                className={`inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-[11px] font-extrabold shadow-sm transition active:scale-95 ${
-                  isSellerMode
-                    ? "bg-white text-[#14532D] hover:bg-[#E8F5E9]"
-                    : "bg-[#FDD835] text-[#142815] hover:brightness-95"
-                }`}
-              >
-                {isSellerMode ? (
-                  <>
-                    <ShoppingBag className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Buyer Mode</span>
-                    <span className="sm:hidden">Buy</span>
-                  </>
-                ) : (
-                  <>
-                    <Store className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Seller Mode</span>
-                    <span className="sm:hidden">Seller</span>
-                  </>
-                )}
-              </button>
-            )}
+          <div className="flex shrink-0 items-center gap-1.5">
             <HeaderControls
               onOpenNotifications={isUnlocked ? () => setNotifModalOpen(true) : undefined}
             />

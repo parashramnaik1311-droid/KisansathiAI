@@ -22,7 +22,7 @@ export default function BottomNav() {
 
   const NAV_ITEMS = isSellerMode
     ? [
-        { href: "/", label: "Seller Hub", icon: Store },
+        { href: "/", label: t.navSellerHub, icon: Store },
         { href: "/seller", label: t.tabEnquiries, icon: MessageSquare },
         { href: "/bookings", label: t.catBookings, icon: ShoppingBag },
         { href: "/profile", label: t.navProfile, icon: User },
@@ -31,7 +31,7 @@ export default function BottomNav() {
         { href: "/", label: t.navHome, icon: Home },
         { href: "/scan", label: t.navScan, icon: ScanLine },
         { href: "/bookings", label: t.navBookings, icon: CalendarCheck },
-        { href: "/orders", label: "My Orders", icon: ShoppingBag },
+        { href: "/orders", label: t.myOrdersLabel, icon: ShoppingBag },
         { href: "/profile", label: t.navProfile, icon: User },
       ];
 

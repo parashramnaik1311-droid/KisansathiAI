@@ -4,14 +4,8 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   MapPin,
-  Award,
-  ScanLine,
-  CalendarCheck,
-  TrendingUp,
-  Droplets,
   Check,
   Edit3,
-  Bot,
   ShieldCheck,
   FileText,
   Trash2,
@@ -20,6 +14,7 @@ import {
   BellRing,
   ShoppingBag,
   Plus,
+  Package,
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import SafePhoto from "@/components/SafePhoto";
@@ -156,9 +151,9 @@ export default function ProfilePage() {
           {isSeller && (
             <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#CBE0C4] bg-white px-3.5 py-2.5 text-xs shadow-sm dark:border-[#26382E] dark:bg-[#16241C]">
               <div>
-                <p className="font-extrabold">App Mode</p>
+                <p className="font-extrabold">{t.appModeTitle}</p>
                 <p className="text-[10.5px] text-gray-500">
-                  {appMode === "seller" ? "Seller Mode (Active)" : "Buyer Mode (Active)"}
+                  {appMode === "seller" ? t.sellerModeActiveLabel : t.buyerModeActiveLabel}
                 </p>
               </div>
               <div className="flex rounded-full bg-[#F1F8E9] p-1 dark:bg-[#0B120E]">
@@ -195,13 +190,13 @@ export default function ProfilePage() {
               <div className="flex items-center gap-2">
                 <BellRing className="h-4 w-4 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
                 <div>
-                  <p className="font-extrabold">Notifications</p>
+                  <p className="font-extrabold">{t.notificationsLabel}</p>
                   <p className="text-[10.5px] text-gray-500">
                     {notificationPermission === "granted"
-                      ? "Alerts Enabled ✓"
+                      ? t.alertsEnabledLabel
                       : notificationPermission === "denied"
-                      ? "Blocked in Browser"
-                      : "Allow Enquiry & Booking Alerts"}
+                      ? t.alertsBlockedLabel
+                      : t.alertsAllowDesc}
                   </p>
                 </div>
               </div>
@@ -211,7 +206,7 @@ export default function ProfilePage() {
                   onClick={requestNotificationPermission}
                   className="shrink-0 rounded-full bg-[#1B5E20] px-3 py-1 text-[10.5px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
                 >
-                  Allow
+                  {t.allowBtnLabel}
                 </button>
               ) : notificationPermission === "granted" ? (
                 <button
@@ -221,49 +216,64 @@ export default function ProfilePage() {
                   }}
                   className="shrink-0 rounded-full border border-[#8BC34A] bg-[#F1F8E9] px-3 py-1 text-[10.5px] font-extrabold text-[#1B5E20] hover:bg-[#DCEDC8] dark:bg-[#102016] dark:text-[#A5D6A7]"
                 >
-                  Test Alert
+                  {t.testAlertBtnLabel}
                 </button>
               ) : null}
             </div>
           )}
         </div>
 
-        {/* Shop & Service Details Editor ONLY when switched to Seller Mode */}
+        {/* Seller Catalog Builder & Storefront Editor in Seller Mode */}
         {isSeller && appMode === "seller" ? (
           <SellerHubPanel listingsOnly />
-        ) : !isSeller ? (
-          <div className="rounded-[24px] border border-dashed border-[#A5D6A7] bg-[#F8FCF6] p-4 text-center dark:border-[#26382E] dark:bg-[#16241C]">
-            <p className="text-xs font-bold text-[#142815] dark:text-[#F1F5F2]">
-              {t.noSellerListingsYet}
-            </p>
-            <Link
-              href="/bookings?add=1"
-              className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-4 py-2 text-xs font-extrabold text-white shadow-sm"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              {t.addSellerListingBtn}
-            </Link>
-          </div>
-        ) : null}
+        ) : (
+          <div className="space-y-3">
+            {!isSeller && (
+              <div className="rounded-[24px] border border-dashed border-[#A5D6A7] bg-[#F8FCF6] p-4 text-center dark:border-[#26382E] dark:bg-[#16241C]">
+                <p className="text-xs font-bold text-[#142815] dark:text-[#F1F5F2]">
+                  {t.noSellerListingsYet}
+                </p>
+                <Link
+                  href="/bookings?add=1"
+                  className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-4 py-2 text-xs font-extrabold text-white shadow-sm"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {t.addSellerListingBtn}
+                </Link>
+              </div>
+            )}
 
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="rounded-2xl bg-[#E8F5E9] p-3 text-center dark:border dark:border-[#26382E] dark:bg-[#16221B]">
-            <p className="text-xl font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
-              {scanHistory.length}
-            </p>
-            <p className="text-[11px] font-bold text-[#2E7D32] dark:text-gray-300">
-              {t.scansCount}
-            </p>
+            <Link
+              href="/orders"
+              className="flex items-center justify-between gap-3 rounded-2xl border border-[#CBE0C4] bg-[#F8FCF6] px-4 py-3 text-xs font-extrabold text-[#1B5E20] shadow-sm transition hover:bg-[#E8F5E9] dark:border-[#26382E] dark:bg-[#16241C] dark:text-[#8BC34A]"
+            >
+              <span className="flex items-center gap-2">
+                <Package className="h-4 w-4" />
+                {t.myOrdersLabel}
+              </span>
+              <span>{t.viewOrdersBtn}</span>
+            </Link>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="rounded-2xl bg-[#E8F5E9] p-3 text-center dark:border dark:border-[#26382E] dark:bg-[#16221B]">
+                <p className="text-xl font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                  {scanHistory.length}
+                </p>
+                <p className="text-[11px] font-bold text-[#2E7D32] dark:text-gray-300">
+                  {t.scansCount}
+                </p>
+              </div>
+              <div className="rounded-2xl bg-[#E8F5E9] p-3 text-center dark:border dark:border-[#26382E] dark:bg-[#16221B]">
+                <p className="text-xl font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                  {certificates.length}
+                </p>
+                <p className="text-[11px] font-bold text-[#2E7D32] dark:text-gray-300">
+                  {t.certsCount}
+                </p>
+              </div>
+            </div>
           </div>
-          <div className="rounded-2xl bg-[#E8F5E9] p-3 text-center dark:border dark:border-[#26382E] dark:bg-[#16221B]">
-            <p className="text-xl font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
-              {certificates.length}
-            </p>
-            <p className="text-[11px] font-bold text-[#2E7D32] dark:text-gray-300">
-              {t.certsCount}
-            </p>
-          </div>
-        </div>
+        )}
 
         <div className="rounded-[24px] bg-gradient-to-br from-[#14532D] via-[#226E2F] to-[#4F9A36] p-4 text-white shadow-card dark:border dark:border-[#26382E] dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638]">
           <div className="flex items-start gap-3">
@@ -289,35 +299,6 @@ export default function ProfilePage() {
                 <p className="mt-2 text-xs font-bold text-[#A5D6A7]">✓ Installed!</p>
               )}
             </div>
-          </div>
-        </div>
-
-        <div>
-          <h3 className="text-sm font-extrabold">{t.allFeatures}</h3>
-          <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {[
-              { href: "/ask", icon: Bot, label: t.askAiTitle },
-              { href: "/scan", icon: ScanLine, label: t.scanTitle },
-              { href: "/weather", icon: Droplets, label: t.weatherTitle },
-              { href: "/grade", icon: Award, label: t.gradeTitle },
-              ...(isSeller && appMode === "seller"
-                ? [{ href: "/seller", icon: Store, label: t.sellerHubTitle }]
-                : []),
-              { href: "/bookings", icon: CalendarCheck, label: t.bookingsTitle },
-              { href: "/mandi", icon: TrendingUp, label: t.mandiTitle },
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className="flex items-center gap-3 rounded-2xl border border-gray-100 bg-[#F5F7F5] px-4 py-3 text-xs font-bold transition hover:border-[#A5D6A7] dark:border-[#26382E] dark:bg-[#16221B]"
-                >
-                  <Icon className="h-4 w-4 text-[#1B5E20] dark:text-[#8BC34A]" />
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
           </div>
         </div>
 

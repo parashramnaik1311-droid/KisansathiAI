@@ -106,7 +106,7 @@ function mapFallbackBookingToEnquiry(row) {
 }
 
 export async function GET(request) {
-  const limit = checkRateLimit(request, { keyPrefix: "enquiries-get", max: 30 });
+  const limit = checkRateLimit(request, { keyPrefix: "enquiries-get", max: 120 });
   if (!limit.allowed) return limit.response;
 
   const supabase = getSupabaseAdminClient();

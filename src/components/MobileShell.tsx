@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -22,12 +22,14 @@ import HeaderControls from "./HeaderControls";
 import AuthOnboardingGate from "./AuthOnboardingGate";
 import KisanLogo from "./KisanLogo";
 import LaunchSplash from "./LaunchSplash";
+import NotificationModal from "./NotificationModal";
 
 const PUBLIC_PATHS = ["/auth/callback", "/privacy-policy", "/terms"];
 
 export default function MobileShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const [notifModalOpen, setNotifModalOpen] = useState(false);
   const {
     t,
     supabaseUser,
@@ -184,7 +186,9 @@ export default function MobileShell({ children }: { children: React.ReactNode })
                 )}
               </button>
             )}
-            <HeaderControls />
+            <HeaderControls
+              onOpenNotifications={isUnlocked ? () => setNotifModalOpen(true) : undefined}
+            />
           </div>
         </div>
       </div>
@@ -233,6 +237,9 @@ export default function MobileShell({ children }: { children: React.ReactNode })
 
       {/* Mobile & Small Tablet Bottom Navigation */}
       {isUnlocked && <BottomNav />}
+      {isUnlocked && (
+        <NotificationModal open={notifModalOpen} onClose={() => setNotifModalOpen(false)} />
+      )}
     </div>
   );
 }

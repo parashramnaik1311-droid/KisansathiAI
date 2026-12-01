@@ -118,6 +118,8 @@ interface KisanContextValue {
   refreshSellerStatus: (autoSwitchToSeller?: boolean) => Promise<boolean>;
   notificationPermission: NotificationPermission | "unsupported";
   requestNotificationPermission: () => Promise<NotificationPermission | "unsupported">;
+  sendTestNotification: () => Promise<boolean>;
+  triggerNotificationSync: () => Promise<void>;
   liveNotifications: LiveNotificationItem[];
   unreadNotificationCount: number;
   markAllNotificationsRead: () => void;
@@ -327,6 +329,7 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
           localStorage.removeItem("kisan_app_mode");
           localStorage.removeItem("kisan_live_notifs_v1");
           localStorage.removeItem("kisan_seen_notif_ids_v1");
+          localStorage.removeItem("kisan_os_pushed_ids_v1");
         } catch {}
         return;
       }
@@ -697,9 +700,14 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const isSellerRef = useRef(isSeller);
+  const accessTokenRef = useRef<string | null>(accessToken);
+  const syncInFlightRef = useRef(false);
   useEffect(() => {
     isSellerRef.current = isSeller;
   }, [isSeller]);
+  useEffect(() => {
+    accessTokenRef.current = accessToken;
+  }, [accessToken]);
 
   const setAppMode = useCallback(
     (mode: "buyer" | "seller") => {
@@ -712,52 +720,80 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
     [isSeller]
   );
 
-  const fireBrowserNotification = useCallback(async (title: string, body: string, url = "/seller") => {
-    if (typeof window === "undefined" || !("Notification" in window)) return;
-    if (window.Notification.permission !== "granted") return;
+  const playAlertTone = useCallback(() => {
+    if (typeof window === "undefined") return;
     try {
-      const reg = await navigator.serviceWorker?.getRegistration();
-      if (reg && "showNotification" in reg) {
-        await reg.showNotification(title, {
-          body,
-          icon: "/brand/icon-192-v3.png",
-          badge: "/brand/icon-192-v3.png",
-          tag: `kisan-os-${Date.now()}`,
-          data: { url },
-        });
-        return;
-      }
-    } catch {}
-    try {
-      new window.Notification(title, {
-        body,
-        icon: "/brand/icon-192-v3.png",
-      });
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      const playNote = (freq: number, start: number, dur: number) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + start);
+        gain.gain.setValueAtTime(0.001, now + start);
+        gain.gain.exponentialRampToValueAtTime(0.09, now + start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + start);
+        osc.stop(now + start + dur + 0.02);
+      };
+      playNote(587.33, 0, 0.14);
+      playNote(880, 0.12, 0.2);
+      window.setTimeout(() => {
+        ctx.close().catch(() => {});
+      }, 600);
     } catch {}
   }, []);
 
-  const requestNotificationPermission = useCallback(async (): Promise<
-    NotificationPermission | "unsupported"
-  > => {
-    if (typeof window === "undefined" || !("Notification" in window)) {
-      setNotificationPermission("unsupported");
-      return "unsupported";
-    }
-    try {
-      const res = await window.Notification.requestPermission();
-      setNotificationPermission(res);
-      if (res === "granted") {
-        await fireBrowserNotification(
-          "MeKisan OS Alerts Enabled",
-          "नवीन बुकिंग, ऑर्डर आणि चौकशी येताच तुम्हाला येथे नोटिफिकेशन मिळेल.",
-          "/seller"
-        );
+  const fireBrowserNotification = useCallback(
+    async (title: string, body: string, url = "/seller", tag?: string): Promise<boolean> => {
+      if (typeof window === "undefined" || !("Notification" in window)) return false;
+      if (window.Notification.permission !== "granted") return false;
+
+      const notifTag = tag || `kisan-os-${Date.now()}`;
+      let delivered = false;
+
+      try {
+        const reg = await navigator.serviceWorker?.getRegistration();
+        if (reg && reg.active && "showNotification" in reg) {
+          await reg.showNotification(title, {
+            body,
+            icon: "/brand/icon-192-v3.png",
+            badge: "/brand/icon-192-v3.png",
+            tag: notifTag,
+            data: { url },
+          });
+          delivered = true;
+        }
+      } catch {}
+
+      if (!delivered) {
+        try {
+          const n = new window.Notification(title, {
+            body,
+            icon: "/brand/icon-192-v3.png",
+            tag: notifTag,
+          });
+          n.onclick = () => {
+            try {
+              window.focus();
+              window.location.assign(url);
+              n.close();
+            } catch {}
+          };
+          delivered = true;
+        } catch {}
       }
-      return res;
-    } catch {
-      return window.Notification.permission;
-    }
-  }, [fireBrowserNotification]);
+
+      return delivered;
+    },
+    []
+  );
 
   const markAllNotificationsRead = useCallback(() => {
     setLiveNotifications((prev) => {
@@ -773,6 +809,8 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
 
   const syncLiveEvents = useCallback(
     async (sellerFlag: boolean, token: string) => {
+      if (!token || syncInFlightRef.current) return;
+      syncInFlightRef.current = true;
       try {
         const headers = { Authorization: `Bearer ${token}` };
         const reqs: Promise<Response>[] = [
@@ -879,10 +917,13 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
         }
 
         let seenIds: string[] = [];
+        let pushedIds: string[] = [];
         try {
           seenIds = JSON.parse(localStorage.getItem("kisan_seen_notif_ids_v1") || "[]");
+          pushedIds = JSON.parse(localStorage.getItem("kisan_os_pushed_ids_v1") || "[]");
         } catch {}
         const seenSet = new Set(seenIds);
+        const pushedSet = new Set(pushedIds);
         const brandNew = candidates.filter((c) => !seenSet.has(c.id));
 
         if (brandNew.length > 0) {
@@ -907,12 +948,99 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
             body: firstNew.body,
             href: firstNew.href,
           });
-          fireBrowserNotification(firstNew.title, firstNew.body, firstNew.href);
+          playAlertTone();
         }
-      } catch {}
+
+        if (
+          typeof window !== "undefined" &&
+          "Notification" in window &&
+          window.Notification.permission === "granted"
+        ) {
+          const toPush = candidates.filter((c) => !pushedSet.has(c.id)).slice(0, 3);
+          if (toPush.length > 0) {
+            const deliveredIds: string[] = [];
+            for (const item of toPush) {
+              const ok = await fireBrowserNotification(item.title, item.body, item.href, item.id);
+              if (ok) deliveredIds.push(item.id);
+            }
+            if (deliveredIds.length > 0) {
+              const updatedPushed = [...deliveredIds, ...pushedIds].slice(0, 150);
+              try {
+                localStorage.setItem("kisan_os_pushed_ids_v1", JSON.stringify(updatedPushed));
+              } catch {}
+            }
+          }
+        }
+      } catch {
+      } finally {
+        syncInFlightRef.current = false;
+      }
     },
-    [fireBrowserNotification]
+    [fireBrowserNotification, playAlertTone]
   );
+
+  const triggerNotificationSync = useCallback(async () => {
+    const token = accessTokenRef.current;
+    if (!token) return;
+    await syncLiveEvents(isSellerRef.current, token);
+  }, [syncLiveEvents]);
+
+  const sendTestNotification = useCallback(async (): Promise<boolean> => {
+    const title = "MeKisan OS Live Alert ✓";
+    const body = "बुकिंग, ऑर्डर आणि चौकशी अलर्ट अ‍ॅक्टिव्ह आहेत.";
+    const href = isSellerRef.current ? "/seller" : "/bookings";
+    setToastAlert({
+      id: `test-${Date.now()}`,
+      title,
+      body,
+      href,
+    });
+    playAlertTone();
+    return fireBrowserNotification(title, body, href, `test-${Date.now()}`);
+  }, [fireBrowserNotification, playAlertTone]);
+
+  const requestNotificationPermission = useCallback(async (): Promise<
+    NotificationPermission | "unsupported"
+  > => {
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      setNotificationPermission("unsupported");
+      return "unsupported";
+    }
+    try {
+      const res = await new Promise<NotificationPermission>((resolve) => {
+        try {
+          const maybePromise = window.Notification.requestPermission((perm) => resolve(perm));
+          if (maybePromise && typeof maybePromise.then === "function") {
+            maybePromise.then(resolve).catch(() => resolve(window.Notification.permission));
+          }
+        } catch {
+          resolve(window.Notification.permission);
+        }
+      });
+      setNotificationPermission(res);
+      if (res === "granted") {
+        await fireBrowserNotification(
+          "MeKisan OS Alerts Enabled ✓",
+          "नवीन बुकिंग, ऑर्डर आणि चौकशी येताच तुम्हाला येथे नोटिफिकेशन मिळेल.",
+          isSellerRef.current ? "/seller" : "/bookings",
+          "mekisan-alerts-enabled"
+        );
+        playAlertTone();
+        setToastAlert({
+          id: `perm-${Date.now()}`,
+          title: "Notifications Enabled ✓",
+          body: "नवीन बुकिंग, ऑर्डर आणि चौकशी येताच अलर्ट मिळेल.",
+          href: isSellerRef.current ? "/seller" : "/bookings",
+        });
+        if (accessTokenRef.current) {
+          syncLiveEvents(isSellerRef.current, accessTokenRef.current);
+        }
+      }
+      return res;
+    } catch {
+      return window.Notification.permission;
+    }
+  }, [fireBrowserNotification, playAlertTone, syncLiveEvents]);
 
   const refreshSellerStatus = useCallback(
     async (autoSwitchToSeller = false): Promise<boolean> => {
@@ -962,16 +1090,63 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!accessToken) return;
+    const triggerSync = () => syncLiveEvents(isSellerRef.current, accessToken);
+
     const interval = window.setInterval(() => {
-      syncLiveEvents(isSellerRef.current, accessToken);
-    }, 25000);
-    const onFocus = () => syncLiveEvents(isSellerRef.current, accessToken);
-    window.addEventListener("focus", onFocus);
+      if (document.visibilityState === "visible") {
+        triggerSync();
+      }
+    }, 8000);
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        triggerSync();
+      }
+    };
+    window.addEventListener("focus", triggerSync);
+    document.addEventListener("visibilitychange", onVisibility);
+
+    // Real-time instant notification updates via Supabase Realtime
+    const sb = getSupabaseBrowserClient();
+    let debounceTimer: number | null = null;
+    const scheduleRealtimeSync = () => {
+      if (debounceTimer) window.clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(() => {
+        triggerSync();
+      }, 250);
+    };
+
+    const channel = sb
+      ? sb
+          .channel(`kisan-live-alerts-${supabaseUser?.id || "user"}`)
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "bookings" },
+            scheduleRealtimeSync
+          )
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "orders" },
+            scheduleRealtimeSync
+          )
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "seller_enquiries" },
+            scheduleRealtimeSync
+          )
+          .subscribe()
+      : null;
+
     return () => {
       window.clearInterval(interval);
-      window.removeEventListener("focus", onFocus);
+      if (debounceTimer) window.clearTimeout(debounceTimer);
+      window.removeEventListener("focus", triggerSync);
+      document.removeEventListener("visibilitychange", onVisibility);
+      if (sb && channel) {
+        sb.removeChannel(channel);
+      }
     };
-  }, [accessToken, syncLiveEvents]);
+  }, [accessToken, supabaseUser?.id, syncLiveEvents]);
 
   const effectiveAppMode: "buyer" | "seller" = isSeller ? appModeState : "buyer";
   const unreadNotificationCount = liveNotifications.filter((n) => !n.read).length;
@@ -1025,6 +1200,8 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
         refreshSellerStatus,
         notificationPermission,
         requestNotificationPermission,
+        sendTestNotification,
+        triggerNotificationSync,
         liveNotifications,
         unreadNotificationCount,
         markAllNotificationsRead,

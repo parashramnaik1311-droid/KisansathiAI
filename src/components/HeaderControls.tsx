@@ -1,20 +1,24 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { Sun, Moon, Globe, Check, ChevronDown } from "lucide-react";
+import { Sun, Moon, Globe, Check, ChevronDown, Bell } from "lucide-react";
 import { LANGUAGES } from "@/data/translations";
 import { useKisan } from "@/context/KisanContext";
 
 export default function HeaderControls({
   extraRight,
+  onOpenNotifications,
 }: {
   extraRight?: React.ReactNode;
+  onOpenNotifications?: () => void;
 }) {
   const {
     language,
     setLanguage,
     darkMode,
     toggleDarkMode,
+    unreadNotificationCount,
+    notificationPermission,
   } = useKisan();
   const [langOpen, setLangOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -83,6 +87,25 @@ export default function HeaderControls({
           <Moon className="h-4 w-4 text-[#DCEDC8]" />
         )}
       </button>
+
+      {/* Global Notification Bell */}
+      {onOpenNotifications && (
+        <button
+          type="button"
+          onClick={onOpenNotifications}
+          aria-label="Notifications"
+          className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm transition hover:bg-white/25 active:scale-95"
+        >
+          <Bell className="h-4 w-4 text-[#DCEDC8]" />
+          {unreadNotificationCount > 0 ? (
+            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-extrabold text-white ring-2 ring-[#14532D]">
+              {unreadNotificationCount > 9 ? "9+" : unreadNotificationCount}
+            </span>
+          ) : notificationPermission === "default" ? (
+            <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#FDD835]" />
+          ) : null}
+        </button>
+      )}
 
       {extraRight}
     </div>

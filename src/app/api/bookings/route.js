@@ -10,7 +10,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET(request) {
-  const limit = checkRateLimit(request, { keyPrefix: "bookings-get", max: 30 });
+  const limit = checkRateLimit(request, { keyPrefix: "bookings-get", max: 120 });
   if (!limit.allowed) return limit.response;
 
   const supabase = getSupabaseAdminClient();

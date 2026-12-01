@@ -166,6 +166,7 @@ export default function BookingsPage() {
     supabaseUser,
     accessToken,
     refreshSellerStatus,
+    triggerNotificationSync,
     t,
     language,
   } = useKisan();
@@ -488,6 +489,7 @@ export default function BookingsPage() {
       });
       setEnquiryTarget(null);
       setConfirmedEnquiry(json.enquiry);
+      void triggerNotificationSync();
     } catch (err) {
       setEnqError(err instanceof Error ? err.message : "Failed to send enquiry");
     } finally {
@@ -580,6 +582,7 @@ export default function BookingsPage() {
       });
       setOrderShop(null);
       setConfirmedOrder(json.order);
+      void triggerNotificationSync();
     } catch (err) {
       setOrderError(err instanceof Error ? err.message : "Failed to place order");
     } finally {
@@ -629,6 +632,7 @@ export default function BookingsPage() {
       });
       setModalProvider(null);
       setConfirmedBooking(json.booking);
+      void triggerNotificationSync();
     } catch (err) {
       setBookingError(err instanceof Error ? err.message : "Booking failed");
     } finally {
@@ -766,6 +770,7 @@ export default function BookingsPage() {
       const json = await res.json();
       if (res.ok && json.booking) {
         setMyBookings((prev) => prev.map((b) => (b.id === id ? json.booking : b)));
+        void triggerNotificationSync();
       }
     } catch {}
   };

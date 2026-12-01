@@ -54,6 +54,7 @@ export default function ProfilePage() {
     setAppMode,
     notificationPermission,
     requestNotificationPermission,
+    sendTestNotification,
     t,
   } = useKisan();
 
@@ -204,7 +205,7 @@ export default function ProfilePage() {
                   </p>
                 </div>
               </div>
-              {notificationPermission === "default" && (
+              {notificationPermission === "default" ? (
                 <button
                   type="button"
                   onClick={requestNotificationPermission}
@@ -212,7 +213,17 @@ export default function ProfilePage() {
                 >
                   Allow
                 </button>
-              )}
+              ) : notificationPermission === "granted" ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void sendTestNotification();
+                  }}
+                  className="shrink-0 rounded-full border border-[#8BC34A] bg-[#F1F8E9] px-3 py-1 text-[10.5px] font-extrabold text-[#1B5E20] hover:bg-[#DCEDC8] dark:bg-[#102016] dark:text-[#A5D6A7]"
+                >
+                  Test Alert
+                </button>
+              ) : null}
             </div>
           )}
         </div>

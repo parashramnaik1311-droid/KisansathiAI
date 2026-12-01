@@ -160,7 +160,7 @@ export default function SellerHubPanel({
   compact?: boolean;
   listingsOnly?: boolean;
 }) {
-  const { accessToken, supabaseUser, t } = useKisan();
+  const { accessToken, supabaseUser, triggerNotificationSync, t } = useKisan();
 
   const [tab, setTab] = useState<SellerTab>(listingsOnly ? "listings" : "all");
   const [loading, setLoading] = useState(false);
@@ -257,7 +257,10 @@ export default function SellerHubPanel({
         },
         body: JSON.stringify({ id, status }),
       });
-      if (res.ok) await loadSellerData();
+      if (res.ok) {
+        await loadSellerData();
+        void triggerNotificationSync();
+      }
     } finally {
       setBusyId(null);
     }
@@ -275,7 +278,10 @@ export default function SellerHubPanel({
         },
         body: JSON.stringify({ id, status }),
       });
-      if (res.ok) await loadSellerData();
+      if (res.ok) {
+        await loadSellerData();
+        void triggerNotificationSync();
+      }
     } finally {
       setBusyId(null);
     }
@@ -293,7 +299,10 @@ export default function SellerHubPanel({
         },
         body: JSON.stringify({ id, status }),
       });
-      if (res.ok) await loadSellerData();
+      if (res.ok) {
+        await loadSellerData();
+        void triggerNotificationSync();
+      }
     } finally {
       setBusyId(null);
     }

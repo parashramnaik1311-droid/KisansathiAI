@@ -412,7 +412,7 @@ export default function BookingsPage() {
             if (document.visibilityState === "visible") {
               void loadMyRecords();
             }
-          }, 6000)
+          }, 4000)
         : null;
     return () => {
       window.removeEventListener("kisan-live-sync", onLiveSync);
@@ -611,6 +611,9 @@ export default function BookingsPage() {
           shop_id: orderShop.id,
           delivery_mode: orderDeliveryMode,
           items: finalItems,
+          buyer_lat: location?.lat ?? undefined,
+          buyer_lng: location?.lon ?? undefined,
+          distance_km: orderShop.distanceKm ?? 1,
         }),
       });
       const json = await res.json();
@@ -2523,7 +2526,6 @@ export default function BookingsPage() {
               <div className="grid grid-cols-2 gap-2">
                 <input
                   type="text"
-                  required
                   value={orderName}
                   onChange={(e) => setOrderName(e.target.value)}
                   placeholder={t.farmerNameLabel}
@@ -2531,7 +2533,6 @@ export default function BookingsPage() {
                 />
                 <input
                   type="tel"
-                  required
                   maxLength={10}
                   value={orderPhone}
                   onChange={(e) => setOrderPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
@@ -2541,23 +2542,54 @@ export default function BookingsPage() {
               </div>
               <input
                 type="text"
-                required
                 value={orderVillage}
                 onChange={(e) => setOrderVillage(e.target.value)}
                 placeholder={t.cityVillageLabel}
                 className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
               />
 
-              <div className="flex items-center justify-between rounded-2xl bg-[#E8F5E9] px-3.5 py-2.5 text-sm font-extrabold text-[#1B5E20] dark:border dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]">
-                <span>{t.totalLabel || "Total"}</span>
-                <span>
-                  ₹
-                  {(orderShop.products || []).reduce(
-                    (sum, p) => sum + (shopCartQty[p.id] || 0) * Number(p.price || 0),
-                    0
-                  )}
-                </span>
-              </div>
+              {(() => {
+                const itemsSubtotal = (orderShop.products || []).reduce(
+                  (sum, p) => sum + (shopCartQty[p.id] || 0) * Number(p.price || 0),
+                  0
+                );
+                const distKm =
+                  typeof orderShop.distanceKm === "number" && orderShop.distanceKm > 0
+                    ? orderShop.distanceKm
+                    : 1;
+                const deliveryFee =
+                  orderDeliveryMode === "delivery"
+                    ? distKm <= 1
+                      ? 20
+                      : Math.max(20, Math.round(distKm * 20))
+                    : 0;
+                const grandTotal = itemsSubtotal + deliveryFee;
+
+                return (
+                  <div className="space-y-1.5 rounded-2xl bg-[#E8F5E9] px-3.5 py-2.5 text-xs dark:border dark:border-[#26382E] dark:bg-[#0B120E]">
+                    <div className="flex items-center justify-between text-gray-600 dark:text-gray-300">
+                      <span>वस्तू रक्कम (Subtotal)</span>
+                      <span className="font-bold">₹{itemsSubtotal}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-gray-600 dark:text-gray-300">
+                      <span>
+                        डिलिव्हरी शुल्क (
+                        {orderDeliveryMode === "delivery"
+                          ? `~${distKm} km • ₹20/km`
+                          : "Self Pickup"}
+                        )
+                      </span>
+                      <span className="font-bold text-[#1B5E20] dark:text-[#8BC34A]">
+                        {deliveryFee > 0 ? `+₹${deliveryFee}` : "FREE (₹0)"}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between border-t border-[#CBE0C4] pt-1.5 text-sm font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:text-[#8BC34A]">
+                      <span>{t.totalLabel || "Total"} (Payable)</span>
+                      <span>₹{grandTotal}</span>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {orderError && (
                 <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
@@ -2568,7 +2600,7 @@ export default function BookingsPage() {
               <button
                 type="submit"
                 disabled={orderBusy}
-                className="w-full rounded-2xl bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 text-xs font-extrabold text-white shadow-card disabled:opacity-60"
+                className="w-full rounded-2xl bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 text-xs font-extrabold text-white shadow-card transition active:scale-[0.99] disabled:opacity-60"
               >
                 {orderBusy ? t.savingLabel : t.placeShopOrderBtn}
               </button>

@@ -14,6 +14,40 @@ function generateFourDigitOtp() {
   return String(Math.floor(1000 + Math.random() * 9000));
 }
 
+function calcDistanceKm(lat1, lng1, lat2, lng2) {
+  if (
+    typeof lat1 !== "number" ||
+    typeof lng1 !== "number" ||
+    typeof lat2 !== "number" ||
+    typeof lng2 !== "number" ||
+    Number.isNaN(lat1) ||
+    Number.isNaN(lng1) ||
+    Number.isNaN(lat2) ||
+    Number.isNaN(lng2)
+  ) {
+    return null;
+  }
+  const R = 6371;
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) *
+      Math.cos(toRad(lat2)) *
+      Math.sin(dLng / 2) *
+      Math.sin(dLng / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return Math.round(R * c * 10) / 10;
+}
+
+function computeDeliveryFee(distanceKm, deliveryMode) {
+  if (deliveryMode !== "delivery") return 0;
+  const km = typeof distanceKm === "number" && Number.isFinite(distanceKm) && distanceKm > 0 ? distanceKm : 1;
+  if (km <= 1) return 20;
+  return Math.max(20, Math.round(km * 20));
+}
+
 async function attachDeliveryPartners(supabase, rows) {
   const list = Array.isArray(rows) ? rows : [];
   const partnerIds = Array.from(
@@ -133,11 +167,13 @@ export async function GET(request) {
 
   const enrichedOrders = await attachDeliveryPartners(supabase, data || []);
 
-  return NextResponse.json({
+  const res = NextResponse.json({
     source: "Supabase Orders",
     updated_at: new Date().toISOString(),
     orders: enrichedOrders,
   });
+  res.headers.set("Cache-Control", "no-store, max-age=0");
+  return res;
 }
 
 export async function POST(request) {
@@ -179,7 +215,7 @@ export async function POST(request) {
 
     const { data: shop, error: shopErr } = await supabase
       .from("agro_shops")
-      .select("id, shop_name")
+      .select("id, shop_name, lat, lng")
       .eq("id", shop_id)
       .single();
 
@@ -190,14 +226,21 @@ export async function POST(request) {
       );
     }
 
-    const total_amount = items.reduce((sum, it) => {
+    const itemsSubtotal = items.reduce((sum, it) => {
       const qty = Math.max(1, Number(it.quantity || 1));
       const unitPrice = Math.max(0, Number(it.price || 0));
       return sum + qty * unitPrice;
     }, 0);
 
-    const order_code = `ORD-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+    const buyerLat = typeof body?.buyer_lat === "number" && Number.isFinite(body.buyer_lat) ? body.buyer_lat : null;
+    const buyerLng = typeof body?.buyer_lng === "number" && Number.isFinite(body.buyer_lng) ? body.buyer_lng : null;
+    const clientDistKm = typeof body?.distance_km === "number" && Number.isFinite(body.distance_km) ? body.distance_km : null;
+    const computedDistKm = calcDistanceKm(shop.lat, shop.lng, buyerLat, buyerLng) ?? clientDistKm ?? 1;
     const isDelivery = delivery_mode === "delivery";
+    const delivery_fee = computeDeliveryFee(computedDistKm, delivery_mode);
+    const total_amount = itemsSubtotal + delivery_fee;
+
+    const order_code = `ORD-${Date.now().toString(36).toUpperCase().slice(-6)}`;
     const insertPayload = {
       order_code,
       farmer_user_id: user?.id || null,
@@ -211,10 +254,14 @@ export async function POST(request) {
       status: "pending",
       ...(isDelivery
         ? {
+            delivery_fee,
             delivery_otp: generateFourDigitOtp(),
             pickup_otp: generateFourDigitOtp(),
+            buyer_lat: buyerLat,
+            buyer_lng: buyerLng,
+            distance_km: computedDistKm,
           }
-        : {}),
+        : { delivery_fee: 0 }),
     };
 
     let { data, error } = await supabase
@@ -223,7 +270,7 @@ export async function POST(request) {
       .select("*, agro_shops(id, shop_name, phone, village)")
       .single();
 
-    // Fallback if optional delivery OTP columns are unavailable in older schema
+    // Fallback cleanly to base 005 columns if 007 columns aren't applied yet
     if (error && isDelivery) {
       const retry = await supabase
         .from("orders")
@@ -238,6 +285,9 @@ export async function POST(request) {
           total_amount,
           delivery_mode,
           status: "pending",
+          delivery_fee,
+          delivery_otp: insertPayload.delivery_otp,
+          pickup_otp: insertPayload.pickup_otp,
         })
         .select("*, agro_shops(id, shop_name, phone, village)")
         .single();

@@ -814,12 +814,12 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
       try {
         const headers = { Authorization: `Bearer ${token}` };
         const reqs: Promise<Response>[] = [
-          fetch("/api/bookings", { headers }),
-          fetch("/api/orders", { headers }),
-          fetch("/api/enquiries", { headers }),
-          fetch("/api/bookings?scope=seller", { headers }),
-          fetch("/api/orders?scope=seller", { headers }),
-          fetch("/api/enquiries?scope=seller", { headers }),
+          fetch("/api/bookings", { headers, cache: "no-store" }),
+          fetch("/api/orders", { headers, cache: "no-store" }),
+          fetch("/api/enquiries", { headers, cache: "no-store" }),
+          fetch("/api/bookings?scope=seller", { headers, cache: "no-store" }),
+          fetch("/api/orders?scope=seller", { headers, cache: "no-store" }),
+          fetch("/api/enquiries?scope=seller", { headers, cache: "no-store" }),
         ];
         const responses = await Promise.all(reqs);
         const jsons = await Promise.all(responses.map((r) => r.json().catch(() => ({}))));
@@ -1161,7 +1161,7 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
       if (document.visibilityState === "visible") {
         triggerSync();
       }
-    }, 5000);
+    }, 4000);
 
     const onVisibility = () => {
       if (document.visibilityState === "visible") {

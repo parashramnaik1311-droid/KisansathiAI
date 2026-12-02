@@ -291,9 +291,14 @@ export default function SellerHubPanel({
         shopRes.json().catch(() => ({})),
       ]);
 
-      if (bkRes.ok && Array.isArray(bkJ.bookings)) setBookings(bkJ.bookings);
-      if (ordRes.ok && Array.isArray(ordJ.orders)) setOrders(ordJ.orders);
-      if (enqRes.ok && Array.isArray(enqJ.enquiries)) setEnquiries(enqJ.enquiries);
+      const sortNewest = <T extends { created_at?: string }>(arr: T[]) =>
+        [...arr].sort(
+          (a, b) =>
+            new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
+        );
+      if (bkRes.ok && Array.isArray(bkJ.bookings)) setBookings(sortNewest(bkJ.bookings));
+      if (ordRes.ok && Array.isArray(ordJ.orders)) setOrders(sortNewest(ordJ.orders));
+      if (enqRes.ok && Array.isArray(enqJ.enquiries)) setEnquiries(sortNewest(enqJ.enquiries));
       if (provRes.ok && Array.isArray(provJ.providers)) setProviders(provJ.providers);
       if (shopRes.ok && Array.isArray(shopJ.shops)) setShops(shopJ.shops);
     } catch (err) {
@@ -889,9 +894,9 @@ export default function SellerHubPanel({
               id: "all" as SellerTab,
               label: `${t.tabAllIncoming} (${bookings.length + orders.length + enquiries.length})`,
             },
-            { id: "enquiries" as SellerTab, label: `${t.tabEnquiries} (${enquiries.length})` },
-            { id: "bookings" as SellerTab, label: `${t.tabBookings} (${bookings.length})` },
             { id: "orders" as SellerTab, label: `${t.tabOrders} (${orders.length})` },
+            { id: "bookings" as SellerTab, label: `${t.tabBookings} (${bookings.length})` },
+            { id: "enquiries" as SellerTab, label: `${t.tabEnquiries} (${enquiries.length})` },
             { id: "listings" as SellerTab, label: `${t.tabListings} (${totalListings})` },
           ].map((item) => (
             <button
@@ -927,247 +932,6 @@ export default function SellerHubPanel({
           <div className="flex items-center justify-center gap-2 py-6 text-xs font-bold text-gray-500">
             <Loader2 className="h-4 w-4 animate-spin text-[#1B5E20]" />
             <span>{t.loadingProvidersLabel}</span>
-          </div>
-        )}
-
-        {/* INCOMING ENQUIRIES (Clean Name, Phone, Address, Enquiry + Call/WhatsApp/Send Catalog) */}
-        {visibleEnquiries.length > 0 && (
-          <div className="space-y-2">
-            <p className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[#1B5E20] dark:text-[#8BC34A]">
-              <MessageSquare className="h-3.5 w-3.5" />
-              {t.sellerEnquiriesLabel} ({visibleEnquiries.length})
-            </p>
-            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-              {visibleEnquiries.map((enq) => {
-                const phone10 = cleanTenDigits(enq.buyer_phone);
-                const waUrl = phone10
-                  ? `https://wa.me/91${phone10}?text=${encodeURIComponent(
-                      `${enq.buyer_name}, regarding your enquiry on MeKisan: "${enq.message}"`
-                    )}`
-                  : "#";
-                return (
-                  <div
-                    key={enq.id}
-                    className="rounded-2xl border border-[#DCE8D8] bg-[#F8FCF6] p-3.5 text-xs shadow-sm dark:border-[#26382E] dark:bg-[#0D1711]"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-extrabold text-[#142815] dark:text-[#F1F5F2]">
-                          {enq.buyer_name}
-                        </p>
-                        <p className="mt-0.5 text-[11px] font-bold text-[#1B5E20] dark:text-[#8BC34A]">
-                          📞 {phone10 || enq.buyer_phone}
-                        </p>
-                      </div>
-                      <span
-                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${statusPillClasses(
-                          enq.status
-                        )}`}
-                      >
-                        {enq.status}
-                      </span>
-                    </div>
-
-                    <p className="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-gray-600 dark:text-gray-300">
-                      <MapPin className="h-3.5 w-3.5 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
-                      <span className="truncate">{enq.village}</span>
-                    </p>
-
-                    <div className="mt-2 rounded-xl border border-[#DCE8D8] bg-white p-2.5 dark:border-[#26382E] dark:bg-[#16221B]">
-                      <p className="text-[10px] font-extrabold uppercase tracking-wide text-gray-400">
-                        {t.enquiryLabel}
-                      </p>
-                      <p className="mt-0.5 text-xs font-bold text-[#142815] dark:text-[#F1F5F2]">
-                        “{enq.message}”
-                      </p>
-                    </div>
-
-                    <div className="mt-2.5 grid grid-cols-3 gap-1.5">
-                      {phone10 ? (
-                        <a
-                          href={`tel:+91${phone10}`}
-                          onClick={() => {
-                            if (enq.status === "pending") void updateEnquiryStatus(enq.id, "contacted");
-                          }}
-                          className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#2E7D32] bg-white px-2 py-2 text-[10.5px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
-                        >
-                          <Phone className="h-3 w-3 shrink-0" />
-                          <span className="truncate">{t.callNowBtn}</span>
-                        </a>
-                      ) : (
-                        <span />
-                      )}
-                      {phone10 ? (
-                        <a
-                          href={waUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() => {
-                            if (enq.status === "pending") void updateEnquiryStatus(enq.id, "contacted");
-                          }}
-                          className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#25D366] px-2 py-2 text-[10.5px] font-extrabold text-white"
-                        >
-                          <MessageCircle className="h-3 w-3 shrink-0" />
-                          <span className="truncate">WhatsApp</span>
-                        </a>
-                      ) : (
-                        <span />
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => handleSendCatalogToEnquirer(enq)}
-                        className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#1B5E20] px-2 py-2 text-[10.5px] font-extrabold text-white shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
-                      >
-                        <Share2 className="h-3 w-3 shrink-0" />
-                        <span className="truncate">{t.sendCatalogBtn}</span>
-                      </button>
-                    </div>
-
-                    {/* Explicit Status Update Controls */}
-                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[#DCE8D8] pt-2 dark:border-[#26382E]">
-                      <span className="text-[10px] font-bold text-gray-500">Status:</span>
-                      {(["pending", "contacted", "resolved", "closed"] as const).map((st) => {
-                        const isActive = enq.status === st;
-                        return (
-                          <button
-                            key={st}
-                            type="button"
-                            disabled={busyId === enq.id || isActive}
-                            onClick={() => void updateEnquiryStatus(enq.id, st)}
-                            className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold capitalize transition ${
-                              isActive
-                                ? "bg-[#1B5E20] text-white shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
-                                : "border border-[#DCE8D8] bg-white text-gray-700 hover:bg-[#E8F5E9] disabled:opacity-50 dark:border-[#26382E] dark:bg-[#16221B] dark:text-gray-200"
-                            }`}
-                          >
-                            {st === "contacted"
-                              ? "Contacted ✓"
-                              : st === "resolved"
-                              ? "Resolved"
-                              : st === "closed"
-                              ? "Closed"
-                              : "Pending"}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* INCOMING MACHINERY / LABOR BOOKINGS */}
-        {visibleBookings.length > 0 && (
-          <div className="space-y-2">
-            <p className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[#1B5E20] dark:text-[#8BC34A]">
-              <CalendarCheck className="h-3.5 w-3.5" />
-              {t.sellerBookingsLabel} ({visibleBookings.length})
-            </p>
-            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-              {visibleBookings.map((bk) => {
-                const phone10 = cleanTenDigits(bk.farmer_phone);
-                const waUrl = phone10
-                  ? `https://wa.me/91${phone10}?text=${encodeURIComponent(
-                      `नमस्कार ${bk.farmer_name}, तुमचे MeKisan OS बुकिंग #${bk.booking_code} (${bk.providers?.name || ""}) तारीख ${bk.booking_date} साठी स्थिती: ${bk.status.toUpperCase()}. एकूण: ₹${bk.estimated_amount}.`
-                    )}`
-                  : "#";
-                return (
-                  <div
-                    key={bk.id}
-                    className="rounded-2xl border border-[#DCE8D8] bg-[#F8FCF6] p-3 text-xs shadow-sm dark:border-[#26382E] dark:bg-[#0D1711]"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="truncate font-extrabold text-[#142815] dark:text-[#F1F5F2]">
-                          {bk.providers?.name || bk.booking_code}
-                        </p>
-                        <p className="text-[10.5px] text-gray-500">
-                          #{bk.booking_code} • 📅 {bk.booking_date}
-                        </p>
-                      </div>
-                      <span
-                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${statusPillClasses(
-                          bk.status
-                        )}`}
-                      >
-                        {bk.status}
-                      </span>
-                    </div>
-
-                    <div className="mt-2 rounded-xl border border-[#DCE8D8] bg-white p-2.5 dark:border-[#26382E] dark:bg-[#16221B]">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold">
-                          {t.buyerLabel}: {bk.farmer_name}
-                        </span>
-                        <span className="font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
-                          ₹{bk.estimated_amount}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-[11px] text-gray-600 dark:text-gray-300">
-                        📍 {bk.village} • Qty: {bk.acres} • 📞 {phone10}
-                      </p>
-                    </div>
-
-                    <div className="mt-2.5 flex flex-wrap gap-1.5">
-                      {phone10 && (
-                        <a
-                          href={`tel:+91${phone10}`}
-                          className="inline-flex items-center gap-1 rounded-xl border border-[#2E7D32] bg-white px-2.5 py-1.5 text-[10.5px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
-                        >
-                          <Phone className="h-3 w-3" />
-                          {t.callNowBtn}
-                        </a>
-                      )}
-                      {phone10 && (
-                        <a
-                          href={waUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-xl bg-[#25D366] px-2.5 py-1.5 text-[10.5px] font-extrabold text-white"
-                        >
-                          <MessageCircle className="h-3 w-3" />
-                          WhatsApp
-                        </a>
-                      )}
-                      {bk.status === "pending" && (
-                        <>
-                          <button
-                            type="button"
-                            disabled={busyId === bk.id}
-                            onClick={() => updateBookingStatus(bk.id, "accepted")}
-                            className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-[10.5px] font-extrabold text-white disabled:opacity-50"
-                          >
-                            <CheckCircle2 className="h-3 w-3" />
-                            {t.acceptBtn}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busyId === bk.id}
-                            onClick={() => updateBookingStatus(bk.id, "rejected")}
-                            className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-2.5 py-1.5 text-[10.5px] font-extrabold text-white disabled:opacity-50"
-                          >
-                            <XCircle className="h-3 w-3" />
-                            {t.rejectBtn}
-                          </button>
-                        </>
-                      )}
-                      {bk.status === "accepted" && (
-                        <button
-                          type="button"
-                          disabled={busyId === bk.id}
-                          onClick={() => updateBookingStatus(bk.id, "done")}
-                          className="rounded-xl bg-[#1B5E20] px-3 py-1.5 text-[10.5px] font-extrabold text-white disabled:opacity-50"
-                        >
-                          {t.markDeliveredBtn}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
           </div>
         )}
 
@@ -1433,6 +1197,247 @@ export default function SellerHubPanel({
                             {t.markDeliveredBtn}
                           </button>
                         )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* INCOMING MACHINERY / LABOR BOOKINGS */}
+        {visibleBookings.length > 0 && (
+          <div className="space-y-2">
+            <p className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[#1B5E20] dark:text-[#8BC34A]">
+              <CalendarCheck className="h-3.5 w-3.5" />
+              {t.sellerBookingsLabel} ({visibleBookings.length})
+            </p>
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+              {visibleBookings.map((bk) => {
+                const phone10 = cleanTenDigits(bk.farmer_phone);
+                const waUrl = phone10
+                  ? `https://wa.me/91${phone10}?text=${encodeURIComponent(
+                      `नमस्कार ${bk.farmer_name}, तुमचे MeKisan OS बुकिंग #${bk.booking_code} (${bk.providers?.name || ""}) तारीख ${bk.booking_date} साठी स्थिती: ${bk.status.toUpperCase()}. एकूण: ₹${bk.estimated_amount}.`
+                    )}`
+                  : "#";
+                return (
+                  <div
+                    key={bk.id}
+                    className="rounded-2xl border border-[#DCE8D8] bg-[#F8FCF6] p-3 text-xs shadow-sm dark:border-[#26382E] dark:bg-[#0D1711]"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate font-extrabold text-[#142815] dark:text-[#F1F5F2]">
+                          {bk.providers?.name || bk.booking_code}
+                        </p>
+                        <p className="text-[10.5px] text-gray-500">
+                          #{bk.booking_code} • 📅 {bk.booking_date}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${statusPillClasses(
+                          bk.status
+                        )}`}
+                      >
+                        {bk.status}
+                      </span>
+                    </div>
+
+                    <div className="mt-2 rounded-xl border border-[#DCE8D8] bg-white p-2.5 dark:border-[#26382E] dark:bg-[#16221B]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold">
+                          {t.buyerLabel}: {bk.farmer_name}
+                        </span>
+                        <span className="font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                          ₹{bk.estimated_amount}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-gray-600 dark:text-gray-300">
+                        📍 {bk.village} • Qty: {bk.acres} • 📞 {phone10}
+                      </p>
+                    </div>
+
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {phone10 && (
+                        <a
+                          href={`tel:+91${phone10}`}
+                          className="inline-flex items-center gap-1 rounded-xl border border-[#2E7D32] bg-white px-2.5 py-1.5 text-[10.5px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
+                        >
+                          <Phone className="h-3 w-3" />
+                          {t.callNowBtn}
+                        </a>
+                      )}
+                      {phone10 && (
+                        <a
+                          href={waUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-xl bg-[#25D366] px-2.5 py-1.5 text-[10.5px] font-extrabold text-white"
+                        >
+                          <MessageCircle className="h-3 w-3" />
+                          WhatsApp
+                        </a>
+                      )}
+                      {bk.status === "pending" && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={busyId === bk.id}
+                            onClick={() => updateBookingStatus(bk.id, "accepted")}
+                            className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-[10.5px] font-extrabold text-white disabled:opacity-50"
+                          >
+                            <CheckCircle2 className="h-3 w-3" />
+                            {t.acceptBtn}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyId === bk.id}
+                            onClick={() => updateBookingStatus(bk.id, "rejected")}
+                            className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-2.5 py-1.5 text-[10.5px] font-extrabold text-white disabled:opacity-50"
+                          >
+                            <XCircle className="h-3 w-3" />
+                            {t.rejectBtn}
+                          </button>
+                        </>
+                      )}
+                      {bk.status === "accepted" && (
+                        <button
+                          type="button"
+                          disabled={busyId === bk.id}
+                          onClick={() => updateBookingStatus(bk.id, "done")}
+                          className="rounded-xl bg-[#1B5E20] px-3 py-1.5 text-[10.5px] font-extrabold text-white disabled:opacity-50"
+                        >
+                          {t.markDeliveredBtn}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* INCOMING ENQUIRIES (Clean Name, Phone, Address, Enquiry + Call/WhatsApp/Send Catalog) */}
+        {visibleEnquiries.length > 0 && (
+          <div className="space-y-2">
+            <p className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[#1B5E20] dark:text-[#8BC34A]">
+              <MessageSquare className="h-3.5 w-3.5" />
+              {t.sellerEnquiriesLabel} ({visibleEnquiries.length})
+            </p>
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+              {visibleEnquiries.map((enq) => {
+                const phone10 = cleanTenDigits(enq.buyer_phone);
+                const waUrl = phone10
+                  ? `https://wa.me/91${phone10}?text=${encodeURIComponent(
+                      `${enq.buyer_name}, regarding your enquiry on MeKisan: "${enq.message}"`
+                    )}`
+                  : "#";
+                return (
+                  <div
+                    key={enq.id}
+                    className="rounded-2xl border border-[#DCE8D8] bg-[#F8FCF6] p-3.5 text-xs shadow-sm dark:border-[#26382E] dark:bg-[#0D1711]"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-extrabold text-[#142815] dark:text-[#F1F5F2]">
+                          {enq.buyer_name}
+                        </p>
+                        <p className="mt-0.5 text-[11px] font-bold text-[#1B5E20] dark:text-[#8BC34A]">
+                          📞 {phone10 || enq.buyer_phone}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${statusPillClasses(
+                          enq.status
+                        )}`}
+                      >
+                        {enq.status}
+                      </span>
+                    </div>
+
+                    <p className="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-gray-600 dark:text-gray-300">
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
+                      <span className="truncate">{enq.village}</span>
+                    </p>
+
+                    <div className="mt-2 rounded-xl border border-[#DCE8D8] bg-white p-2.5 dark:border-[#26382E] dark:bg-[#16221B]">
+                      <p className="text-[10px] font-extrabold uppercase tracking-wide text-gray-400">
+                        {t.enquiryLabel}
+                      </p>
+                      <p className="mt-0.5 text-xs font-bold text-[#142815] dark:text-[#F1F5F2]">
+                        “{enq.message}”
+                      </p>
+                    </div>
+
+                    <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+                      {phone10 ? (
+                        <a
+                          href={`tel:+91${phone10}`}
+                          onClick={() => {
+                            if (enq.status === "pending") void updateEnquiryStatus(enq.id, "contacted");
+                          }}
+                          className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#2E7D32] bg-white px-2 py-2 text-[10.5px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
+                        >
+                          <Phone className="h-3 w-3 shrink-0" />
+                          <span className="truncate">{t.callNowBtn}</span>
+                        </a>
+                      ) : (
+                        <span />
+                      )}
+                      {phone10 ? (
+                        <a
+                          href={waUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => {
+                            if (enq.status === "pending") void updateEnquiryStatus(enq.id, "contacted");
+                          }}
+                          className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#25D366] px-2 py-2 text-[10.5px] font-extrabold text-white"
+                        >
+                          <MessageCircle className="h-3 w-3 shrink-0" />
+                          <span className="truncate">WhatsApp</span>
+                        </a>
+                      ) : (
+                        <span />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleSendCatalogToEnquirer(enq)}
+                        className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#1B5E20] px-2 py-2 text-[10.5px] font-extrabold text-white shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                      >
+                        <Share2 className="h-3 w-3 shrink-0" />
+                        <span className="truncate">{t.sendCatalogBtn}</span>
+                      </button>
+                    </div>
+
+                    {/* Explicit Status Update Controls */}
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[#DCE8D8] pt-2 dark:border-[#26382E]">
+                      <span className="text-[10px] font-bold text-gray-500">Status:</span>
+                      {(["pending", "contacted", "resolved", "closed"] as const).map((st) => {
+                        const isActive = enq.status === st;
+                        return (
+                          <button
+                            key={st}
+                            type="button"
+                            disabled={busyId === enq.id || isActive}
+                            onClick={() => void updateEnquiryStatus(enq.id, st)}
+                            className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold capitalize transition ${
+                              isActive
+                                ? "bg-[#1B5E20] text-white shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                                : "border border-[#DCE8D8] bg-white text-gray-700 hover:bg-[#E8F5E9] disabled:opacity-50 dark:border-[#26382E] dark:bg-[#16221B] dark:text-gray-200"
+                            }`}
+                          >
+                            {st === "contacted"
+                              ? "Contacted ✓"
+                              : st === "resolved"
+                              ? "Resolved"
+                              : st === "closed"
+                              ? "Closed"
+                              : "Pending"}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 );

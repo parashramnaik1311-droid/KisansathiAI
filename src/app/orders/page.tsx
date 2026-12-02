@@ -250,13 +250,17 @@ export default function MyOrdersPage() {
     }
   };
 
-  const filteredOrders = orders.filter((o) => {
-    if (tab === "enquiries") return false;
-    if (tab === "active") return !["delivered", "cancelled", "rejected"].includes(o.status);
-    if (tab === "delivered") return o.status === "delivered" || o.delivery_status === "delivered";
-    if (tab === "cancelled") return o.status === "cancelled" || o.status === "rejected";
-    return true;
-  });
+  const filteredOrders = orders
+    .filter((o) => {
+      if (tab === "enquiries") return false;
+      if (tab === "active") return !["delivered", "cancelled", "rejected"].includes(o.status);
+      if (tab === "delivered") return o.status === "delivered" || o.delivery_status === "delivered";
+      if (tab === "cancelled") return o.status === "cancelled" || o.status === "rejected";
+      return true;
+    })
+    .sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
 
   const showEnquiries = tab === "all" || tab === "enquiries";
 
@@ -314,152 +318,6 @@ export default function MyOrdersPage() {
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
           </button>
         </div>
-
-        {/* Enquiries Section inside My Orders (with Status Update Controls) */}
-        {showEnquiries && enquiries.length > 0 && (
-          <div className="rounded-[24px] border border-[#CBE0C4] bg-[#F8FCF6] p-3.5 dark:border-[#26382E] dark:bg-[#16221B]">
-            <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
-              <MessageSquare className="h-4 w-4" />
-              {t.tabEnquiries} ({enquiries.length})
-            </p>
-            <div className="mt-2.5 grid grid-cols-1 gap-2.5 md:grid-cols-2">
-              {enquiries.map((enq) => {
-                const phoneRaw =
-                  enq.direction === "incoming"
-                    ? enq.buyer_phone
-                    : enq.seller_phone || enq.buyer_phone;
-                const phone10 = String(phoneRaw || "").replace(/\D/g, "").slice(-10);
-                const waUrl = phone10
-                  ? `https://wa.me/91${phone10}?text=${encodeURIComponent(
-                      `MeKisan Enquiry (${enq.enquiry_code}): "${enq.message}"`
-                    )}`
-                  : "#";
-                return (
-                  <div
-                    key={enq.id}
-                    className="rounded-2xl border border-[#DCE8D8] bg-white p-3.5 text-xs shadow-sm dark:border-[#26382E] dark:bg-[#0B120E]"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="truncate font-extrabold text-[#142815] dark:text-[#F1F5F2]">
-                            {enq.direction === "incoming"
-                              ? enq.buyer_name
-                              : enq.target_name}
-                          </span>
-                          {enq.direction && (
-                            <span className="rounded-full bg-[#E8F5E9] px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
-                              {enq.direction === "incoming" ? "Incoming" : "Sent"}
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-0.5 text-[10.5px] font-semibold text-gray-500">
-                          {enq.enquiry_code} • {enq.target_name}
-                        </p>
-                      </div>
-                      <span
-                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${formatEnquiryBadgeCls(
-                          enq.status
-                        )}`}
-                      >
-                        {enq.status}
-                      </span>
-                    </div>
-
-                    <p className="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-gray-600 dark:text-gray-300">
-                      <MapPin className="h-3.5 w-3.5 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
-                      <span className="truncate">
-                        {enq.village} {phone10 ? `• 📞 ${phone10}` : ""}
-                      </span>
-                    </p>
-
-                    <p className="mt-2 rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-2.5 py-2 text-[11px] font-bold dark:border-[#26382E] dark:bg-[#16221B]">
-                      “{enq.message}”
-                    </p>
-
-                    {/* Contact Actions */}
-                    {phone10 && (
-                      <div className="mt-2 flex gap-1.5">
-                        <a
-                          href={`tel:+91${phone10}`}
-                          onClick={() => {
-                            if (enq.status === "pending" && accessToken) {
-                              void handleUpdateEnquiryStatus(enq.id, "contacted");
-                            }
-                          }}
-                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#2E7D32] bg-white py-1.5 text-[10.5px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
-                        >
-                          <Phone className="h-3 w-3" />
-                          {t.callNowBtn}
-                        </a>
-                        <a
-                          href={waUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() => {
-                            if (enq.status === "pending" && accessToken) {
-                              void handleUpdateEnquiryStatus(enq.id, "contacted");
-                            }
-                          }}
-                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#25D366] py-1.5 text-[10.5px] font-extrabold text-white"
-                        >
-                          <MessageCircle className="h-3 w-3" />
-                          WhatsApp
-                        </a>
-                      </div>
-                    )}
-
-                    {/* Status Update Controls */}
-                    {accessToken && (
-                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[#DCE8D8] pt-2 dark:border-[#26382E]">
-                        <span className="text-[10px] font-bold text-gray-500">Status:</span>
-                        {(["pending", "contacted", "resolved", "closed"] as const).map(
-                          (st) => {
-                            const active = enq.status === st;
-                            return (
-                              <button
-                                key={st}
-                                type="button"
-                                disabled={enqBusyId === enq.id || active}
-                                onClick={() => void handleUpdateEnquiryStatus(enq.id, st)}
-                                className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold capitalize transition ${
-                                  active
-                                    ? "bg-[#1B5E20] text-white shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
-                                    : "border border-[#DCE8D8] bg-white text-gray-700 hover:bg-[#E8F5E9] disabled:opacity-50 dark:border-[#26382E] dark:bg-[#16221B] dark:text-gray-200"
-                                }`}
-                              >
-                                {st === "contacted"
-                                  ? "Contacted ✓"
-                                  : st === "resolved"
-                                  ? "Resolved"
-                                  : st === "closed"
-                                  ? "Closed"
-                                  : "Pending"}
-                              </button>
-                            );
-                          }
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {tab === "enquiries" && enquiries.length === 0 && !loading && (
-          <div className="space-y-3 rounded-[24px] border border-dashed border-[#CBE0C4] bg-white p-6 text-center dark:border-[#26382E] dark:bg-[#16221B]">
-            <MessageSquare className="mx-auto h-8 w-8 text-[#1B5E20] dark:text-[#8BC34A]" />
-            <p className="text-sm font-extrabold">No enquiries yet</p>
-            <Link
-              href="/bookings"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#1B5E20] px-4 py-2 text-xs font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
-            >
-              Browse Shops &amp; Services
-            </Link>
-          </div>
-        )}
 
         {tab !== "enquiries" && loading && orders.length === 0 ? (
           <div className="flex items-center justify-center rounded-[24px] border border-[#DCE8D8] bg-white p-8 dark:border-[#26382E] dark:bg-[#16221B]">
@@ -721,6 +579,152 @@ export default function MyOrdersPage() {
             })}
           </div>
         ) : null}
+
+        {/* Enquiries Section inside My Orders (ALWAYS below Latest Orders) */}
+        {showEnquiries && enquiries.length > 0 && (
+          <div className="rounded-[24px] border border-[#CBE0C4] bg-[#F8FCF6] p-3.5 dark:border-[#26382E] dark:bg-[#16221B]">
+            <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+              <MessageSquare className="h-4 w-4" />
+              {t.tabEnquiries} ({enquiries.length})
+            </p>
+            <div className="mt-2.5 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+              {enquiries.map((enq) => {
+                const phoneRaw =
+                  enq.direction === "incoming"
+                    ? enq.buyer_phone
+                    : enq.seller_phone || enq.buyer_phone;
+                const phone10 = String(phoneRaw || "").replace(/\D/g, "").slice(-10);
+                const waUrl = phone10
+                  ? `https://wa.me/91${phone10}?text=${encodeURIComponent(
+                      `MeKisan Enquiry (${enq.enquiry_code}): "${enq.message}"`
+                    )}`
+                  : "#";
+                return (
+                  <div
+                    key={enq.id}
+                    className="rounded-2xl border border-[#DCE8D8] bg-white p-3.5 text-xs shadow-sm dark:border-[#26382E] dark:bg-[#0B120E]"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate font-extrabold text-[#142815] dark:text-[#F1F5F2]">
+                            {enq.direction === "incoming"
+                              ? enq.buyer_name
+                              : enq.target_name}
+                          </span>
+                          {enq.direction && (
+                            <span className="rounded-full bg-[#E8F5E9] px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                              {enq.direction === "incoming" ? "Incoming" : "Sent"}
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-[10.5px] font-semibold text-gray-500">
+                          {enq.enquiry_code} • {enq.target_name}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${formatEnquiryBadgeCls(
+                          enq.status
+                        )}`}
+                      >
+                        {enq.status}
+                      </span>
+                    </div>
+
+                    <p className="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-gray-600 dark:text-gray-300">
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
+                      <span className="truncate">
+                        {enq.village} {phone10 ? `• 📞 ${phone10}` : ""}
+                      </span>
+                    </p>
+
+                    <p className="mt-2 rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-2.5 py-2 text-[11px] font-bold dark:border-[#26382E] dark:bg-[#16221B]">
+                      “{enq.message}”
+                    </p>
+
+                    {/* Contact Actions */}
+                    {phone10 && (
+                      <div className="mt-2 flex gap-1.5">
+                        <a
+                          href={`tel:+91${phone10}`}
+                          onClick={() => {
+                            if (enq.status === "pending" && accessToken) {
+                              void handleUpdateEnquiryStatus(enq.id, "contacted");
+                            }
+                          }}
+                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#2E7D32] bg-white py-1.5 text-[10.5px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
+                        >
+                          <Phone className="h-3 w-3" />
+                          {t.callNowBtn}
+                        </a>
+                        <a
+                          href={waUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => {
+                            if (enq.status === "pending" && accessToken) {
+                              void handleUpdateEnquiryStatus(enq.id, "contacted");
+                            }
+                          }}
+                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#25D366] py-1.5 text-[10.5px] font-extrabold text-white"
+                        >
+                          <MessageCircle className="h-3 w-3" />
+                          WhatsApp
+                        </a>
+                      </div>
+                    )}
+
+                    {/* Status Update Controls */}
+                    {accessToken && (
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[#DCE8D8] pt-2 dark:border-[#26382E]">
+                        <span className="text-[10px] font-bold text-gray-500">Status:</span>
+                        {(["pending", "contacted", "resolved", "closed"] as const).map(
+                          (st) => {
+                            const active = enq.status === st;
+                            return (
+                              <button
+                                key={st}
+                                type="button"
+                                disabled={enqBusyId === enq.id || active}
+                                onClick={() => void handleUpdateEnquiryStatus(enq.id, st)}
+                                className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold capitalize transition ${
+                                  active
+                                    ? "bg-[#1B5E20] text-white shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                                    : "border border-[#DCE8D8] bg-white text-gray-700 hover:bg-[#E8F5E9] disabled:opacity-50 dark:border-[#26382E] dark:bg-[#16221B] dark:text-gray-200"
+                                }`}
+                              >
+                                {st === "contacted"
+                                  ? "Contacted ✓"
+                                  : st === "resolved"
+                                  ? "Resolved"
+                                  : st === "closed"
+                                  ? "Closed"
+                                  : "Pending"}
+                              </button>
+                            );
+                          }
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {tab === "enquiries" && enquiries.length === 0 && !loading && (
+          <div className="space-y-3 rounded-[24px] border border-dashed border-[#CBE0C4] bg-white p-6 text-center dark:border-[#26382E] dark:bg-[#16221B]">
+            <MessageSquare className="mx-auto h-8 w-8 text-[#1B5E20] dark:text-[#8BC34A]" />
+            <p className="text-sm font-extrabold">No enquiries yet</p>
+            <Link
+              href="/bookings"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#1B5E20] px-4 py-2 text-xs font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+            >
+              Browse Shops &amp; Services
+            </Link>
+          </div>
+        )}
       </div>
 
       {/* Zomato-Style Live Order Tracking Map & Bottom Sheet */}

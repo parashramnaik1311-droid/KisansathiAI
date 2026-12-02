@@ -164,29 +164,29 @@ export default function HomePage() {
       <div className="bg-white text-[#142815] dark:bg-[#0B120E] dark:text-[#F1F5F2] lg:rounded-b-[28px] lg:shadow-sm">
         <header className="relative rounded-b-[28px] bg-gradient-to-br from-[#0C3B2E] via-[#14532D] to-[#2E7D32] px-4 pb-5 pt-4 text-white shadow-md dark:border-b dark:border-[#26382E] dark:from-[#081F17] dark:via-[#0E3122] dark:to-[#174A31] lg:mt-4 lg:rounded-[28px] lg:px-6">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
               <SafePhoto
                 src={FARMER_PHOTO}
                 alt={farmerName}
                 className="h-11 w-11 shrink-0 rounded-full border-2 border-[#FDD835] object-cover shadow-sm sm:h-12 sm:w-12"
               />
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <span className="inline-block rounded-full bg-[#FDD835] px-2 py-0.5 text-[11px] font-medium leading-[1.2] uppercase tracking-wider text-[#142815]">
                   {t.sellerWorkspaceTag}
                 </span>
-                <h1 className="ios-page-title mt-0.5 truncate text-white">
+                <h1 className="mt-0.5 truncate text-[17px] font-bold leading-[1.35] text-white sm:text-[20px]">
                   {t.greetingPrefix} {farmerName}
                 </h1>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
                 onClick={() => setAppMode("buyer")}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold leading-[1.35] text-[#114C22] shadow-sm transition hover:bg-[#E8F5E9]"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3 py-1.5 text-xs font-semibold leading-[1.35] text-[#114C22] shadow-sm transition hover:bg-[#E8F5E9]"
               >
-                <ShoppingBag className="h-3.5 w-3.5" />
+                <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
                 {t.switchToBuyerLabel}
               </button>
             </div>
@@ -224,14 +224,14 @@ export default function HomePage() {
     <div className="bg-white text-[#142815] dark:bg-[#0B120E] dark:text-[#F1F5F2] lg:rounded-b-[28px] lg:shadow-sm">
       <header className="relative rounded-b-[28px] bg-gradient-to-br from-[#529A31] via-[#267330] to-[#114C22] px-4 pb-5 pt-4 text-white shadow-md dark:border-b dark:border-[#26382E] dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638] lg:mt-4 lg:rounded-[28px] lg:px-6">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
             <SafePhoto
               src={FARMER_PHOTO}
               alt={farmerName}
               className="h-11 w-11 shrink-0 rounded-full border-2 border-[#C5E1A5] object-cover shadow-sm sm:h-12 sm:w-12"
             />
-            <div className="min-w-0">
-              <h1 className="ios-page-title truncate text-white drop-shadow-sm">
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate text-[17px] font-bold leading-[1.35] text-white drop-shadow-sm sm:text-[20px]">
                 {t.greetingPrefix} {farmerName}
               </h1>
               <p className="mt-0.5 truncate text-xs font-medium leading-[1.4] text-[#E8F5E9]">
@@ -241,13 +241,13 @@ export default function HomePage() {
           </div>
 
           {isSeller && (
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
                 onClick={() => setAppMode("seller")}
-                className="inline-flex items-center gap-1 rounded-full bg-[#FDD835] px-3 py-1.5 text-xs font-semibold leading-[1.2] text-[#142815] shadow-sm"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#FDD835] px-3 py-1.5 text-xs font-semibold leading-[1.2] text-[#142815] shadow-sm"
               >
-                <Store className="h-3.5 w-3.5" />
+                <Store className="h-3.5 w-3.5 shrink-0" />
                 Seller Hub
               </button>
             </div>
@@ -567,9 +567,13 @@ export default function HomePage() {
         </div>
 
         {providers.length === 0 ? (
-          <div className="mt-3 rounded-2xl border border-dashed border-[#A5D6A7] bg-[#F5F7F5] p-4 text-center text-[15px] font-normal leading-[1.55] text-gray-500 dark:border-[#26382E] dark:bg-[#16221B]">
-            {t.noDataYet}
-          </div>
+          <Link
+            href="/bookings"
+            className="ios-btn-primary mt-3 w-full bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-4 text-white shadow-card transition active:scale-[0.99]"
+          >
+            <ShoppingBag className="h-4 w-4 shrink-0" />
+            <span>{t.orderNowBtn}</span>
+          </Link>
         ) : (
           <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
             {providers.map((p) => (

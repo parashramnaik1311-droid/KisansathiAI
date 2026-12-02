@@ -405,23 +405,31 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
       setSupabaseConfigured(true);
       sb.auth
         .getSession()
-        .then(async ({ data }: { data: { session: Session | null } }) => {
+        .then(({ data }: { data: { session: Session | null } }) => {
           if (data?.session?.access_token) {
-            const { data: userCheck, error: userErr } = await sb.auth.getUser();
-            if (userErr || !userCheck?.user) {
-              await sb.auth.signOut().catch(() => {});
-              syncUserOnboarding(null);
-              setAccessToken(null);
-              return;
-            }
-            syncUserOnboarding(userCheck.user);
+            syncUserOnboarding(data.session.user || null);
             setAccessToken(data.session.access_token);
+            setAuthLoading(false);
+            // Verify user token non-blockingly in background for instant <5ms UI unlock
+            sb.auth
+              .getUser()
+              .then(({ data: userCheck, error: userErr }: { data: { user: User | null }; error: { status?: number } | null }) => {
+                if (userErr && (userErr.status === 401 || userErr.status === 403)) {
+                  void sb.auth.signOut().catch(() => {});
+                  syncUserOnboarding(null);
+                  setAccessToken(null);
+                } else if (userCheck?.user) {
+                  syncUserOnboarding(userCheck.user);
+                }
+              })
+              .catch(() => {});
           } else {
             syncUserOnboarding(null);
             setAccessToken(null);
+            setAuthLoading(false);
           }
         })
-        .finally(() => setAuthLoading(false));
+        .catch(() => setAuthLoading(false));
       const { data: authSub } = sb.auth.onAuthStateChange(
         (_evt: string, session: Session | null) => {
           syncUserOnboarding(session?.user || null);

@@ -270,8 +270,27 @@ export default function SellerHubPanel({
   const [prodErr, setProdErr] = useState<string | null>(null);
 
   const loadSellerData = useCallback(async (silent = false) => {
-    if (!accessToken) return;
-    if (!silent) setLoading(true);
+    const cacheKey = "kisan_seller_hub_cache_v1";
+    let hasCache = false;
+    try {
+      const raw = localStorage.getItem(cacheKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed?.bookings)) setBookings(parsed.bookings);
+        if (Array.isArray(parsed?.orders)) setOrders(parsed.orders);
+        if (Array.isArray(parsed?.enquiries)) setEnquiries(parsed.enquiries);
+        if (Array.isArray(parsed?.providers)) setProviders(parsed.providers);
+        if (Array.isArray(parsed?.shops)) setShops(parsed.shops);
+        hasCache = true;
+      }
+    } catch {}
+
+    if (!accessToken) {
+      setLoading(false);
+      return;
+    }
+    if (hasCache) setLoading(false);
+    else if (!silent) setLoading(true);
     setStatusError(null);
     const headers = { Authorization: `Bearer ${accessToken}` };
     try {
@@ -296,17 +315,49 @@ export default function SellerHubPanel({
           (a, b) =>
             new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
         );
-      if (bkRes.ok && Array.isArray(bkJ.bookings)) setBookings(sortNewest(bkJ.bookings));
-      if (ordRes.ok && Array.isArray(ordJ.orders)) setOrders(sortNewest(ordJ.orders));
-      if (enqRes.ok && Array.isArray(enqJ.enquiries)) setEnquiries(sortNewest(enqJ.enquiries));
-      if (provRes.ok && Array.isArray(provJ.providers)) setProviders(provJ.providers);
-      if (shopRes.ok && Array.isArray(shopJ.shops)) setShops(shopJ.shops);
+      const nextBookings =
+        bkRes.ok && Array.isArray(bkJ.bookings)
+          ? sortNewest(bkJ.bookings as SellerBooking[])
+          : null;
+      const nextOrders =
+        ordRes.ok && Array.isArray(ordJ.orders)
+          ? sortNewest(ordJ.orders as SellerOrder[])
+          : null;
+      const nextEnquiries =
+        enqRes.ok && Array.isArray(enqJ.enquiries)
+          ? sortNewest(enqJ.enquiries as SellerEnquiry[])
+          : null;
+      const nextProviders =
+        provRes.ok && Array.isArray(provJ.providers) ? provJ.providers : null;
+      const nextShops = shopRes.ok && Array.isArray(shopJ.shops) ? shopJ.shops : null;
+
+      if (nextBookings) setBookings(nextBookings);
+      if (nextOrders) setOrders(nextOrders);
+      if (nextEnquiries) setEnquiries(nextEnquiries);
+      if (nextProviders) setProviders(nextProviders);
+      if (nextShops) setShops(nextShops);
+
+      try {
+        localStorage.setItem(
+          cacheKey,
+          JSON.stringify({
+            bookings: (nextBookings || []).slice(0, 20),
+            orders: (nextOrders || []).slice(0, 20),
+            enquiries: (nextEnquiries || []).slice(0, 20),
+            providers: (nextProviders || []).slice(0, 5),
+            shops: (nextShops || []).slice(0, 5).map((s: OwnedShop) => ({
+              ...s,
+              photos: undefined,
+            })),
+          })
+        );
+      } catch {}
     } catch (err) {
-      if (!silent) {
+      if (!silent && !hasCache) {
         setStatusError(err instanceof Error ? err.message : "Failed to load Seller Hub");
       }
     } finally {
-      if (!silent) setLoading(false);
+      setLoading(false);
     }
   }, [accessToken]);
 

@@ -11,11 +11,26 @@ export default function LaunchSplash() {
   const [phase, setPhase] = useState<"show" | "fade" | "done">("show");
 
   useEffect(() => {
+    let alreadyShown = false;
+    try {
+      alreadyShown =
+        typeof window !== "undefined" &&
+        sessionStorage.getItem("mk_os_splash_done") === "1";
+      if (!alreadyShown && typeof window !== "undefined") {
+        sessionStorage.setItem("mk_os_splash_done", "1");
+      }
+    } catch {}
+
+    if (alreadyShown) {
+      const raf = window.requestAnimationFrame(() => setPhase("done"));
+      return () => window.cancelAnimationFrame(raf);
+    }
+
     const reduced =
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const holdMs = reduced ? 240 : 620;
-    const unmountMs = holdMs + 220;
+    const holdMs = reduced ? 100 : 180;
+    const unmountMs = holdMs + 120;
 
     const tFade = window.setTimeout(() => setPhase("fade"), holdMs);
     const tDone = window.setTimeout(() => setPhase("done"), unmountMs);

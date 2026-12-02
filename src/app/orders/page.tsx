@@ -116,17 +116,37 @@ export default function MyOrdersPage() {
 
   const loadOrdersAndEnquiries = useCallback(
     async (silent = false) => {
+      const ordCacheKey = isSellerMode ? "kisan_seller_orders_cache_v1" : "kisan_orders_cache_v2";
+      let hadCache = false;
+      try {
+        const cached = localStorage.getItem(ordCacheKey);
+        if (cached) {
+          const parsedOrd = JSON.parse(cached);
+          if (Array.isArray(parsedOrd)) {
+            setOrders(parsedOrd);
+            hadCache = true;
+          }
+        }
+        const cachedEnq = localStorage.getItem("kisan_enquiries_cache_v1");
+        if (cachedEnq) {
+          const parsedEnq = JSON.parse(cachedEnq);
+          if (Array.isArray(parsedEnq)) {
+            setEnquiries(parsedEnq);
+            hadCache = true;
+          }
+        }
+      } catch {}
+
+      if (hadCache) {
+        setLoading(false);
+      } else if (!silent) {
+        setLoading(true);
+      }
+
       if (!accessToken) {
-        try {
-          const cached = localStorage.getItem("kisan_orders_cache_v2");
-          if (cached) setOrders(JSON.parse(cached));
-          const cachedEnq = localStorage.getItem("kisan_enquiries_cache_v1");
-          if (cachedEnq) setEnquiries(JSON.parse(cachedEnq));
-        } catch {}
         setLoading(false);
         return;
       }
-      if (!silent) setLoading(true);
       try {
         const headers = { Authorization: `Bearer ${accessToken}` };
         const ordersEndpoint = isSellerMode ? "/api/orders?scope=seller" : "/api/orders";
@@ -142,6 +162,9 @@ export default function MyOrdersPage() {
 
         if (responses[0]?.ok && Array.isArray(jsons[0]?.orders)) {
           setOrders(jsons[0].orders);
+          try {
+            localStorage.setItem(ordCacheKey, JSON.stringify(jsons[0].orders.slice(0, 25)));
+          } catch {}
           setTrackingOrder((curr) => {
             if (!curr) return null;
             return jsons[0].orders.find((o: BuyerOrderRow) => o.id === curr.id) || curr;
@@ -165,8 +188,11 @@ export default function MyOrdersPage() {
           (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
         );
         setEnquiries(combined);
+        try {
+          localStorage.setItem("kisan_enquiries_cache_v1", JSON.stringify(combined.slice(0, 30)));
+        } catch {}
       } finally {
-        if (!silent) setLoading(false);
+        setLoading(false);
       }
     },
     [accessToken, isSeller, isSellerMode]

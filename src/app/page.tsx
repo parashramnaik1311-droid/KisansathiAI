@@ -68,6 +68,13 @@ export default function HomePage() {
   const [providers, setProviders] = useState<NearbyProvider[]>([]);
 
   useEffect(() => {
+    try {
+      const cached = localStorage.getItem("kisan_home_providers_v1");
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed)) setProviders(parsed.slice(0, 4));
+      }
+    } catch {}
     const params = new URLSearchParams();
     if (location?.lat && location?.lon) {
       params.set("lat", String(location.lat));
@@ -77,7 +84,11 @@ export default function HomePage() {
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d && Array.isArray(d.providers)) {
-          setProviders(d.providers.slice(0, 4));
+          const top = d.providers.slice(0, 4);
+          setProviders(top);
+          try {
+            localStorage.setItem("kisan_home_providers_v1", JSON.stringify(top));
+          } catch {}
         }
       })
       .catch(() => {});

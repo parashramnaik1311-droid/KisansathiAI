@@ -302,7 +302,22 @@ export default function BookingsPage() {
   };
 
   const loadListings = useCallback(async () => {
-    setLoading(true);
+    const listCacheKey = `kisan_bookings_listings_v1_${selectedCat}_${availableOnly ? "1" : "0"}`;
+    let hadCache = false;
+    try {
+      const cached = localStorage.getItem(listCacheKey);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed?.providers)) setProviders(parsed.providers);
+        if (Array.isArray(parsed?.shops)) setShops(parsed.shops);
+        hadCache = true;
+      }
+    } catch {}
+    if (hadCache) {
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     try {
       const provParams = new URLSearchParams();
@@ -334,10 +349,13 @@ export default function BookingsPage() {
           : Promise.resolve(null),
       ]);
 
+      let nextProv: ProviderRow[] = [];
+      let nextShops: AgroShopRow[] = [];
       if (provRes) {
         const provJson = await provRes.json();
         if (!provRes.ok) throw new Error(provJson?.error || `Error (${provRes.status})`);
-        setProviders(Array.isArray(provJson.providers) ? provJson.providers : []);
+        nextProv = Array.isArray(provJson.providers) ? provJson.providers : [];
+        setProviders(nextProv);
         setSourceInfo(`${provJson.source} • ${new Date(provJson.updated_at).toLocaleTimeString()}`);
       } else {
         setProviders([]);
@@ -346,7 +364,8 @@ export default function BookingsPage() {
       if (shopsRes) {
         const shopsJson = await shopsRes.json();
         if (shopsRes.ok && Array.isArray(shopsJson.shops)) {
-          setShops(shopsJson.shops);
+          nextShops = shopsJson.shops;
+          setShops(nextShops);
           if (!provRes) {
             setSourceInfo(
               `${shopsJson.source} • ${new Date(shopsJson.updated_at).toLocaleTimeString()}`
@@ -356,10 +375,22 @@ export default function BookingsPage() {
       } else {
         setShops([]);
       }
+
+      try {
+        localStorage.setItem(
+          listCacheKey,
+          JSON.stringify({
+            providers: nextProv.slice(0, 15).map((p) => ({ ...p, photos: [] })),
+            shops: nextShops.slice(0, 15).map((s) => ({ ...s, photos: [] })),
+          })
+        );
+      } catch {}
     } catch (err) {
-      setProviders([]);
-      setShops([]);
-      setError(err instanceof Error ? err.message : "Failed to load");
+      if (!hadCache) {
+        setProviders([]);
+        setShops([]);
+        setError(err instanceof Error ? err.message : "Failed to load");
+      }
     } finally {
       setLoading(false);
     }
@@ -375,6 +406,12 @@ export default function BookingsPage() {
   }, []);
 
   const loadMyRecords = useCallback(async () => {
+    try {
+      const cachedBk = localStorage.getItem("kisan_bookings_cache_v2");
+      if (cachedBk) setMyBookings(JSON.parse(cachedBk));
+      const cachedOrd = localStorage.getItem("kisan_orders_cache_v2");
+      if (cachedOrd) setMyOrders(JSON.parse(cachedOrd));
+    } catch {}
     if (accessToken) {
       try {
         const [bkRes, ordRes] = await Promise.all([
@@ -383,15 +420,18 @@ export default function BookingsPage() {
         ]);
         const bkJson = await bkRes.json();
         const ordJson = await ordRes.json();
-        if (bkRes.ok && Array.isArray(bkJson.bookings)) setMyBookings(bkJson.bookings);
-        if (ordRes.ok && Array.isArray(ordJson.orders)) setMyOrders(ordJson.orders);
-      } catch {}
-    } else {
-      try {
-        const cachedBk = localStorage.getItem("kisan_bookings_cache_v2");
-        if (cachedBk) setMyBookings(JSON.parse(cachedBk));
-        const cachedOrd = localStorage.getItem("kisan_orders_cache_v2");
-        if (cachedOrd) setMyOrders(JSON.parse(cachedOrd));
+        if (bkRes.ok && Array.isArray(bkJson.bookings)) {
+          setMyBookings(bkJson.bookings);
+          try {
+            localStorage.setItem("kisan_bookings_cache_v2", JSON.stringify(bkJson.bookings.slice(0, 20)));
+          } catch {}
+        }
+        if (ordRes.ok && Array.isArray(ordJson.orders)) {
+          setMyOrders(ordJson.orders);
+          try {
+            localStorage.setItem("kisan_orders_cache_v2", JSON.stringify(ordJson.orders.slice(0, 20)));
+          } catch {}
+        }
       } catch {}
     }
   }, [accessToken]);

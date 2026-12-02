@@ -1,4 +1,4 @@
-const CACHE_NAME = "mekisan-os-v11";
+const CACHE_NAME = "mekisan-os-v12";
 const OFFLINE_ASSETS = [
   "/manifest.json",
   "/favicon.ico",
@@ -36,12 +36,35 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
 
-  // Never intercept Next.js chunks, webpack HMR, or live API endpoints
+  // Never intercept Next.js dev HMR, data endpoints, or live API endpoints
   if (
-    url.pathname.startsWith("/_next/") ||
+    url.pathname.startsWith("/_next/webpack-hmr") ||
     url.pathname.startsWith("/api/") ||
     url.pathname.includes("webpack")
   ) {
+    return;
+  }
+
+  // Immutable Next.js production static chunks: Cache-first for <10ms refresh
+  const isLocalHost = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+  if (!isLocalHost && url.pathname.startsWith("/_next/static/")) {
+    event.respondWith(
+      caches.match(request).then(
+        (cached) =>
+          cached ||
+          fetch(request).then((response) => {
+            if (response && response.status === 200) {
+              const clone = response.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+            }
+            return response;
+          })
+      )
+    );
+    return;
+  }
+
+  if (url.pathname.startsWith("/_next/")) {
     return;
   }
 

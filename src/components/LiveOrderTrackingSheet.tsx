@@ -82,12 +82,15 @@ function formatTimeShort(iso?: string): string | null {
 
 export default function LiveOrderTrackingSheet({
   order,
+  showBuyerOtp = true,
   onClose,
 }: {
   order: TrackableOrderData;
+  showBuyerOtp?: boolean;
   onClose: () => void;
 }) {
-  const { location } = useKisan();
+  const { location, isSeller, appMode } = useKisan();
+  const canShowBuyerOtp = showBuyerOtp && !(isSeller && appMode === "seller");
   const [collapsed, setCollapsed] = useState(false);
   const [billExpanded, setBillExpanded] = useState(false);
   const [roadRoute, setRoadRoute] = useState<LatLngPoint[]>([]);
@@ -358,8 +361,8 @@ export default function LiveOrderTrackingSheet({
                 </div>
               )}
 
-              {/* Delivery OTP Strip */}
-              {order.delivery_otp && liveStatus !== "delivered" && (
+              {/* Delivery OTP Strip (Buyer App / Buyer Mode ONLY) */}
+              {canShowBuyerOtp && order.delivery_otp && liveStatus !== "delivered" && (
                 <div className="flex items-center justify-between rounded-2xl border border-dashed border-[#8BC34A] bg-[#F8FCF6] px-3.5 py-2.5 text-xs dark:bg-[#0B120E]">
                   <span className="flex items-center gap-1.5 font-bold">
                     <KeyRound className="h-4 w-4 text-[#1B5E20] dark:text-[#8BC34A]" />

@@ -944,7 +944,9 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
               delivered: `ऑर्डर डिलिव्हर झाली ✓ #${ord.order_code}`,
             };
             const otpNote =
-              ord.delivery_otp && ds !== "delivered" ? ` • OTP: ${ord.delivery_otp}` : "";
+              !(isSeller && appModeState === "seller") && ord.delivery_otp && ds !== "delivered"
+                ? ` • OTP: ${ord.delivery_otp}`
+                : "";
             candidates.push({
               id: `bod:${ord.id}:${ds}`,
               kind: "buyer_update",

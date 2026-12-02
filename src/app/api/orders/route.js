@@ -329,11 +329,19 @@ export async function GET(request) {
   }
 
   const enrichedOrders = await attachDeliveryPartners(supabase, data || []);
+  const finalOrders =
+    scope === "seller"
+      ? enrichedOrders.map((o) => {
+          const rest = { ...o };
+          delete rest.delivery_otp;
+          return rest;
+        })
+      : enrichedOrders;
 
   const res = NextResponse.json({
     source: "Supabase Orders",
     updated_at: new Date().toISOString(),
-    orders: enrichedOrders,
+    orders: finalOrders,
   });
   res.headers.set("Cache-Control", "no-store, max-age=0");
   return res;

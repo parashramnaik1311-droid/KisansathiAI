@@ -79,7 +79,8 @@ function formatEnquiryBadgeCls(status: string): string {
 }
 
 export default function MyOrdersPage() {
-  const { accessToken, isSeller, triggerNotificationSync, t } = useKisan();
+  const { accessToken, isSeller, appMode, triggerNotificationSync, t } = useKisan();
+  const isSellerMode = isSeller && appMode === "seller";
   const buyerCancelReasons: string[] = Array.isArray(t.buyerCancelReasons)
     ? t.buyerCancelReasons
     : [];
@@ -128,8 +129,9 @@ export default function MyOrdersPage() {
       if (!silent) setLoading(true);
       try {
         const headers = { Authorization: `Bearer ${accessToken}` };
+        const ordersEndpoint = isSellerMode ? "/api/orders?scope=seller" : "/api/orders";
         const reqs: Promise<Response>[] = [
-          fetch("/api/orders", { headers, cache: "no-store" }),
+          fetch(ordersEndpoint, { headers, cache: "no-store" }),
           fetch("/api/enquiries", { headers, cache: "no-store" }),
         ];
         if (isSeller) {
@@ -167,7 +169,7 @@ export default function MyOrdersPage() {
         if (!silent) setLoading(false);
       }
     },
-    [accessToken, isSeller]
+    [accessToken, isSeller, isSellerMode]
   );
 
   useEffect(() => {
@@ -355,6 +357,7 @@ export default function MyOrdersPage() {
                   ? 1
                   : 0;
               const canBuyerCancel =
+                !isSellerMode &&
                 !isTerminalFail &&
                 ord.status !== "delivered" &&
                 ds !== "out_for_delivery" &&
@@ -525,7 +528,7 @@ export default function MyOrdersPage() {
                         <span>Live Map &amp; Rider Tracking</span>
                       </button>
 
-                      {ord.delivery_otp && (
+                      {!isSellerMode && ord.delivery_otp && (
                         <div className="flex items-center justify-between rounded-xl border border-dashed border-[#8BC34A] bg-[#F8FCF6] px-2.5 py-1.5 text-[10.5px] dark:bg-[#0B120E]">
                           <span className="flex items-center gap-1 font-bold text-[#142815] dark:text-gray-200">
                             <KeyRound className="h-3.5 w-3.5 text-[#1B5E20] dark:text-[#8BC34A]" />
@@ -731,6 +734,7 @@ export default function MyOrdersPage() {
       {trackingOrder && (
         <LiveOrderTrackingSheet
           order={trackingOrder}
+          showBuyerOtp={!isSellerMode}
           onClose={() => setTrackingOrder(null)}
         />
       )}

@@ -30,9 +30,15 @@ import {
   Package,
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
+import CheckoutBillSummaryCard from "@/components/CheckoutBillSummaryCard";
 import { BOOKING_CATEGORIES } from "@/data/bookings";
 import { useKisan } from "@/context/KisanContext";
 import { compressImageFile } from "@/lib/compressImage";
+import {
+  computeOrderBilling,
+  DEFAULT_PLATFORM_CONFIG,
+  type PlatformBillingConfig,
+} from "@/lib/billing";
 
 interface ProviderRow {
   id: string;
@@ -207,7 +213,9 @@ export default function BookingsPage() {
 
   const [myBookings, setMyBookings] = useState<BookingRow[]>([]);
   const [myOrders, setMyOrders] = useState<OrderRow[]>([]);
-  const [myEnquiries, setMyEnquiries] = useState<EnquiryRow[]>([]);
+  const [platformConfig, setPlatformConfig] = useState<PlatformBillingConfig>(
+    DEFAULT_PLATFORM_CONFIG
+  );
 
   const [modalProvider, setModalProvider] = useState<ProviderRow | null>(null);
   const [bookingDate, setBookingDate] = useState(
@@ -357,20 +365,26 @@ export default function BookingsPage() {
     }
   }, [selectedCat, availableOnly, location, accessToken]);
 
+  useEffect(() => {
+    fetch("/api/platform-config")
+      .then((r) => r.json())
+      .then((json) => {
+        if (json?.config) setPlatformConfig(json.config);
+      })
+      .catch(() => {});
+  }, []);
+
   const loadMyRecords = useCallback(async () => {
     if (accessToken) {
       try {
-        const [bkRes, ordRes, enqRes] = await Promise.all([
+        const [bkRes, ordRes] = await Promise.all([
           fetch("/api/bookings", { headers: { Authorization: `Bearer ${accessToken}` } }),
           fetch("/api/orders", { headers: { Authorization: `Bearer ${accessToken}` } }),
-          fetch("/api/enquiries", { headers: { Authorization: `Bearer ${accessToken}` } }),
         ]);
         const bkJson = await bkRes.json();
         const ordJson = await ordRes.json();
-        const enqJson = await enqRes.json();
         if (bkRes.ok && Array.isArray(bkJson.bookings)) setMyBookings(bkJson.bookings);
         if (ordRes.ok && Array.isArray(ordJson.orders)) setMyOrders(ordJson.orders);
-        if (enqRes.ok && Array.isArray(enqJson.enquiries)) setMyEnquiries(enqJson.enquiries);
       } catch {}
     } else {
       try {
@@ -378,8 +392,6 @@ export default function BookingsPage() {
         if (cachedBk) setMyBookings(JSON.parse(cachedBk));
         const cachedOrd = localStorage.getItem("kisan_orders_cache_v2");
         if (cachedOrd) setMyOrders(JSON.parse(cachedOrd));
-        const cachedEnq = localStorage.getItem("kisan_enquiries_cache_v1");
-        if (cachedEnq) setMyEnquiries(JSON.parse(cachedEnq));
       } catch {}
     }
   }, [accessToken]);
@@ -531,13 +543,14 @@ export default function BookingsPage() {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error || "Failed to send enquiry");
-      setMyEnquiries((prev) => {
-        const next = [json.enquiry, ...prev];
-        try {
-          localStorage.setItem("kisan_enquiries_cache_v1", JSON.stringify(next.slice(0, 20)));
-        } catch {}
-        return next;
-      });
+      try {
+        const raw = localStorage.getItem("kisan_enquiries_cache_v1");
+        const existing = raw ? (JSON.parse(raw) as EnquiryRow[]) : [];
+        localStorage.setItem(
+          "kisan_enquiries_cache_v1",
+          JSON.stringify([json.enquiry, ...existing].slice(0, 20))
+        );
+      } catch {}
       setEnquiryTarget(null);
       setConfirmedEnquiry(json.enquiry);
       void triggerNotificationSync();
@@ -649,7 +662,13 @@ export default function BookingsPage() {
 
   const getCheckoutAmounts = () => {
     if (!orderShop) {
-      return { itemsSubtotal: 0, distKm: 1, deliveryFee: 0, grandTotal: 0 };
+      return {
+        itemsSubtotal: 0,
+        distKm: 1,
+        deliveryFee: 0,
+        platformFee: 0,
+        grandTotal: 0,
+      };
     }
     const itemsSubtotal = (orderShop.products || []).reduce(
       (sum, p) => sum + (shopCartQty[p.id] || 0) * Number(p.price || 0),
@@ -659,17 +678,18 @@ export default function BookingsPage() {
       typeof orderShop.distanceKm === "number" && orderShop.distanceKm > 0
         ? orderShop.distanceKm
         : 1;
-    const deliveryFee =
-      orderDeliveryMode === "delivery"
-        ? distKm <= 1
-          ? 20
-          : Math.max(20, Math.round(distKm * 20))
-        : 0;
+    const billing = computeOrderBilling({
+      itemTotal: itemsSubtotal,
+      distanceKm: distKm,
+      deliveryMode: orderDeliveryMode,
+      config: platformConfig,
+    });
     return {
-      itemsSubtotal,
+      itemsSubtotal: billing.item_total,
       distKm,
-      deliveryFee,
-      grandTotal: itemsSubtotal + deliveryFee,
+      deliveryFee: billing.delivery_fee,
+      platformFee: billing.platform_fee,
+      grandTotal: billing.grand_total,
     };
   };
 
@@ -1131,6 +1151,15 @@ export default function BookingsPage() {
                   <p className="text-[11px] font-semibold text-gray-600 dark:text-gray-300">
                     {confirmedEnquiry.target_name} • “{confirmedEnquiry.message}”
                   </p>
+                  <div className="mt-2">
+                    <Link
+                      href="/orders?tab=enquiries"
+                      className="inline-flex items-center gap-1 rounded-xl bg-[#1B5E20] px-3 py-1.5 text-[11px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5" />
+                      My Orders (Enquiries) मध्ये पहा →
+                    </Link>
+                  </div>
                 </div>
               </div>
               <button
@@ -1267,36 +1296,6 @@ export default function BookingsPage() {
               {t.viewOrdersBtn}
             </span>
           </Link>
-        )}
-
-        {/* Sent Buyer Enquiries */}
-        {myEnquiries.length > 0 && (
-          <div className="rounded-[22px] border border-[#CBE0C4] bg-[#F8FCF6] p-3.5 dark:border-[#26382E] dark:bg-[#16221B]">
-            <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
-              <MessageSquare className="h-4 w-4" />
-              {t.myEnquiriesHeading} ({myEnquiries.length})
-            </p>
-            <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
-              {myEnquiries.slice(0, 6).map((enq) => (
-                <div
-                  key={enq.id}
-                  className="flex items-start justify-between gap-2 rounded-xl border border-[#DCE8D8] bg-white p-2.5 text-xs dark:border-[#26382E] dark:bg-[#0B120E]"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-extrabold">
-                      {enq.enquiry_code} • {enq.target_name}
-                    </p>
-                    <p className="line-clamp-1 text-[10.5px] text-gray-500">
-                      “{enq.message}”
-                    </p>
-                  </div>
-                  <span className="shrink-0 rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
-                    {enq.status}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
         )}
 
         {/* Search + Filter */}
@@ -2773,31 +2772,27 @@ export default function BookingsPage() {
               />
 
               {(() => {
-                const { itemsSubtotal, distKm, deliveryFee, grandTotal } = getCheckoutAmounts();
+                const {
+                  itemsSubtotal,
+                  distKm,
+                  deliveryFee,
+                  platformFee,
+                  grandTotal,
+                } = getCheckoutAmounts();
 
                 return (
-                  <div className="space-y-2 rounded-2xl bg-[#E8F5E9] px-3.5 py-2.5 text-xs dark:border dark:border-[#26382E] dark:bg-[#0B120E]">
-                    <div className="flex items-center justify-between text-gray-600 dark:text-gray-300">
-                      <span>{t.itemsSubtotalLabel}</span>
-                      <span className="font-bold">₹{itemsSubtotal}</span>
-                    </div>
-                    <div className="flex items-center justify-between text-gray-600 dark:text-gray-300">
-                      <span>
-                        {t.deliveryFeeLabel} (
-                        {orderDeliveryMode === "delivery"
-                          ? `~${distKm} km • ₹20/km`
-                          : t.selfPickupFree}
-                        )
-                      </span>
-                      <span className="font-bold text-[#1B5E20] dark:text-[#8BC34A]">
-                        {deliveryFee > 0 ? `+₹${deliveryFee}` : "FREE (₹0)"}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between border-t border-[#CBE0C4] pt-1.5 text-sm font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:text-[#8BC34A]">
-                      <span>{t.payableTotalLabel}</span>
-                      <span>₹{grandTotal}</span>
-                    </div>
-                  </div>
+                  <CheckoutBillSummaryCard
+                    itemTotal={itemsSubtotal}
+                    deliveryFee={deliveryFee}
+                    platformFee={platformFee}
+                    distanceKm={distKm}
+                    deliveryMode={orderDeliveryMode}
+                    grandTotal={grandTotal}
+                    itemsLabel={t.itemsSubtotalLabel}
+                    deliveryLabel={t.deliveryFeeLabel}
+                    selfPickupFreeLabel={t.selfPickupFree}
+                    payableTotalLabel={t.payableTotalLabel}
+                  />
                 );
               })()}
 

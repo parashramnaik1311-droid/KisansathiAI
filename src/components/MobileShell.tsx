@@ -74,7 +74,8 @@ export default function MobileShell({ children }: { children: React.ReactNode })
     ? [
         { href: "/", label: t.navSellerHub, icon: Store },
         { href: "/seller", label: t.tabAllIncoming, icon: CalendarCheck },
-        { href: "/bookings", label: t.catBookings, icon: ShoppingBag },
+        { href: "/orders", label: t.myOrdersLabel, icon: ShoppingBag },
+        { href: "/bookings", label: t.catBookings, icon: CalendarCheck },
         { href: "/mandi", label: t.catMandi, icon: TrendingUp },
         { href: "/scan", label: t.navScan, icon: ScanLine },
         { href: "/profile", label: t.navProfile, icon: User },

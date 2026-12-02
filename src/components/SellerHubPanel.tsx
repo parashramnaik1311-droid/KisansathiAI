@@ -70,9 +70,12 @@ interface SellerOrder {
   total_amount: number;
   delivery_mode: string;
   status: string;
+  order_status?: string | null;
   delivery_partner_id?: string | null;
   delivery_status?: string | null;
   delivery_fee?: number | null;
+  commission_amount?: number | null;
+  seller_payout?: number | null;
   pickup_otp?: string | null;
   delivery_otp?: string | null;
   partner_lat?: number | null;
@@ -1019,6 +1022,35 @@ export default function SellerHubPanel({
                         <span className="truncate">{t.sendCatalogBtn}</span>
                       </button>
                     </div>
+
+                    {/* Explicit Status Update Controls */}
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[#DCE8D8] pt-2 dark:border-[#26382E]">
+                      <span className="text-[10px] font-bold text-gray-500">Status:</span>
+                      {(["pending", "contacted", "resolved", "closed"] as const).map((st) => {
+                        const isActive = enq.status === st;
+                        return (
+                          <button
+                            key={st}
+                            type="button"
+                            disabled={busyId === enq.id || isActive}
+                            onClick={() => void updateEnquiryStatus(enq.id, st)}
+                            className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold capitalize transition ${
+                              isActive
+                                ? "bg-[#1B5E20] text-white shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                                : "border border-[#DCE8D8] bg-white text-gray-700 hover:bg-[#E8F5E9] disabled:opacity-50 dark:border-[#26382E] dark:bg-[#16221B] dark:text-gray-200"
+                            }`}
+                          >
+                            {st === "contacted"
+                              ? "Contacted ✓"
+                              : st === "resolved"
+                              ? "Resolved"
+                              : st === "closed"
+                              ? "Closed"
+                              : "Pending"}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 );
               })}
@@ -1357,21 +1389,36 @@ export default function SellerHubPanel({
                         </>
                       )}
                       {!isCancelledOrRejected && !isDelivered && ord.status === "accepted" && (
-                        isOutForDelivery ? (
-                          <span className="rounded-xl bg-amber-50 px-2.5 py-1.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
-                            {t.outForDeliveryCancelLocked}
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={busyId === ord.id}
-                            onClick={() => openSellerCancelModal(ord, "cancelled")}
-                            className="inline-flex items-center gap-1 rounded-xl border border-rose-500 px-2.5 py-1.5 text-[10.5px] font-extrabold text-rose-700 disabled:opacity-50 dark:text-rose-300"
-                          >
-                            <XCircle className="h-3 w-3" />
-                            {t.cancelOrderBtn}
-                          </button>
-                        )
+                        <>
+                          {ord.order_status !== "packed" &&
+                            ord.delivery_status !== "picked_up" &&
+                            ord.delivery_status !== "out_for_delivery" && (
+                              <button
+                                type="button"
+                                disabled={busyId === ord.id}
+                                onClick={() => updateOrderStatus(ord.id, "packed")}
+                                className="inline-flex items-center gap-1 rounded-xl bg-amber-500 px-2.5 py-1.5 text-[10.5px] font-extrabold text-emerald-950 disabled:opacity-50"
+                              >
+                                <Package className="h-3 w-3" />
+                                Mark Packed
+                              </button>
+                            )}
+                          {isOutForDelivery ? (
+                            <span className="rounded-xl bg-amber-50 px-2.5 py-1.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+                              {t.outForDeliveryCancelLocked}
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={busyId === ord.id}
+                              onClick={() => openSellerCancelModal(ord, "cancelled")}
+                              className="inline-flex items-center gap-1 rounded-xl border border-rose-500 px-2.5 py-1.5 text-[10.5px] font-extrabold text-rose-700 disabled:opacity-50 dark:text-rose-300"
+                            >
+                              <XCircle className="h-3 w-3" />
+                              {t.cancelOrderBtn}
+                            </button>
+                          )}
+                        </>
                       )}
                       {!isCancelledOrRejected &&
                         !isDelivered &&

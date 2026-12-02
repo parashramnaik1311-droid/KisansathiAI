@@ -24,7 +24,8 @@ export default function BottomNav() {
     ? [
         { href: "/", label: t.navSellerHub, icon: Store },
         { href: "/seller", label: t.tabEnquiries, icon: MessageSquare },
-        { href: "/bookings", label: t.catBookings, icon: ShoppingBag },
+        { href: "/bookings", label: t.catBookings, icon: CalendarCheck },
+        { href: "/orders", label: t.myOrdersLabel, icon: ShoppingBag },
         { href: "/profile", label: t.navProfile, icon: User },
       ]
     : [

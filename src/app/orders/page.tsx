@@ -6,6 +6,9 @@ import {
   CheckCircle2,
   KeyRound,
   Loader2,
+  MapPin,
+  MessageCircle,
+  MessageSquare,
   Navigation,
   Package,
   Phone,
@@ -17,6 +20,9 @@ import {
   XCircle,
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
+import LiveOrderTrackingSheet, {
+  type TrackableOrderData,
+} from "@/components/LiveOrderTrackingSheet";
 import { useKisan } from "@/context/KisanContext";
 
 interface OrderItemRow {
@@ -26,47 +32,63 @@ interface OrderItemRow {
   pack_size?: string;
 }
 
-interface BuyerOrderRow {
-  id: string;
-  order_code: string;
-  farmer_name: string;
+interface BuyerOrderRow extends TrackableOrderData {
   mobile?: string;
-  village: string;
   items?: OrderItemRow[];
-  total_amount: number;
-  delivery_mode: "delivery" | "pickup";
-  status: string;
-  delivery_partner_id?: string | null;
-  delivery_status?: string | null;
-  delivery_fee?: number | null;
-  delivery_otp?: string | null;
-  partner_lat?: number | null;
-  partner_lng?: number | null;
   payment_collected?: boolean;
   payment_method?: string | null;
   cancel_reason?: string | null;
   cancelled_by?: string | null;
-  created_at: string;
-  agro_shops?: { shop_name: string; phone?: string; village?: string };
-  delivery_partner?: {
-    id: string;
-    full_name: string;
-    phone: string;
-    vehicle_type: string;
-    vehicle_number: string;
-  } | null;
+  buyer_lat?: number | null;
+  buyer_lng?: number | null;
+  order_status?: string | null;
+  status_timestamps?: Record<string, string> | null;
+  item_total?: number | null;
+  platform_fee?: number | null;
 }
 
-type FilterTab = "all" | "active" | "delivered" | "cancelled";
+interface OrderPageEnquiry {
+  id: string;
+  enquiry_code: string;
+  target_type?: "provider" | "shop";
+  target_name: string;
+  seller_phone?: string;
+  buyer_name: string;
+  buyer_phone: string;
+  village: string;
+  message: string;
+  channel?: string;
+  status: string;
+  created_at: string;
+  direction?: "incoming" | "sent";
+}
+
+type FilterTab = "all" | "active" | "delivered" | "cancelled" | "enquiries";
+
+function formatEnquiryBadgeCls(status: string): string {
+  if (status === "contacted") {
+    return "bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300";
+  }
+  if (status === "resolved") {
+    return "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300";
+  }
+  if (status === "closed") {
+    return "bg-gray-200 text-gray-700 dark:bg-gray-800 dark:text-gray-300";
+  }
+  return "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300";
+}
 
 export default function MyOrdersPage() {
-  const { accessToken, triggerNotificationSync, t } = useKisan();
+  const { accessToken, isSeller, triggerNotificationSync, t } = useKisan();
   const buyerCancelReasons: string[] = Array.isArray(t.buyerCancelReasons)
     ? t.buyerCancelReasons
     : [];
   const [orders, setOrders] = useState<BuyerOrderRow[]>([]);
+  const [enquiries, setEnquiries] = useState<OrderPageEnquiry[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<FilterTab>("all");
+  const [enqBusyId, setEnqBusyId] = useState<string | null>(null);
+  const [trackingOrder, setTrackingOrder] = useState<BuyerOrderRow | null>(null);
 
   // Buyer mandatory-reason cancel modal state
   const [cancelTarget, setCancelTarget] = useState<BuyerOrderRow | null>(null);
@@ -75,50 +97,119 @@ export default function MyOrdersPage() {
   const [cancelBusy, setCancelBusy] = useState(false);
   const [cancelErr, setCancelErr] = useState<string | null>(null);
 
-  const loadOrders = useCallback(
+  // Support deep link `/orders?tab=enquiries`
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      const qTab = sp.get("tab");
+      if (
+        qTab === "enquiries" ||
+        qTab === "active" ||
+        qTab === "delivered" ||
+        qTab === "cancelled"
+      ) {
+        setTab(qTab);
+      }
+    }
+  }, []);
+
+  const loadOrdersAndEnquiries = useCallback(
     async (silent = false) => {
       if (!accessToken) {
         try {
           const cached = localStorage.getItem("kisan_orders_cache_v2");
           if (cached) setOrders(JSON.parse(cached));
+          const cachedEnq = localStorage.getItem("kisan_enquiries_cache_v1");
+          if (cachedEnq) setEnquiries(JSON.parse(cachedEnq));
         } catch {}
         setLoading(false);
         return;
       }
       if (!silent) setLoading(true);
       try {
-        const res = await fetch("/api/orders", {
-          headers: { Authorization: `Bearer ${accessToken}` },
-          cache: "no-store",
-        });
-        const json = await res.json().catch(() => ({}));
-        if (res.ok && Array.isArray(json.orders)) {
-          setOrders(json.orders);
+        const headers = { Authorization: `Bearer ${accessToken}` };
+        const reqs: Promise<Response>[] = [
+          fetch("/api/orders", { headers, cache: "no-store" }),
+          fetch("/api/enquiries", { headers, cache: "no-store" }),
+        ];
+        if (isSeller) {
+          reqs.push(fetch("/api/enquiries?scope=seller", { headers, cache: "no-store" }));
         }
+        const responses = await Promise.all(reqs);
+        const jsons = await Promise.all(responses.map((r) => r.json().catch(() => ({}))));
+
+        if (responses[0]?.ok && Array.isArray(jsons[0]?.orders)) {
+          setOrders(jsons[0].orders);
+          setTrackingOrder((curr) => {
+            if (!curr) return null;
+            return jsons[0].orders.find((o: BuyerOrderRow) => o.id === curr.id) || curr;
+          });
+        }
+
+        const mergedEnq = new Map<string, OrderPageEnquiry>();
+        if (isSeller && responses[2]?.ok && Array.isArray(jsons[2]?.enquiries)) {
+          for (const e of jsons[2].enquiries as OrderPageEnquiry[]) {
+            mergedEnq.set(e.id, { ...e, direction: "incoming" });
+          }
+        }
+        if (responses[1]?.ok && Array.isArray(jsons[1]?.enquiries)) {
+          for (const e of jsons[1].enquiries as OrderPageEnquiry[]) {
+            if (!mergedEnq.has(e.id)) {
+              mergedEnq.set(e.id, { ...e, direction: "sent" });
+            }
+          }
+        }
+        const combined = Array.from(mergedEnq.values()).sort(
+          (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        );
+        setEnquiries(combined);
       } finally {
         if (!silent) setLoading(false);
       }
     },
-    [accessToken]
+    [accessToken, isSeller]
   );
 
   useEffect(() => {
-    void loadOrders(false);
-  }, [loadOrders]);
+    void loadOrdersAndEnquiries(false);
+  }, [loadOrdersAndEnquiries]);
 
   useEffect(() => {
-    const onLive = () => void loadOrders(true);
+    const onLive = () => void loadOrdersAndEnquiries(true);
     window.addEventListener("kisan-live-sync", onLive);
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") {
-        void loadOrders(true);
+        void loadOrdersAndEnquiries(true);
       }
     }, 4000);
     return () => {
       window.removeEventListener("kisan-live-sync", onLive);
       window.clearInterval(timer);
     };
-  }, [loadOrders]);
+  }, [loadOrdersAndEnquiries]);
+
+  const handleUpdateEnquiryStatus = async (id: string, status: string) => {
+    if (!accessToken) return;
+    setEnqBusyId(id);
+    try {
+      const res = await fetch("/api/enquiries", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ id, status }),
+      });
+      if (res.ok) {
+        setEnquiries((prev) =>
+          prev.map((e) => (e.id === id ? { ...e, status } : e))
+        );
+        void triggerNotificationSync();
+      }
+    } finally {
+      setEnqBusyId(null);
+    }
+  };
 
   const handleConfirmBuyerCancel = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -150,7 +241,7 @@ export default function MyOrdersPage() {
       }
       setCancelTarget(null);
       setCustomReason("");
-      await loadOrders(true);
+      await loadOrdersAndEnquiries(true);
       void triggerNotificationSync();
     } catch (err) {
       setCancelErr(err instanceof Error ? err.message : "Failed to cancel order");
@@ -159,16 +250,20 @@ export default function MyOrdersPage() {
     }
   };
 
-  const filtered = orders.filter((o) => {
+  const filteredOrders = orders.filter((o) => {
+    if (tab === "enquiries") return false;
     if (tab === "active") return !["delivered", "cancelled", "rejected"].includes(o.status);
     if (tab === "delivered") return o.status === "delivered" || o.delivery_status === "delivered";
     if (tab === "cancelled") return o.status === "cancelled" || o.status === "rejected";
     return true;
   });
 
+  const showEnquiries = tab === "all" || tab === "enquiries";
+
   const zomatoSteps = [
     t.stepOrderSent,
     t.stepShopAccepted,
+    "Packed",
     t.stepPartnerAssigned,
     t.stepOnTheWay,
     t.stepDelivered,
@@ -178,7 +273,7 @@ export default function MyOrdersPage() {
     <div className="bg-transparent text-[#142815] dark:text-[#F1F5F2]">
       <PageHeader
         title={t.myOrdersLabel}
-        subtitle={t.medOrdersHeading}
+        subtitle={`${t.medOrdersHeading} & ${t.tabEnquiries}`}
         backHref="/"
       />
 
@@ -190,6 +285,7 @@ export default function MyOrdersPage() {
               [
                 { id: "all", label: `${t.allOrdersTab} (${orders.length})` },
                 { id: "active", label: t.activeOrdersTab },
+                { id: "enquiries", label: `${t.tabEnquiries} (${enquiries.length})` },
                 { id: "delivered", label: t.deliveredOrdersTab },
                 { id: "cancelled", label: t.cancelledOrdersTab },
               ] as const
@@ -211,19 +307,165 @@ export default function MyOrdersPage() {
 
           <button
             type="button"
-            onClick={() => void loadOrders(false)}
-            aria-label="Refresh Orders"
+            onClick={() => void loadOrdersAndEnquiries(false)}
+            aria-label="Refresh Orders and Enquiries"
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#DCE8D8] bg-white text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
           </button>
         </div>
 
-        {loading && orders.length === 0 ? (
+        {/* Enquiries Section inside My Orders (with Status Update Controls) */}
+        {showEnquiries && enquiries.length > 0 && (
+          <div className="rounded-[24px] border border-[#CBE0C4] bg-[#F8FCF6] p-3.5 dark:border-[#26382E] dark:bg-[#16221B]">
+            <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+              <MessageSquare className="h-4 w-4" />
+              {t.tabEnquiries} ({enquiries.length})
+            </p>
+            <div className="mt-2.5 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+              {enquiries.map((enq) => {
+                const phoneRaw =
+                  enq.direction === "incoming"
+                    ? enq.buyer_phone
+                    : enq.seller_phone || enq.buyer_phone;
+                const phone10 = String(phoneRaw || "").replace(/\D/g, "").slice(-10);
+                const waUrl = phone10
+                  ? `https://wa.me/91${phone10}?text=${encodeURIComponent(
+                      `MeKisan Enquiry (${enq.enquiry_code}): "${enq.message}"`
+                    )}`
+                  : "#";
+                return (
+                  <div
+                    key={enq.id}
+                    className="rounded-2xl border border-[#DCE8D8] bg-white p-3.5 text-xs shadow-sm dark:border-[#26382E] dark:bg-[#0B120E]"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate font-extrabold text-[#142815] dark:text-[#F1F5F2]">
+                            {enq.direction === "incoming"
+                              ? enq.buyer_name
+                              : enq.target_name}
+                          </span>
+                          {enq.direction && (
+                            <span className="rounded-full bg-[#E8F5E9] px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                              {enq.direction === "incoming" ? "Incoming" : "Sent"}
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-[10.5px] font-semibold text-gray-500">
+                          {enq.enquiry_code} • {enq.target_name}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${formatEnquiryBadgeCls(
+                          enq.status
+                        )}`}
+                      >
+                        {enq.status}
+                      </span>
+                    </div>
+
+                    <p className="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-gray-600 dark:text-gray-300">
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
+                      <span className="truncate">
+                        {enq.village} {phone10 ? `• 📞 ${phone10}` : ""}
+                      </span>
+                    </p>
+
+                    <p className="mt-2 rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-2.5 py-2 text-[11px] font-bold dark:border-[#26382E] dark:bg-[#16221B]">
+                      “{enq.message}”
+                    </p>
+
+                    {/* Contact Actions */}
+                    {phone10 && (
+                      <div className="mt-2 flex gap-1.5">
+                        <a
+                          href={`tel:+91${phone10}`}
+                          onClick={() => {
+                            if (enq.status === "pending" && accessToken) {
+                              void handleUpdateEnquiryStatus(enq.id, "contacted");
+                            }
+                          }}
+                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#2E7D32] bg-white py-1.5 text-[10.5px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
+                        >
+                          <Phone className="h-3 w-3" />
+                          {t.callNowBtn}
+                        </a>
+                        <a
+                          href={waUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => {
+                            if (enq.status === "pending" && accessToken) {
+                              void handleUpdateEnquiryStatus(enq.id, "contacted");
+                            }
+                          }}
+                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#25D366] py-1.5 text-[10.5px] font-extrabold text-white"
+                        >
+                          <MessageCircle className="h-3 w-3" />
+                          WhatsApp
+                        </a>
+                      </div>
+                    )}
+
+                    {/* Status Update Controls */}
+                    {accessToken && (
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[#DCE8D8] pt-2 dark:border-[#26382E]">
+                        <span className="text-[10px] font-bold text-gray-500">Status:</span>
+                        {(["pending", "contacted", "resolved", "closed"] as const).map(
+                          (st) => {
+                            const active = enq.status === st;
+                            return (
+                              <button
+                                key={st}
+                                type="button"
+                                disabled={enqBusyId === enq.id || active}
+                                onClick={() => void handleUpdateEnquiryStatus(enq.id, st)}
+                                className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold capitalize transition ${
+                                  active
+                                    ? "bg-[#1B5E20] text-white shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                                    : "border border-[#DCE8D8] bg-white text-gray-700 hover:bg-[#E8F5E9] disabled:opacity-50 dark:border-[#26382E] dark:bg-[#16221B] dark:text-gray-200"
+                                }`}
+                              >
+                                {st === "contacted"
+                                  ? "Contacted ✓"
+                                  : st === "resolved"
+                                  ? "Resolved"
+                                  : st === "closed"
+                                  ? "Closed"
+                                  : "Pending"}
+                              </button>
+                            );
+                          }
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {tab === "enquiries" && enquiries.length === 0 && !loading && (
+          <div className="space-y-3 rounded-[24px] border border-dashed border-[#CBE0C4] bg-white p-6 text-center dark:border-[#26382E] dark:bg-[#16221B]">
+            <MessageSquare className="mx-auto h-8 w-8 text-[#1B5E20] dark:text-[#8BC34A]" />
+            <p className="text-sm font-extrabold">No enquiries yet</p>
+            <Link
+              href="/bookings"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#1B5E20] px-4 py-2 text-xs font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+            >
+              Browse Shops &amp; Services
+            </Link>
+          </div>
+        )}
+
+        {tab !== "enquiries" && loading && orders.length === 0 ? (
           <div className="flex items-center justify-center rounded-[24px] border border-[#DCE8D8] bg-white p-8 dark:border-[#26382E] dark:bg-[#16221B]">
             <Loader2 className="h-6 w-6 animate-spin text-[#1B5E20] dark:text-[#8BC34A]" />
           </div>
-        ) : filtered.length === 0 ? (
+        ) : tab !== "enquiries" && filteredOrders.length === 0 ? (
           <div className="space-y-3 rounded-[24px] border border-dashed border-[#CBE0C4] bg-white p-6 text-center dark:border-[#26382E] dark:bg-[#16221B]">
             <ShoppingBag className="mx-auto h-8 w-8 text-[#1B5E20] dark:text-[#8BC34A]" />
             <p className="text-sm font-extrabold">{t.noOrdersInTabTitle}</p>
@@ -235,20 +477,23 @@ export default function MyOrdersPage() {
               {t.orderFromAgroShopBtn}
             </Link>
           </div>
-        ) : (
+        ) : tab !== "enquiries" ? (
           <div className="space-y-3">
-            {filtered.map((ord) => {
+            {filteredOrders.map((ord) => {
               const isDelivery = ord.delivery_mode === "delivery";
               const isTerminalFail = ord.status === "rejected" || ord.status === "cancelled";
               const ds = ord.delivery_status;
+              const os = ord.order_status;
               const stepIdx =
-                ord.status === "delivered" || ds === "delivered"
+                ord.status === "delivered" || ds === "delivered" || os === "delivered"
+                  ? 5
+                  : ds === "out_for_delivery" || os === "out_for_delivery"
                   ? 4
-                  : ds === "picked_up" || ds === "out_for_delivery"
+                  : ds === "picked_up" || os === "picked_up" || ds === "assigned"
                   ? 3
-                  : ds === "assigned"
+                  : os === "packed"
                   ? 2
-                  : ord.status === "accepted"
+                  : ord.status === "accepted" || os === "accepted"
                   ? 1
                   : 0;
               const canBuyerCancel =
@@ -259,8 +504,13 @@ export default function MyOrdersPage() {
               const partnerPhone10 = ord.delivery_partner?.phone
                 ? ord.delivery_partner.phone.replace(/\D/g, "").slice(-10)
                 : "";
-              const hasLiveCoords =
-                typeof ord.partner_lat === "number" && typeof ord.partner_lng === "number";
+
+              const fee = Number(ord.delivery_fee ?? 0);
+              const platformFee = Number(ord.platform_fee ?? 0);
+              const itemTotal =
+                typeof ord.item_total === "number" && ord.item_total > 0
+                  ? ord.item_total
+                  : Math.max(0, Number(ord.total_amount || 0) - fee - platformFee);
 
               return (
                 <div
@@ -273,7 +523,9 @@ export default function MyOrdersPage() {
                         {ord.order_code} • {ord.agro_shops?.shop_name || "Krushi Seva Kendra"}
                       </p>
                       <p className="mt-0.5 text-[11px] text-gray-500">
-                        ₹{ord.total_amount} • {ord.delivery_mode.toUpperCase()} •{" "}
+                        ₹{ord.total_amount} ({`Items ₹${itemTotal}`}
+                        {fee > 0 ? ` + Del ₹${fee}` : ""}
+                        {platformFee > 0 ? ` + Fee ₹${platformFee}` : ""}) •{" "}
                         {ord.payment_collected ? t.paidOnlineUpiLabel : t.codLabel}
                       </p>
                     </div>
@@ -281,7 +533,7 @@ export default function MyOrdersPage() {
                       className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${
                         isTerminalFail
                           ? "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
-                          : stepIdx === 4
+                          : stepIdx === 5
                           ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
                           : "bg-[#E8F5E9] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]"
                       }`}
@@ -325,8 +577,8 @@ export default function MyOrdersPage() {
                     </div>
                   )}
 
-                  {/* Delivered Clean Strip (No old tracking bars after delivery) */}
-                  {!isTerminalFail && stepIdx === 4 && (
+                  {/* Delivered Clean Strip */}
+                  {!isTerminalFail && stepIdx === 5 && (
                     <div className="mt-2.5 flex items-center justify-between rounded-xl bg-emerald-50 px-3 py-2 text-[11px] font-extrabold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
                       <span>{t.orderDeliveredSafeMsg}</span>
                       {ord.delivery_partner && (
@@ -335,10 +587,10 @@ export default function MyOrdersPage() {
                     </div>
                   )}
 
-                  {/* Zomato 5-step Live Stepper ONLY while active (not delivered / cancelled) */}
-                  {isDelivery && !isTerminalFail && stepIdx < 4 && (
+                  {/* Zomato 6-Step Live Stepper + Live Map Button */}
+                  {isDelivery && !isTerminalFail && stepIdx < 5 && (
                     <div className="mt-3 space-y-2.5">
-                      <div className="grid grid-cols-5 gap-1">
+                      <div className="grid grid-cols-6 gap-1">
                         {zomatoSteps.map((label, i) => (
                           <div key={label} className="text-center">
                             <div
@@ -349,7 +601,7 @@ export default function MyOrdersPage() {
                               }`}
                             />
                             <p
-                              className={`mt-1 truncate text-[8.5px] font-bold ${
+                              className={`mt-1 truncate text-[8px] font-bold ${
                                 i <= stepIdx
                                   ? "text-[#1B5E20] dark:text-[#8BC34A]"
                                   : "text-gray-400"
@@ -400,21 +652,20 @@ export default function MyOrdersPage() {
                                   {t.callNowBtn}
                                 </a>
                               )}
-                              {hasLiveCoords && (
-                                <a
-                                  href={`https://www.google.com/maps?q=${ord.partner_lat},${ord.partner_lng}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 rounded-lg border border-[#1B5E20] bg-white px-2.5 py-1 text-[10px] font-extrabold text-[#1B5E20] dark:bg-[#0B120E] dark:text-[#8BC34A]"
-                                >
-                                  <Navigation className="h-3 w-3" />
-                                  {t.liveMapBtn}
-                                </a>
-                              )}
                             </div>
                           </div>
                         </div>
                       )}
+
+                      {/* Live Moving Rider Map Sheet Trigger */}
+                      <button
+                        type="button"
+                        onClick={() => setTrackingOrder(ord)}
+                        className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-2.5 text-xs font-extrabold text-white shadow-sm transition active:scale-[0.99]"
+                      >
+                        <Navigation className="h-3.5 w-3.5" />
+                        <span>Live Map &amp; Rider Tracking</span>
+                      </button>
 
                       {ord.delivery_otp && (
                         <div className="flex items-center justify-between rounded-xl border border-dashed border-[#8BC34A] bg-[#F8FCF6] px-2.5 py-1.5 text-[10.5px] dark:bg-[#0B120E]">
@@ -458,7 +709,7 @@ export default function MyOrdersPage() {
                       <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300">
                         {t.outForDeliveryCancelLocked}
                       </span>
-                    ) : stepIdx === 4 ? (
+                    ) : stepIdx === 5 ? (
                       <span className="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-emerald-700 dark:text-emerald-300">
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         {t.stepDelivered}
@@ -469,8 +720,16 @@ export default function MyOrdersPage() {
               );
             })}
           </div>
-        )}
+        ) : null}
       </div>
+
+      {/* Zomato-Style Live Order Tracking Map & Bottom Sheet */}
+      {trackingOrder && (
+        <LiveOrderTrackingSheet
+          order={trackingOrder}
+          onClose={() => setTrackingOrder(null)}
+        />
+      )}
 
       {/* Buyer Mandatory Cancel Reason Modal */}
       {cancelTarget && (

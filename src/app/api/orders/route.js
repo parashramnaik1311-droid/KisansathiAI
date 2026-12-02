@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/rateLimit";
+import { computeOrderBilling, DEFAULT_PLATFORM_CONFIG } from "@/lib/billing";
 import { normalizeIndianPhone } from "@/lib/geo";
 import { isBannedPesticide } from "@/lib/pesticideSafety";
 import {
@@ -57,11 +58,63 @@ function computeCommissionSplit(deliveryFee) {
 
 const memCancelMap = new Map();
 
+async function loadPlatformConfig(supabase) {
+  try {
+    const { data, error } = await supabase
+      .from("platform_config")
+      .select(
+        "platform_fee, default_commission_percentage, base_delivery_fee, per_km_delivery_fee, partner_delivery_share_pct, company_delivery_share_pct"
+      )
+      .eq("config_key", "default")
+      .maybeSingle();
+    if (!error && data) {
+      return {
+        platform_fee: Number(data.platform_fee ?? DEFAULT_PLATFORM_CONFIG.platform_fee),
+        default_commission_percentage: Number(
+          data.default_commission_percentage ??
+            DEFAULT_PLATFORM_CONFIG.default_commission_percentage
+        ),
+        base_delivery_fee: Number(
+          data.base_delivery_fee ?? DEFAULT_PLATFORM_CONFIG.base_delivery_fee
+        ),
+        per_km_delivery_fee: Number(
+          data.per_km_delivery_fee ?? DEFAULT_PLATFORM_CONFIG.per_km_delivery_fee
+        ),
+        partner_delivery_share_pct: Number(
+          data.partner_delivery_share_pct ??
+            DEFAULT_PLATFORM_CONFIG.partner_delivery_share_pct
+        ),
+        company_delivery_share_pct: Number(
+          data.company_delivery_share_pct ??
+            DEFAULT_PLATFORM_CONFIG.company_delivery_share_pct
+        ),
+      };
+    }
+  } catch {}
+  return DEFAULT_PLATFORM_CONFIG;
+}
+
+function resolveCanonicalOrderStatus(row) {
+  if (row.status === "cancelled" || row.status === "rejected") return row.status;
+  if (row.status === "delivered" || row.delivery_status === "delivered") return "delivered";
+  if (row.delivery_status === "out_for_delivery" || row.order_status === "out_for_delivery") {
+    return "out_for_delivery";
+  }
+  if (row.delivery_status === "picked_up" || row.order_status === "picked_up") {
+    return "picked_up";
+  }
+  if (row.order_status === "packed") return "packed";
+  if (row.status === "accepted" || row.order_status === "accepted") return "accepted";
+  return row.order_status || "placed";
+}
+
 async function attachDeliveryPartners(supabase, rows) {
   const list = Array.isArray(rows) ? rows : [];
   const partnerIds = Array.from(
     new Set(list.map((r) => r.delivery_partner_id).filter(Boolean))
   );
+  const orderIds = list.map((r) => r.id).filter(Boolean);
+
   let partnerMap = new Map();
   if (partnerIds.length > 0) {
     try {
@@ -73,21 +126,33 @@ async function attachDeliveryPartners(supabase, rows) {
     } catch {}
   }
 
-  // Fallback tracking cancel note lookup for cancelled orders if 008 columns aren't applied yet
-  const cancelledIds = list
-    .filter((r) => (r.status === "cancelled" || r.status === "rejected") && !r.cancel_reason)
-    .map((r) => r.id);
+  let billingMap = new Map();
+  if (orderIds.length > 0) {
+    try {
+      const { data: breakdowns } = await supabase
+        .from("order_billing_breakdown")
+        .select("*")
+        .in("order_id", orderIds);
+      billingMap = new Map((breakdowns || []).map((b) => [b.order_id, b]));
+    } catch {}
+  }
+
+  // Fallback tracking lookup for cancel reasons & status timestamps
+  const trackingMap = new Map();
   const trackingCancelMap = new Map();
-  if (cancelledIds.length > 0) {
+  if (orderIds.length > 0) {
     try {
       const { data: events } = await supabase
         .from("order_tracking_events")
-        .select("order_id, status, note")
-        .in("order_id", cancelledIds)
-        .in("status", ["cancelled", "rejected"])
-        .order("created_at", { ascending: false });
+        .select("order_id, status, note, created_at")
+        .in("order_id", orderIds)
+        .order("created_at", { ascending: true });
       for (const ev of events || []) {
-        if (!trackingCancelMap.has(ev.order_id)) {
+        const tsMap = trackingMap.get(ev.order_id) || {};
+        if (ev.status === "pending") tsMap.placed = tsMap.placed || ev.created_at;
+        else tsMap[ev.status] = ev.created_at;
+        trackingMap.set(ev.order_id, tsMap);
+        if (ev.status === "cancelled" || ev.status === "rejected") {
           trackingCancelMap.set(ev.order_id, ev.note);
         }
       }
@@ -98,11 +163,70 @@ async function attachDeliveryPartners(supabase, rows) {
     const fee = Number(r.delivery_fee ?? (r.delivery_mode === "delivery" ? 20 : 0));
     const { companyFee, partnerEarning } = computeCommissionSplit(fee);
     const memCancel = memCancelMap.get(r.id);
+    const dbBilling = billingMap.get(r.id);
+
+    const inferredPlatformFee =
+      typeof r.platform_fee === "number" && Number.isFinite(r.platform_fee)
+        ? r.platform_fee
+        : typeof dbBilling?.platform_fee === "number"
+        ? Number(dbBilling.platform_fee)
+        : 0;
+    const inferredItemTotal =
+      typeof r.item_total === "number" && r.item_total > 0
+        ? r.item_total
+        : typeof dbBilling?.item_total === "number" && dbBilling.item_total > 0
+        ? Number(dbBilling.item_total)
+        : Math.max(0, Number(r.total_amount || 0) - fee - inferredPlatformFee);
+    const commissionPct = Number(
+      r.commission_percentage ??
+        dbBilling?.commission_percentage ??
+        DEFAULT_PLATFORM_CONFIG.default_commission_percentage
+    );
+    const commissionAmt = Number(
+      r.commission_amount ??
+        dbBilling?.commission_amount ??
+        Math.round(((inferredItemTotal * commissionPct) / 100) * 100) / 100
+    );
+    const sellerPayout = Number(
+      r.seller_payout ??
+        dbBilling?.seller_net_payout ??
+        Math.max(0, Math.round((inferredItemTotal - commissionAmt) * 100) / 100)
+    );
+
+    const statusTimestamps = {
+      placed: r.created_at,
+      ...(trackingMap.get(r.id) || {}),
+      ...(r.status_timestamps && typeof r.status_timestamps === "object"
+        ? r.status_timestamps
+        : {}),
+      ...(r.picked_up_at ? { picked_up: r.picked_up_at } : {}),
+      ...(r.delivered_at ? { delivered: r.delivered_at } : {}),
+    };
+
     return {
       ...r,
+      order_status: resolveCanonicalOrderStatus(r),
+      status_timestamps: statusTimestamps,
+      item_total: inferredItemTotal,
+      platform_fee: inferredPlatformFee,
       delivery_fee: fee,
+      commission_percentage: commissionPct,
+      commission_amount: commissionAmt,
+      seller_payout: sellerPayout,
       company_fee: typeof r.company_fee === "number" ? r.company_fee : companyFee,
       partner_earning: typeof r.partner_earning === "number" ? r.partner_earning : partnerEarning,
+      billing_breakdown: dbBilling || {
+        order_id: r.id,
+        item_total: inferredItemTotal,
+        platform_fee: inferredPlatformFee,
+        delivery_fee: fee,
+        commission_percentage: commissionPct,
+        commission_amount: commissionAmt,
+        seller_net_payout: sellerPayout,
+        partner_earning: typeof r.partner_earning === "number" ? r.partner_earning : partnerEarning,
+        company_delivery_share: typeof r.company_fee === "number" ? r.company_fee : companyFee,
+        grand_total: Number(r.total_amount || 0),
+      },
       cancel_reason: r.cancel_reason || memCancel?.reason || trackingCancelMap.get(r.id) || null,
       cancelled_by: r.cancelled_by || memCancel?.by || null,
       delivery_partner: r.delivery_partner_id ? partnerMap.get(r.delivery_partner_id) || null : null,
@@ -125,7 +249,7 @@ export async function GET(request) {
 
   let query = supabase
     .from("orders")
-    .select("*, agro_shops(id, shop_name, owner_user_id, phone, village)")
+    .select("*, agro_shops(id, shop_name, owner_user_id, phone, village, lat, lng)")
     .not("order_code", "like", "ENQ-%")
     .order("created_at", { ascending: false })
     .limit(50);
@@ -283,9 +407,17 @@ export async function POST(request) {
     const clientDistKm = typeof body?.distance_km === "number" && Number.isFinite(body.distance_km) ? body.distance_km : null;
     const computedDistKm = calcDistanceKm(shop.lat, shop.lng, buyerLat, buyerLng) ?? clientDistKm ?? 1;
     const isDelivery = delivery_mode === "delivery";
-    const delivery_fee = computeDeliveryFee(computedDistKm, delivery_mode);
-    const { companyFee, partnerEarning } = computeCommissionSplit(delivery_fee);
-    const total_amount = itemsSubtotal + delivery_fee;
+    const platformConfig = await loadPlatformConfig(supabase);
+    const billing = computeOrderBilling({
+      itemTotal: itemsSubtotal,
+      distanceKm: computedDistKm,
+      deliveryMode: delivery_mode,
+      config: platformConfig,
+    });
+    const delivery_fee = billing.delivery_fee;
+    const partnerEarning = billing.partner_earning;
+    const companyFee = billing.company_delivery_share;
+    const total_amount = billing.grand_total;
     const paymentMethod = body?.payment_method === "upi_qr" ? "upi_qr" : "cod";
     const paymentCollected = paymentMethod === "upi_qr" && Boolean(body?.payment_collected);
     const paymentReference = paymentCollected
@@ -302,6 +434,13 @@ export async function POST(request) {
       village,
       shop_id,
       items,
+      item_total: billing.item_total,
+      platform_fee: billing.platform_fee,
+      commission_percentage: billing.commission_percentage,
+      commission_amount: billing.commission_amount,
+      seller_payout: billing.seller_net_payout,
+      order_status: "placed",
+      status_timestamps: { placed: nowIso },
       total_amount,
       delivery_mode,
       status: "pending",
@@ -325,10 +464,10 @@ export async function POST(request) {
     let { data, error } = await supabase
       .from("orders")
       .insert(insertPayload)
-      .select("*, agro_shops(id, shop_name, phone, village)")
+      .select("*, agro_shops(id, shop_name, phone, village, lat, lng)")
       .single();
 
-    // Fallback cleanly to base 005 columns if 006/007/008 columns aren't applied yet
+    // Fallback cleanly to base 005/008 columns if 009 columns aren't applied yet
     if (error) {
       const retry = await supabase
         .from("orders")
@@ -351,7 +490,7 @@ export async function POST(request) {
               }
             : {}),
         })
-        .select("*, agro_shops(id, shop_name, phone, village)")
+        .select("*, agro_shops(id, shop_name, phone, village, lat, lng)")
         .single();
       data = retry.data;
       error = retry.error;
@@ -366,15 +505,42 @@ export async function POST(request) {
 
     if (data?.id) {
       try {
+        await supabase.from("order_billing_breakdown").upsert(
+          {
+            order_id: data.id,
+            item_total: billing.item_total,
+            platform_fee: billing.platform_fee,
+            delivery_fee: billing.delivery_fee,
+            commission_percentage: billing.commission_percentage,
+            commission_amount: billing.commission_amount,
+            seller_net_payout: billing.seller_net_payout,
+            partner_earning: billing.partner_earning,
+            company_delivery_share: billing.company_delivery_share,
+            grand_total: billing.grand_total,
+          },
+          { onConflict: "order_id" }
+        );
+      } catch {}
+
+      try {
         await supabase.from("order_tracking_events").insert({
           order_id: data.id,
-          status: "pending",
+          status: "placed",
           note: "Order placed by Farmer",
         });
       } catch {}
     }
 
-    const [enriched] = await attachDeliveryPartners(supabase, [data]);
+    const [enriched] = await attachDeliveryPartners(supabase, [
+      {
+        ...data,
+        item_total: data.item_total ?? billing.item_total,
+        platform_fee: data.platform_fee ?? billing.platform_fee,
+        commission_percentage: data.commission_percentage ?? billing.commission_percentage,
+        commission_amount: data.commission_amount ?? billing.commission_amount,
+        seller_payout: data.seller_payout ?? billing.seller_net_payout,
+      },
+    ]);
 
     return NextResponse.json(
       {
@@ -406,7 +572,21 @@ export async function PATCH(request) {
     const body = await request.json();
     const id = String(body?.id || "").trim();
     const status = String(body?.status || "").trim();
-    if (!id || !["accepted", "rejected", "delivered", "cancelled"].includes(status)) {
+    const orderStatusInput = String(body?.order_status || "").trim();
+    const canonicalStatus = orderStatusInput || status;
+    if (
+      !id ||
+      ![
+        "placed",
+        "accepted",
+        "packed",
+        "picked_up",
+        "out_for_delivery",
+        "rejected",
+        "delivered",
+        "cancelled",
+      ].includes(canonicalStatus)
+    ) {
       return NextResponse.json(
         { error: "Valid order id and status required.", code: "VALIDATION_ERROR" },
         { status: 400 }
@@ -436,7 +616,7 @@ export async function PATCH(request) {
     const cancelledBy = isSellerActor ? "seller" : "buyer";
     const cancelReason = String(body?.cancel_reason || "").trim();
 
-    if (status === "cancelled" || status === "rejected") {
+    if (canonicalStatus === "cancelled" || canonicalStatus === "rejected") {
       if (!cancelReason || cancelReason.length < 3) {
         return NextResponse.json(
           { error: "Please select or enter a valid cancellation reason.", code: "REASON_REQUIRED" },
@@ -464,15 +644,39 @@ export async function PATCH(request) {
     }
 
     const nowIso = new Date().toISOString();
-    const updatePatch = { status, updated_at: nowIso };
-    if (status === "accepted" && existing.delivery_mode === "delivery") {
+    const mappedBaseStatus = ["packed", "picked_up", "out_for_delivery"].includes(canonicalStatus)
+      ? "accepted"
+      : canonicalStatus === "placed"
+      ? "pending"
+      : canonicalStatus;
+    const prevTimestamps =
+      existing.status_timestamps && typeof existing.status_timestamps === "object"
+        ? existing.status_timestamps
+        : {};
+    const nextTimestamps = {
+      ...prevTimestamps,
+      [canonicalStatus]: prevTimestamps[canonicalStatus] || nowIso,
+    };
+
+    const updatePatch = {
+      status: mappedBaseStatus,
+      order_status: canonicalStatus,
+      status_timestamps: nextTimestamps,
+      updated_at: nowIso,
+    };
+    if (canonicalStatus === "accepted" && existing.delivery_mode === "delivery") {
       updatePatch.delivery_status = existing.delivery_status || "ready_for_pickup";
       if (!existing.pickup_otp) updatePatch.pickup_otp = generateFourDigitOtp();
       if (!existing.delivery_otp) updatePatch.delivery_otp = generateFourDigitOtp();
-    } else if (status === "delivered" && existing.delivery_mode === "delivery") {
+    } else if (canonicalStatus === "picked_up" && existing.delivery_mode === "delivery") {
+      updatePatch.delivery_status = "picked_up";
+      updatePatch.picked_up_at = existing.picked_up_at || nowIso;
+    } else if (canonicalStatus === "out_for_delivery" && existing.delivery_mode === "delivery") {
+      updatePatch.delivery_status = "out_for_delivery";
+    } else if (canonicalStatus === "delivered" && existing.delivery_mode === "delivery") {
       updatePatch.delivery_status = "delivered";
       updatePatch.delivered_at = existing.delivered_at || nowIso;
-    } else if (status === "cancelled" || status === "rejected") {
+    } else if (canonicalStatus === "cancelled" || canonicalStatus === "rejected") {
       updatePatch.cancel_reason = cancelReason;
       updatePatch.cancelled_by = cancelledBy;
       updatePatch.cancelled_at = nowIso;
@@ -483,12 +687,12 @@ export async function PATCH(request) {
       .from("orders")
       .update(updatePatch)
       .eq("id", id)
-      .select("*, agro_shops(id, shop_name, phone, village)")
+      .select("*, agro_shops(id, shop_name, phone, village, lat, lng)")
       .single();
 
     if (error) {
       const fallbackPatch = {
-        status,
+        status: mappedBaseStatus,
         updated_at: nowIso,
         ...(updatePatch.delivery_status ? { delivery_status: updatePatch.delivery_status } : {}),
       };
@@ -496,7 +700,7 @@ export async function PATCH(request) {
         .from("orders")
         .update(fallbackPatch)
         .eq("id", id)
-        .select("*, agro_shops(id, shop_name, phone, village)")
+        .select("*, agro_shops(id, shop_name, phone, village, lat, lng)")
         .single();
       data = retry.data;
       error = retry.error;
@@ -514,17 +718,17 @@ export async function PATCH(request) {
         order_id: id,
         partner_id: data?.delivery_partner_id || null,
         status:
-          status === "accepted" && existing.delivery_mode === "delivery"
+          canonicalStatus === "accepted" && existing.delivery_mode === "delivery"
             ? "ready_for_pickup"
-            : status,
+            : canonicalStatus,
         note:
-          status === "cancelled" || status === "rejected"
+          canonicalStatus === "cancelled" || canonicalStatus === "rejected"
             ? `Cancelled by ${cancelledBy}: ${cancelReason}`
-            : status === "accepted"
+            : canonicalStatus === "accepted"
             ? existing.delivery_mode === "delivery"
               ? "Order accepted by Shop & live on Delivery Partner radar"
               : "Order accepted by Shop"
-            : `Order marked ${status}`,
+            : `Order marked ${canonicalStatus}`,
       });
     } catch {}
 

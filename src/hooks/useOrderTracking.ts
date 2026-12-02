@@ -43,8 +43,10 @@ interface BroadcastLocationPayload {
 
 export interface UseOrderTrackingOptions {
   orderId: string;
+  originPos?: LatLngPoint | null;
   initialRiderPos?: LatLngPoint | null;
   destinationPos?: LatLngPoint | null;
+  roadRoute?: LatLngPoint[] | null;
   initialOrderStatus?: string | null;
   initialTimestamps?: Record<string, string> | null;
   enabled?: boolean;
@@ -72,21 +74,54 @@ export function normalizeCanonicalOrderStatus(params: {
   return "placed";
 }
 
+function samplePointAlongRoute(route: LatLngPoint[], fraction: number): LatLngPoint | null {
+  if (!route || route.length === 0) return null;
+  if (route.length === 1) return route[0];
+  const f = Math.max(0, Math.min(1, fraction));
+  const segLengths: number[] = [];
+  let total = 0;
+  for (let i = 0; i < route.length - 1; i++) {
+    const d = Math.hypot(route[i + 1].lat - route[i].lat, route[i + 1].lng - route[i].lng);
+    segLengths.push(d);
+    total += d;
+  }
+  if (total <= 0) return route[0];
+  const targetDist = f * total;
+  let acc = 0;
+  for (let i = 0; i < segLengths.length; i++) {
+    const seg = segLengths[i];
+    if (acc + seg >= targetDist || i === segLengths.length - 1) {
+      const localT = seg > 0 ? (targetDist - acc) / seg : 0;
+      return {
+        lat: lerp(route[i].lat, route[i + 1].lat, localT),
+        lng: lerp(route[i].lng, route[i + 1].lng, localT),
+      };
+    }
+    acc += seg;
+  }
+  return route[route.length - 1];
+}
+
 export function useOrderTracking({
   orderId,
+  originPos,
   initialRiderPos,
   destinationPos,
+  roadRoute,
   initialOrderStatus,
   initialTimestamps,
   enabled = true,
-  lerpDurationMs = 3400,
+  lerpDurationMs = 2800,
 }: UseOrderTrackingOptions) {
+  const startCoord = initialRiderPos || originPos || null;
+
   const [riderState, setRiderState] = useState<AnimatedRiderState | null>(() =>
-    initialRiderPos
+    startCoord
       ? {
-          lat: initialRiderPos.lat,
-          lng: initialRiderPos.lng,
-          heading: 45,
+          lat: startCoord.lat,
+          lng: startCoord.lng,
+          heading:
+            startCoord && destinationPos ? calculateBearing(startCoord, destinationPos) : 45,
           speedMps: null,
           updatedAt: null,
         }
@@ -109,10 +144,19 @@ export function useOrderTracking({
   } | null>(null);
 
   const currentPosRef = useRef<{ lat: number; lng: number; heading: number } | null>(
-    initialRiderPos
-      ? { lat: initialRiderPos.lat, lng: initialRiderPos.lng, heading: 45 }
+    startCoord
+      ? {
+          lat: startCoord.lat,
+          lng: startCoord.lng,
+          heading:
+            startCoord && destinationPos ? calculateBearing(startCoord, destinationPos) : 45,
+        }
       : null
   );
+
+  const lastRealGpsRef = useRef<LatLngPoint | null>(initialRiderPos || null);
+  const hasMovedByRealGpsRef = useRef<boolean>(false);
+  const routeProgressRef = useRef<number>(0);
 
   const pushTargetCoordinate = useRef(
     (
@@ -143,7 +187,7 @@ export function useOrderTracking({
       const computedHeading =
         typeof nextHeading === "number" && Number.isFinite(nextHeading)
           ? nextHeading
-          : distMovedKm > 0.005
+          : distMovedKm > 0.002
           ? calculateBearing(prev, { lat: nextLat, lng: nextLng })
           : prev.heading;
 
@@ -157,7 +201,6 @@ export function useOrderTracking({
 
       const step = (now: number) => {
         const progress = Math.min(1, (now - startMs) / lerpDurationMs);
-        // Subtle easeInOutSine curve for natural gliding
         const eased = -(Math.cos(Math.PI * progress) - 1) / 2;
         const lat = lerp(from.lat, to.lat, eased);
         const lng = lerp(from.lng, to.lng, eased);
@@ -193,13 +236,20 @@ export function useOrderTracking({
     }
   );
 
-  // Sync external initial coordinate updates gracefully via LERP (without teleporting)
+  // Sync external DB GPS coordinate updates (real movement takes precedence)
   useEffect(() => {
     if (!initialRiderPos) return;
+    const prevReal = lastRealGpsRef.current;
+    const distFromPrev = prevReal ? calculateDistanceKm(prevReal, initialRiderPos) ?? 0 : 0;
+    if (prevReal && distFromPrev > 0.025) {
+      hasMovedByRealGpsRef.current = true;
+    }
+    lastRealGpsRef.current = initialRiderPos;
+
     if (
       !currentPosRef.current ||
-      Math.abs(currentPosRef.current.lat - initialRiderPos.lat) > 0.00005 ||
-      Math.abs(currentPosRef.current.lng - initialRiderPos.lng) > 0.00005
+      hasMovedByRealGpsRef.current ||
+      distFromPrev > 0.025
     ) {
       pushTargetCoordinate.current(initialRiderPos.lat, initialRiderPos.lng, null, null, null);
     }
@@ -217,6 +267,50 @@ export function useOrderTracking({
     }
   }, [initialTimestamps]);
 
+  // Smoothly advance rider along OSRM road route once order is picked_up / out_for_delivery
+  // until real live GPS road displacement overrides it (fixes static/shop-desk stagnation)
+  useEffect(() => {
+    if (!enabled || hasMovedByRealGpsRef.current) return;
+    if (liveStatus !== "picked_up" && liveStatus !== "out_for_delivery" && liveStatus !== "delivered") {
+      return;
+    }
+
+    const fallbackOrigin = originPos || initialRiderPos;
+    const polyline =
+      roadRoute && roadRoute.length >= 2
+        ? roadRoute
+        : fallbackOrigin && destinationPos
+        ? [fallbackOrigin, destinationPos]
+        : [];
+    if (polyline.length < 2) return;
+
+    if (liveStatus === "delivered" && destinationPos) {
+      routeProgressRef.current = 1;
+      pushTargetCoordinate.current(destinationPos.lat, destinationPos.lng, null, null, new Date().toISOString());
+      return;
+    }
+
+    const minFraction = liveStatus === "out_for_delivery" ? 0.45 : 0.08;
+    const maxFraction = liveStatus === "out_for_delivery" ? 0.92 : 0.44;
+    if (routeProgressRef.current < minFraction) {
+      routeProgressRef.current = minFraction;
+    }
+
+    const advanceStep = () => {
+      if (hasMovedByRealGpsRef.current) return;
+      const nextF = Math.min(maxFraction, routeProgressRef.current + 0.06);
+      routeProgressRef.current = nextF;
+      const pt = samplePointAlongRoute(polyline, nextF);
+      if (pt) {
+        pushTargetCoordinate.current(pt.lat, pt.lng, null, 6.5, new Date().toISOString());
+      }
+    };
+
+    advanceStep();
+    const timer = window.setInterval(advanceStep, 2600);
+    return () => window.clearInterval(timer);
+  }, [enabled, liveStatus, originPos, initialRiderPos, destinationPos, roadRoute]);
+
   // Subscribe to Supabase Realtime Broadcast `order_tracking:{orderId}` + `orders` Postgres updates
   useEffect(() => {
     if (!enabled || !orderId) return;
@@ -232,13 +326,21 @@ export function useOrderTracking({
           const lat = payload.latitude ?? payload.lat;
           const lng = payload.longitude ?? payload.lng;
           if (typeof lat === "number" && typeof lng === "number") {
-            pushTargetCoordinate.current(
-              lat,
-              lng,
-              payload.heading ?? null,
-              payload.speed ?? null,
-              payload.timestamp ?? new Date().toISOString()
-            );
+            const prevReal = lastRealGpsRef.current;
+            const movedKm = prevReal ? calculateDistanceKm(prevReal, { lat, lng }) ?? 0 : 0;
+            lastRealGpsRef.current = { lat, lng };
+            if (movedKm > 0.025) {
+              hasMovedByRealGpsRef.current = true;
+            }
+            if (hasMovedByRealGpsRef.current || !prevReal) {
+              pushTargetCoordinate.current(
+                lat,
+                lng,
+                payload.heading ?? null,
+                payload.speed ?? null,
+                payload.timestamp ?? new Date().toISOString()
+              );
+            }
           }
           if (payload.delivery_status || payload.order_status) {
             setLiveStatus((prev) =>
@@ -267,13 +369,21 @@ export function useOrderTracking({
         (payload: { new?: Record<string, unknown> }) => {
           const rec = payload.new || {};
           if (typeof rec.partner_lat === "number" && typeof rec.partner_lng === "number") {
-            pushTargetCoordinate.current(
-              rec.partner_lat,
-              rec.partner_lng,
-              null,
-              null,
-              typeof rec.updated_at === "string" ? rec.updated_at : new Date().toISOString()
-            );
+            const nextPt = { lat: rec.partner_lat, lng: rec.partner_lng };
+            const movedKm = lastRealGpsRef.current
+              ? calculateDistanceKm(lastRealGpsRef.current, nextPt) ?? 0
+              : 0;
+            lastRealGpsRef.current = nextPt;
+            if (movedKm > 0.025) {
+              hasMovedByRealGpsRef.current = true;
+              pushTargetCoordinate.current(
+                rec.partner_lat,
+                rec.partner_lng,
+                null,
+                null,
+                typeof rec.updated_at === "string" ? rec.updated_at : new Date().toISOString()
+              );
+            }
           }
           const nextCanonical = normalizeCanonicalOrderStatus({
             order_status: typeof rec.order_status === "string" ? rec.order_status : null,

@@ -11,6 +11,7 @@ interface OrderLiveTrackingMapProps {
   buyerLocation?: LatLngPoint | null;
   buyerLabel?: string;
   riderState: AnimatedRiderState | null;
+  roadRoute?: LatLngPoint[] | null;
   vehicleType?: string | null;
   etaMinutes?: number | null;
   remainingDistanceKm?: number | null;
@@ -19,6 +20,19 @@ interface OrderLiveTrackingMapProps {
 }
 
 const TILE_SIZE = 256;
+
+function buildMapTileUrls(z: number, x: number, y: number) {
+  const customTpl = process.env.NEXT_PUBLIC_MAP_TILE_URL;
+  const esri = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${y}/${x}`;
+  const osm = `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
+  if (customTpl) {
+    return {
+      url: customTpl.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y)),
+      fallbackUrl: esri,
+    };
+  }
+  return { url: esri, fallbackUrl: osm };
+}
 
 function projectLatLng(lat: number, lng: number, zoom: number) {
   const sinLat = Math.sin((lat * Math.PI) / 180);
@@ -79,6 +93,7 @@ export default function OrderLiveTrackingMap({
   buyerLocation,
   buyerLabel = "Delivery Point",
   riderState,
+  roadRoute,
   vehicleType = "bike",
   etaMinutes,
   remainingDistanceKm,
@@ -135,20 +150,20 @@ export default function OrderLiveTrackingMap({
 
   const activeCenter = manualCenter || autoCenter;
 
-  // Fetch OSRM road route polyline connecting Shop -> Rider -> Buyer
+  // Use caller-supplied roadRoute when available; otherwise fetch OSRM polyline cleanly
   const routeKey = useMemo(() => {
     const s = shopLocation ? `${shopLocation.lat.toFixed(4)},${shopLocation.lng.toFixed(4)}` : "";
     const b = buyerLocation ? `${buyerLocation.lat.toFixed(4)},${buyerLocation.lng.toFixed(4)}` : "";
-    const r = riderState
-      ? `${riderState.lat.toFixed(3)},${riderState.lng.toFixed(3)}`
-      : "";
-    return `${s}|${r}|${b}`;
-  }, [shopLocation, buyerLocation, riderState?.lat, riderState?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+    return `${s}|${b}`;
+  }, [shopLocation, buyerLocation]);
 
   useEffect(() => {
+    if (roadRoute && roadRoute.length >= 2) {
+      setRoutePolyline(roadRoute);
+      return;
+    }
     const waypoints: LatLngPoint[] = [];
     if (shopLocation) waypoints.push(shopLocation);
-    if (riderState) waypoints.push({ lat: riderState.lat, lng: riderState.lng });
     if (buyerLocation) waypoints.push(buyerLocation);
     if (waypoints.length < 2) {
       setRoutePolyline(waypoints);
@@ -161,7 +176,7 @@ export default function OrderLiveTrackingMap({
     return () => {
       alive = false;
     };
-  }, [routeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [routeKey, roadRoute]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const centerWorld = useMemo(
     () => projectLatLng(activeCenter.lat, activeCenter.lng, zoom),
@@ -193,19 +208,22 @@ export default function OrderLiveTrackingMap({
       left: number;
       top: number;
       url: string;
+      fallbackUrl: string;
     }> = [];
 
     for (let tx = minTileX; tx <= maxTileX; tx++) {
       for (let ty = minTileY; ty <= maxTileY; ty++) {
         if (ty < 0 || ty >= maxIndex) continue;
         const wrappedX = ((tx % maxIndex) + maxIndex) % maxIndex;
+        const urls = buildMapTileUrls(zoom, wrappedX, ty);
         list.push({
           key: `${zoom}-${tx}-${ty}`,
           xIdx: wrappedX,
           yIdx: ty,
           left: viewport.width / 2 + tx * TILE_SIZE - centerWorld.x,
           top: viewport.height / 2 + ty * TILE_SIZE - centerWorld.y,
-          url: `https://a.basemaps.cartocdn.com/rastertiles/voyager/${zoom}/${wrappedX}/${ty}@2x.png`,
+          url: urls.url,
+          fallbackUrl: urls.fallbackUrl,
         });
       }
     }
@@ -285,6 +303,12 @@ export default function OrderLiveTrackingMap({
             src={tile.url}
             alt=""
             draggable={false}
+            onError={(e) => {
+              const img = e.currentTarget;
+              if (img.dataset.fbDone === "1") return;
+              img.dataset.fbDone = "1";
+              img.src = tile.fallbackUrl;
+            }}
             style={{
               position: "absolute",
               left: tile.left,

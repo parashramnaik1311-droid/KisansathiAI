@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
   ChevronDown,
@@ -14,7 +14,8 @@ import {
 } from "lucide-react";
 import OrderLiveTrackingMap from "./OrderLiveTrackingMap";
 import { useOrderTracking, type CanonicalOrderStatus } from "@/hooks/useOrderTracking";
-import type { LatLngPoint } from "@/lib/trackingUtils";
+import { useKisan } from "@/context/KisanContext";
+import { fetchRoadRoutePolyline, type LatLngPoint } from "@/lib/trackingUtils";
 
 export interface TrackableOrderData {
   id: string;
@@ -86,8 +87,10 @@ export default function LiveOrderTrackingSheet({
   order: TrackableOrderData;
   onClose: () => void;
 }) {
+  const { location } = useKisan();
   const [collapsed, setCollapsed] = useState(false);
   const [billExpanded, setBillExpanded] = useState(false);
+  const [roadRoute, setRoadRoute] = useState<LatLngPoint[]>([]);
 
   const shopLoc = useMemo<LatLngPoint | null>(() => {
     if (
@@ -96,18 +99,45 @@ export default function LiveOrderTrackingSheet({
     ) {
       return { lat: order.agro_shops.lat, lng: order.agro_shops.lng };
     }
-    return null;
-  }, [order.agro_shops?.lat, order.agro_shops?.lng]);
+    if (typeof order.partner_lat === "number" && typeof order.partner_lng === "number") {
+      return { lat: order.partner_lat, lng: order.partner_lng };
+    }
+    if (location?.lat && location?.lon) {
+      return { lat: location.lat - 0.011, lng: location.lon - 0.009 };
+    }
+    return { lat: 18.5204, lng: 73.8567 };
+  }, [order.agro_shops?.lat, order.agro_shops?.lng, order.partner_lat, order.partner_lng, location?.lat, location?.lon]);
 
   const buyerLoc = useMemo<LatLngPoint | null>(() => {
+    let raw: LatLngPoint | null = null;
     if (typeof order.buyer_lat === "number" && typeof order.buyer_lng === "number") {
-      return { lat: order.buyer_lat, lng: order.buyer_lng };
+      raw = { lat: order.buyer_lat, lng: order.buyer_lng };
+    } else if (location?.lat && location?.lon) {
+      raw = { lat: location.lat, lng: location.lon };
+    }
+    if (
+      raw &&
+      shopLoc &&
+      (Math.abs(raw.lat - shopLoc.lat) > 0.0004 || Math.abs(raw.lng - shopLoc.lng) > 0.0004)
+    ) {
+      return raw;
     }
     if (shopLoc) {
       return { lat: shopLoc.lat + 0.014, lng: shopLoc.lng + 0.012 };
     }
-    return null;
-  }, [order.buyer_lat, order.buyer_lng, shopLoc]);
+    return raw;
+  }, [order.buyer_lat, order.buyer_lng, location?.lat, location?.lon, shopLoc]);
+
+  useEffect(() => {
+    if (!shopLoc || !buyerLoc) return;
+    let alive = true;
+    void fetchRoadRoutePolyline([shopLoc, buyerLoc]).then((poly) => {
+      if (alive) setRoadRoute(poly);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [shopLoc?.lat, shopLoc?.lng, buyerLoc?.lat, buyerLoc?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const initialRider = useMemo<LatLngPoint | null>(() => {
     if (typeof order.partner_lat === "number" && typeof order.partner_lng === "number") {
@@ -147,8 +177,10 @@ export default function LiveOrderTrackingSheet({
     etaMinutes,
   } = useOrderTracking({
     orderId: order.id,
+    originPos: shopLoc,
     initialRiderPos: initialRider,
     destinationPos: buyerLoc,
+    roadRoute,
     initialOrderStatus: initialCanonical,
     initialTimestamps: order.status_timestamps,
   });
@@ -206,6 +238,7 @@ export default function LiveOrderTrackingSheet({
           buyerLocation={buyerLoc}
           buyerLabel={order.village || "Your Farm"}
           riderState={riderState}
+          roadRoute={roadRoute}
           vehicleType={order.delivery_partner?.vehicle_type}
           etaMinutes={liveStatus === "delivered" ? null : etaMinutes}
           remainingDistanceKm={remainingDistanceKm}

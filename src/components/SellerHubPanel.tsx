@@ -1652,10 +1652,10 @@ export default function SellerHubPanel({
                           )}
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <span className="inline-flex items-center gap-1 text-xs leading-[1.4] font-extrabold uppercase text-[#1B5E20] dark:text-[#8BC34A]">
-                                <Store className="h-3 w-3" />
+                              <span className="inline-flex items-center gap-1 text-xs leading-[1.4] font-semibold uppercase text-[#1B5E20] dark:text-[#8BC34A]">
+                                <Store className="h-3.5 w-3.5" />
                                 {shop.shop_type === "nursery"
-                                  ? "🪴 रोपवाटिका / नर्सरी"
+                                  ? t.nurseryOption
                                   : t.sellerCatalogTitle}
                               </span>
                               <h4 className="truncate text-sm font-extrabold">{shop.shop_name}</h4>
@@ -1801,10 +1801,10 @@ export default function SellerHubPanel({
                     shop_type: e.target.value === "nursery" ? "nursery" : "agro_shop",
                   }))
                 }
-                className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-bold dark:border-[#26382E] dark:bg-[#0B120E]"
+                className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 text-[15px] font-semibold leading-[1.45] dark:border-[#26382E] dark:bg-[#0B120E]"
               >
                 <option value="agro_shop">🏪 {t.agroShopOption}</option>
-                <option value="nursery">🪴 रोपवाटिका / नर्सरी (Ropvatika / Nursery)</option>
+                <option value="nursery">{t.nurseryOption}</option>
               </select>
               <input
                 type="text"
@@ -1830,7 +1830,7 @@ export default function SellerHubPanel({
                   onChange={(e) => setShopForm((p) => ({ ...p, license_no: e.target.value }))}
                   placeholder={
                     shopForm.shop_type === "nursery"
-                      ? "नोंदणी क्र. (ऐच्छिक)"
+                      ? t.nurseryLicenseOptionalPlaceholder
                       : t.licenseNoLabel
                   }
                   className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
@@ -2291,13 +2291,13 @@ export default function SellerHubPanel({
                               setCatalogCatFilter(cid);
                               setSelectedCatalogId("");
                             }}
-                            className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium leading-[1.2] ${
+                            className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold leading-[1.2] ${
                               catalogCatFilter === cid
                                 ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
                                 : "border border-[#DCE8D8] bg-[#F5F7F5] text-gray-700 dark:border-[#26382E] dark:bg-[#0B120E] dark:text-gray-200"
                             }`}
                           >
-                            {cid === "all" ? "सर्व" : getCategoryLabel(cid, language)}
+                            {cid === "all" ? t.allFilterLabel : getCategoryLabel(cid, language)}
                           </button>
                         )
                       )}
@@ -2336,12 +2336,12 @@ export default function SellerHubPanel({
                       }}
                       className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-bold dark:border-[#26382E] dark:bg-[#0B120E]"
                     >
-                      <option value="fertilizer">🧪 खते (Fertilizer)</option>
-                      <option value="seed">🌱 बियाणे (Seeds)</option>
-                      <option value="pump">🎒 फवारणी पंप / अवजारे (Spray Pump / Tool)</option>
-                      <option value="nursery">🪴 रोपवाटिका / नर्सरी रोपे (Nursery Saplings)</option>
-                      <option value="medicine">💊 औषधे / कीटकनाशक (Crop Medicine)</option>
-                      <option value="organic">🌿 सेंद्रिय / जैविक (Organic / Bio)</option>
+                      <option value="fertilizer">{t.itemCategoryFertilizerOnly}</option>
+                      <option value="seed">{t.itemCategorySeed}</option>
+                      <option value="pump">{t.itemCategoryPump}</option>
+                      <option value="nursery">{t.itemCategoryNursery}</option>
+                      <option value="medicine">💊 {t.itemCategoryMedicine}</option>
+                      <option value="organic">🌿 {t.itemCategoryOrganic}</option>
                     </select>
                     <input
                       type="text"

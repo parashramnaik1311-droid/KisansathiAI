@@ -1,7 +1,6 @@
 /**
  * Canonical product categories, shop types (Krushi Seva Kendra + Ropvatika/Nursery),
- * and starter catalog presets for Seeds, Fertilizers, Spray Pumps & Tools, Medicines,
- * Organic inputs, and Nursery Plants.
+ * starter catalog presets, and multilingual product search matching.
  */
 
 export type ProductCategoryId =
@@ -27,39 +26,157 @@ export const PRODUCT_CATEGORY_META: Record<
   ProductCategoryId,
   {
     emoji: string;
-    labels: { mr: string; en: string; hi: string };
+    labels: Record<"mr" | "en" | "hi" | "kn" | "bn" | "te" | "ta" | "gu", string>;
     dbType: "organic" | "chemical";
+    searchAliases: string[];
   }
 > = {
   seed: {
     emoji: "🌱",
-    labels: { mr: "बियाणे", en: "Seeds", hi: "बीज" },
+    labels: {
+      mr: "बियाणे",
+      en: "Seeds",
+      hi: "बीज",
+      kn: "ಬೀಜಗಳು",
+      bn: "বীজ",
+      te: "విత్తనాలు",
+      ta: "விதைகள்",
+      gu: "બિયારણ",
+    },
     dbType: "organic",
+    searchAliases: ["seed", "seeds", "biyane", "bija", "hybrid", "बियाणे", "बीज", "बियाणं"],
   },
   fertilizer: {
     emoji: "🧪",
-    labels: { mr: "खते", en: "Fertilizers", hi: "खाद / उर्वरक" },
+    labels: {
+      mr: "खते",
+      en: "Fertilizers",
+      hi: "खाद / उर्वरक",
+      kn: "ಗೊಬ್ಬರ",
+      bn: "সার",
+      te: "ఎరువులు",
+      ta: "உரங்கள்",
+      gu: "ખાતર",
+    },
     dbType: "chemical",
+    searchAliases: [
+      "fertilizer",
+      "fertilizers",
+      "khat",
+      "khate",
+      "khad",
+      "urea",
+      "dap",
+      "npk",
+      "potash",
+      "mop",
+      "vermicompost",
+      "खत",
+      "खते",
+      "खाद",
+      "उर्वरक",
+    ],
   },
   pump: {
     emoji: "🎒",
-    labels: { mr: "फवारणी पंप व अवजारे", en: "Spray Pumps & Tools", hi: "स्प्रे पंप व उपकरण" },
+    labels: {
+      mr: "फवारणी पंप व अवजारे",
+      en: "Spray Pumps & Tools",
+      hi: "स्प्रे पंप व उपकरण",
+      kn: "ಸ್ಪ್ರೇ ಪಂಪ್ ಮತ್ತು ಉಪಕರಣಗಳು",
+      bn: "স্প্রে পাম্প ও সরঞ্জাম",
+      te: "స్ప్రే పంప్ & పరికరాలు",
+      ta: "தெளிப்பான் & கருவிகள்",
+      gu: "સ્પ્રે પંપ અને સાધનો",
+    },
     dbType: "chemical",
+    searchAliases: [
+      "pump",
+      "sprayer",
+      "spray pump",
+      "favarni",
+      "favarani",
+      "knapsack",
+      "nozzle",
+      "drip",
+      "tool",
+      "tools",
+      "पंप",
+      "फवारणी",
+      "स्प्रे",
+      "अवजारे",
+    ],
   },
   nursery: {
     emoji: "🪴",
-    labels: { mr: "रोपवाटिका / रोपे", en: "Nursery Saplings", hi: "नर्सरी पौधे" },
+    labels: {
+      mr: "रोपवाटिका / रोपे",
+      en: "Nursery Saplings",
+      hi: "नर्सरी पौधे",
+      kn: "ನರ್ಸರಿ ಸಸಿಗಳು",
+      bn: "নার্সারি চারা",
+      te: "నర్సరీ మొక్కలు",
+      ta: "நாற்றங்கால் நாற்றுகள்",
+      gu: "નર્સરી રોપા",
+    },
     dbType: "organic",
+    searchAliases: [
+      "nursery",
+      "ropvatika",
+      "ropwatika",
+      "rope",
+      "sapling",
+      "seedling",
+      "plant",
+      "tray",
+      "kalme",
+      "रोपवाटिका",
+      "नर्सरी",
+      "रोपे",
+      "कलम",
+      "पौधे",
+    ],
   },
   medicine: {
     emoji: "💊",
-    labels: { mr: "औषधे (रसायन)", en: "Crop Medicines", hi: "फसल दवाइयाँ" },
+    labels: {
+      mr: "औषधे (रसायन)",
+      en: "Crop Medicines",
+      hi: "फसल दवाइयाँ",
+      kn: "ಬೆಳೆ ಔಷಧಿ",
+      bn: "ফসলের ওষুধ",
+      te: "పంట మందులు",
+      ta: "பயிர் மருந்து",
+      gu: "પાક દવાઓ",
+    },
     dbType: "chemical",
+    searchAliases: [
+      "medicine",
+      "pesticide",
+      "fungicide",
+      "insecticide",
+      "aushadh",
+      "dava",
+      "औषध",
+      "औषधे",
+      "कीटकनाशक",
+      "दवा",
+    ],
   },
   organic: {
     emoji: "🌿",
-    labels: { mr: "सेंद्रिय / जैविक", en: "Organic / Bio", hi: "जैविक उत्पाद" },
+    labels: {
+      mr: "सेंद्रिय / जैविक",
+      en: "Organic / Bio",
+      hi: "जैविक उत्पाद",
+      kn: "ಸಾವಯವ",
+      bn: "জৈব",
+      te: "సేంద్రీయ",
+      ta: "இயற்கை",
+      gu: "સજીવ / ઓર્ગેનિક",
+    },
     dbType: "organic",
+    searchAliases: ["organic", "bio", "neem", "sendriya", "jaivik", "सेंद्रिय", "जैविक"],
   },
 };
 
@@ -391,6 +508,43 @@ export function inferShopType(shop?: {
 
 export function getCategoryLabel(cat: ProductCategoryId, lang: string): string {
   const meta = PRODUCT_CATEGORY_META[cat] || PRODUCT_CATEGORY_META.medicine;
-  const l = lang === "mr" || lang === "hi" ? lang : "en";
-  return `${meta.emoji} ${meta.labels[l]}`;
+  const key = (lang in meta.labels ? lang : "en") as keyof typeof meta.labels;
+  return `${meta.emoji} ${meta.labels[key]}`;
+}
+
+export function matchesProductSearch(
+  product: {
+    name?: string | null;
+    technical_name?: string | null;
+    category?: string | null;
+    type?: string | null;
+    pack_size?: string | null;
+  },
+  query: string
+): boolean {
+  const q = String(query || "").trim().toLowerCase();
+  if (!q) return false;
+  const name = String(product.name || "").toLowerCase();
+  const tech = String(product.technical_name || "").toLowerCase();
+  const pack = String(product.pack_size || "").toLowerCase();
+  if (name.includes(q) || tech.includes(q) || pack.includes(q)) return true;
+
+  const cat = inferProductCategory(product);
+  const meta = PRODUCT_CATEGORY_META[cat];
+  if (!meta) return false;
+  const tokens = q.split(/\s+/).filter((w) => w.length >= 2);
+  const searchTargets = [
+    ...meta.searchAliases,
+    ...Object.values(meta.labels).map((v) => v.toLowerCase()),
+  ];
+  return (
+    searchTargets.some((alias) => alias.includes(q) || q.includes(alias)) ||
+    (tokens.length > 0 &&
+      tokens.every(
+        (tok) =>
+          name.includes(tok) ||
+          tech.includes(tok) ||
+          searchTargets.some((alias) => alias.includes(tok))
+      ))
+  );
 }

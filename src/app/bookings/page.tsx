@@ -43,6 +43,7 @@ import {
   getCategoryLabel,
   inferProductCategory,
   inferShopType,
+  matchesProductSearch,
   PRODUCT_CATEGORY_META,
   type ProductCategoryId,
   type ShopTypeId,
@@ -331,9 +332,7 @@ export default function BookingsPage() {
     }
     setError(null);
     try {
-      const isShopOrProductCat = ["all", "agro", "nursery", "fertilizer", "seed", "pump"].includes(
-        selectedCat
-      );
+      const isShopOrProductCat = ["all", "agro", "nursery"].includes(selectedCat);
       const isMachineryOnlyCat = ["tractor", "drone", "harvester", "labor_team"].includes(
         selectedCat
       );
@@ -460,7 +459,7 @@ export default function BookingsPage() {
       const catParam = sp.get("cat");
       if (
         catParam &&
-        ["all", "fertilizer", "seed", "pump", "nursery", "agro", "tractor", "drone", "harvester", "labor_team"].includes(
+        ["all", "nursery", "agro", "tractor", "drone", "harvester", "labor_team"].includes(
           catParam
         )
       ) {
@@ -535,9 +534,6 @@ export default function BookingsPage() {
     if (selectedCat === "nursery") {
       const hasNurseryItem = prods.some((pr) => inferProductCategory(pr) === "nursery");
       if (resolvedShopType !== "nursery" && !hasNurseryItem) return false;
-    } else if (selectedCat === "seed" || selectedCat === "fertilizer" || selectedCat === "pump") {
-      const hasMatchingItem = prods.some((pr) => inferProductCategory(pr) === selectedCat);
-      if (!hasMatchingItem) return false;
     } else if (selectedCat === "agro") {
       if (resolvedShopType === "nursery") return false;
     }
@@ -547,36 +543,9 @@ export default function BookingsPage() {
       s.shop_name.toLowerCase().includes(qLower) ||
       s.owner_name.toLowerCase().includes(qLower) ||
       s.village.toLowerCase().includes(qLower) ||
-      prods.some(
-        (pr) =>
-          pr.name.toLowerCase().includes(qLower) ||
-          String(pr.technical_name || "").toLowerCase().includes(qLower)
-      )
+      prods.some((pr) => matchesProductSearch(pr, qLower))
     );
   });
-
-  const filteredMarketplaceProducts = filteredShops.flatMap((shop) =>
-    (Array.isArray(shop.products) ? shop.products : [])
-      .filter((prod) => {
-        if (!prod.in_stock || Number(prod.price || 0) <= 0) return false;
-        const cat = inferProductCategory(prod);
-        if (selectedCat === "seed" || selectedCat === "fertilizer" || selectedCat === "pump" || selectedCat === "nursery") {
-          if (cat !== selectedCat && !(selectedCat === "nursery" && inferShopType(shop) === "nursery")) {
-            return false;
-          }
-        }
-        if (qLower) {
-          const matchProd =
-            prod.name.toLowerCase().includes(qLower) ||
-            String(prod.technical_name || "").toLowerCase().includes(qLower) ||
-            shop.shop_name.toLowerCase().includes(qLower) ||
-            shop.village.toLowerCase().includes(qLower);
-          if (!matchProd) return false;
-        }
-        return true;
-      })
-      .map((prod) => ({ shop, prod, category: inferProductCategory(prod) }))
-  );
 
   const openBookingModal = (prov: ProviderRow) => {
     setBookName(farmerName || "");
@@ -1012,11 +981,7 @@ export default function BookingsPage() {
           });
 
         if (preparedProducts.length === 0) {
-          throw new Error(
-            isNursery
-              ? "रोपवाटिका लिस्ट करण्यासाठी किमान एक रोप / ट्रे किंमत (₹ > 0) सह जोडा."
-              : "दुकान लिस्ट करण्यासाठी किमान एक प्रोडक्ट किंमत (₹ > 0) सह जोडा."
-          );
+          throw new Error(isNursery ? t.nurseryMinItemErr : t.agroMinItemErr);
         }
 
         const res = await fetch("/api/shops", {
@@ -1413,21 +1378,32 @@ export default function BookingsPage() {
           </Link>
         )}
 
-        {/* Search + Filter */}
-        <div className="flex items-center gap-2 rounded-2xl bg-[#F5F7F5] px-3.5 py-2.5 dark:border dark:border-[#26382E] dark:bg-[#16221B]">
-          <Search className="h-4 w-4 text-gray-500" />
+        {/* Search + Filter (Premium iOS frosted container) */}
+        <div className="flex items-center gap-2.5 rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] px-3.5 py-2.5 shadow-sm dark:border-[#26382E] dark:bg-[#16221B]">
+          <Search className="h-4 w-4 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t.searchBookings}
-            className="w-full bg-transparent text-xs font-medium focus:outline-none"
+            className="w-full bg-transparent text-[15px] font-normal leading-[1.45] focus:outline-none"
           />
-          <label className="flex shrink-0 items-center gap-1 text-xs leading-[1.4] font-bold">
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              aria-label="Clear search"
+              className="rounded-full bg-white p-1 text-gray-500 shadow-sm hover:text-gray-800 dark:bg-[#0B120E] dark:text-gray-300"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <label className="flex shrink-0 items-center gap-1.5 rounded-xl bg-white px-2.5 py-1.5 text-xs font-semibold leading-[1.4] shadow-sm dark:bg-[#0B120E]">
             <input
               type="checkbox"
               checked={availableOnly}
               onChange={(e) => setAvailableOnly(e.target.checked)}
+              className="accent-[#1B5E20]"
             />
             {t.availableLabel}
           </label>
@@ -1475,88 +1451,23 @@ export default function BookingsPage() {
             {t.noDataYet}
           </div>
         ) : (
-          <div className="space-y-4">
-            {/* Buyer Direct Quantity-Wise Product Marketplace Strip (Fertilizers, Seeds, Pumps, Nursery, Medicines) */}
-            {filteredMarketplaceProducts.length > 0 && (
-              <div className="rounded-[22px] border border-[#CBE0C4] bg-[#F8FCF6] p-3.5 shadow-sm dark:border-[#26382E] dark:bg-[#131F18]">
-                <div className="mb-2.5 flex items-center justify-between gap-2">
-                  <div>
-                    <h2 className="ios-section-heading text-[#14532D] dark:text-[#8BC34A]">
-                      🛒 {selectedCat === "fertilizer"
-                        ? "🧪 खते (Fertilizers)"
-                        : selectedCat === "seed"
-                        ? "🌱 बियाणे (Seeds)"
-                        : selectedCat === "pump"
-                        ? "🎒 फवारणी पंप व अवजारे (Spray Pumps & Tools)"
-                        : selectedCat === "nursery"
-                        ? "🪴 रोपवाटिका / नर्सरी रोपे (Nursery Saplings)"
-                        : "खते, बियाणे, पंप, औषधे व रोपे (ऑनलाइन ऑर्डर)"}
-                    </h2>
-                    <p className="text-xs leading-[1.4] font-semibold text-gray-500 dark:text-gray-400">
-                      हव्या असलेल्या संख्येनुसार (Quantity) ऑर्डर करा — जवळच्या डिलिव्हरी पार्टनरमार्फत घरपोच डिलिव्हरी
-                    </p>
-                  </div>
-                  <span className="shrink-0 rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
-                    {filteredMarketplaceProducts.length} Items
+          <div className="space-y-3.5">
+            {/* Search Result Highlight Strip when searching for a product (e.g. pump, seeds, fertilizer, nursery) */}
+            {qLower && filteredShops.length > 0 && (
+              <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#CBE0C4] bg-[#F1F8E9] px-3.5 py-2.5 text-xs font-semibold leading-[1.4] text-[#14532D] dark:border-[#2E7D32]/50 dark:bg-[#132219] dark:text-[#A5D6A7]">
+                <span className="flex items-center gap-1.5 truncate">
+                  <Search className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">
+                    “{search.trim()}” — {t.matchedShopsBannerPrefix}
                   </span>
-                </div>
-
-                <div className="no-scrollbar flex gap-2.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:overflow-visible">
-                  {filteredMarketplaceProducts.slice(0, 12).map(({ shop, prod, category }) => (
-                    <div
-                      key={`${shop.id}:${prod.id}`}
-                      className="flex w-[225px] shrink-0 flex-col justify-between rounded-2xl border border-[#DCE8D8] bg-white p-2.5 text-xs shadow-sm dark:border-[#26382E] dark:bg-[#0B120E] sm:w-full"
-                    >
-                      <div className="flex items-start gap-2.5">
-                        {prod.photo ? (
-                          <img
-                            src={prod.photo}
-                            alt={prod.name}
-                            className="h-14 w-14 shrink-0 rounded-xl border border-[#DCE8D8] object-cover dark:border-[#26382E]"
-                          />
-                        ) : (
-                          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#E8F5E9] text-xl dark:bg-[#16221B]">
-                            {PRODUCT_CATEGORY_META[category]?.emoji || "📦"}
-                          </div>
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <span className="inline-block rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
-                            {getCategoryLabel(category, language)}
-                          </span>
-                          <p className="mt-1 line-clamp-1 font-extrabold text-[#142815] dark:text-[#F1F5F2]">
-                            {prod.name}
-                          </p>
-                          <p className="truncate text-xs leading-[1.4] text-gray-500">
-                            {shop.shop_name}
-                            {shop.distanceKm !== null ? ` • ${shop.distanceKm} km` : ""}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="mt-2.5 flex items-center justify-between border-t border-[#EDF3EA] pt-2 dark:border-[#26382E]">
-                        <div>
-                          <p className="text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
-                            ₹{prod.price}
-                          </p>
-                          <p className="text-xs leading-[1.4] font-semibold text-gray-500">
-                            / {prod.pack_size}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => openShopCheckoutModal(shop, { [prod.id]: 1 })}
-                          className="inline-flex items-center gap-1 rounded-xl bg-[#1B5E20] px-3 py-1.5 text-xs leading-[1.4] font-extrabold text-white shadow-sm transition hover:bg-[#14532D] dark:bg-[#8BC34A] dark:text-[#0B120E]"
-                        >
-                          <ShoppingBag className="h-3 w-3" />
-                          {t.orderOnlineBtn}
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                </span>
+                <span className="shrink-0 rounded-full bg-[#1B5E20] px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
+                  {filteredShops.length}
+                </span>
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
             {/* Machinery & Labor Providers */}
             {filteredProviders.map((prov) => (
               <div
@@ -1664,12 +1575,20 @@ export default function BookingsPage() {
               </div>
             ))}
 
-            {/* Registered Krushi Seva Kendra Shops */}
+            {/* Registered Krushi Seva Kendra Shops & Plant Nurseries */}
             {filteredShops.map((shop) => {
               const mapUrl = `https://www.google.com/maps/search/?api=1&query=${shop.lat},${shop.lng}`;
               const cleanWa = String(shop.whatsapp || shop.phone || "")
                 .replace(/\D/g, "")
                 .slice(-10);
+              const rawProducts = Array.isArray(shop.products) ? shop.products : [];
+              const displayProducts = qLower
+                ? [...rawProducts].sort((a, b) => {
+                    const am = matchesProductSearch(a, qLower) ? 1 : 0;
+                    const bm = matchesProductSearch(b, qLower) ? 1 : 0;
+                    return bm - am;
+                  })
+                : rawProducts;
               return (
                 <div
                   key={shop.id}
@@ -1692,7 +1611,7 @@ export default function BookingsPage() {
                       <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
                         <Store className="h-3 w-3" />
                         {inferShopType(shop) === "nursery"
-                          ? "🪴 रोपवाटिका / नर्सरी"
+                          ? t.nurseryOption
                           : t.agroShopOption}
                       </span>
                       {shop.verified && (
@@ -1703,47 +1622,63 @@ export default function BookingsPage() {
                       )}
                     </div>
                     <h3 className="ios-card-title mt-1.5">{shop.shop_name}</h3>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs font-normal leading-[1.4] text-gray-500">
                       {shop.owner_name} • {shop.village}
                       {shop.district ? `, ${shop.district}` : ""}
                     </p>
                     {shop.distanceKm !== null && (
-                      <p className="mt-1 inline-flex items-center gap-1 text-xs leading-[1.4] font-bold text-[#1B5E20] dark:text-[#8BC34A]">
+                      <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold leading-[1.4] text-[#1B5E20] dark:text-[#8BC34A]">
                         <MapPin className="h-3.5 w-3.5" />
                         {shop.distanceKm} km
                       </p>
                     )}
 
-                    {Array.isArray(shop.products) && shop.products.length > 0 && (
+                    {displayProducts.length > 0 && (
                       <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-                        {shop.products.slice(0, 6).map((prod) => (
-                          <button
-                            key={prod.id}
-                            type="button"
-                            onClick={() => openProductListModal(shop)}
-                            className="flex shrink-0 items-center gap-2 rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] p-1.5 pr-2.5 text-left transition hover:border-[#8BC34A] dark:border-[#26382E] dark:bg-[#0B120E]"
-                          >
-                            {prod.photo ? (
-                              <img
-                                src={prod.photo}
-                                alt={prod.name}
-                                className="h-9 w-9 shrink-0 rounded-lg object-cover"
-                              />
-                            ) : (
-                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#E8F5E9] text-[#1B5E20] dark:bg-[#16221B] dark:text-[#8BC34A]">
-                                <Package className="h-4 w-4" />
+                        {displayProducts.slice(0, 6).map((prod) => {
+                          const isMatch = Boolean(qLower && matchesProductSearch(prod, qLower));
+                          return (
+                            <button
+                              key={prod.id}
+                              type="button"
+                              onClick={() =>
+                                isMatch && prod.in_stock
+                                  ? openShopCheckoutModal(shop, { [prod.id]: 1 })
+                                  : openProductListModal(shop)
+                              }
+                              className={`flex shrink-0 items-center gap-2 rounded-xl border p-2 pr-2.5 text-left transition ${
+                                isMatch
+                                  ? "border-[#1B5E20] bg-[#E8F5E9] shadow-sm dark:border-[#8BC34A] dark:bg-[#102819]"
+                                  : "border-[#DCE8D8] bg-[#F5F7F5] hover:border-[#8BC34A] dark:border-[#26382E] dark:bg-[#0B120E]"
+                              }`}
+                            >
+                              {prod.photo ? (
+                                <img
+                                  src={prod.photo}
+                                  alt={prod.name}
+                                  className="h-10 w-10 shrink-0 rounded-lg object-cover"
+                                />
+                              ) : (
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#E8F5E9] text-[#1B5E20] dark:bg-[#16221B] dark:text-[#8BC34A]">
+                                  <Package className="h-4 w-4" />
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                {isMatch && (
+                                  <span className="mb-0.5 inline-block rounded-full bg-[#1B5E20] px-1.5 py-0.5 text-[10px] font-medium leading-[1.2] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
+                                    {t.matchedItemBadge}
+                                  </span>
+                                )}
+                                <p className="max-w-[136px] truncate text-xs font-semibold leading-[1.4] text-[#142815] dark:text-[#F1F5F2]">
+                                  {PRODUCT_CATEGORY_META[inferProductCategory(prod)]?.emoji || "📦"} {prod.name}
+                                </p>
+                                <p className="text-xs font-semibold leading-[1.4] text-[#1B5E20] dark:text-[#8BC34A]">
+                                  ₹{prod.price} / {prod.pack_size}
+                                </p>
                               </div>
-                            )}
-                            <div className="min-w-0">
-                              <p className="max-w-[120px] truncate text-xs leading-[1.4] font-extrabold text-[#142815] dark:text-[#F1F5F2]">
-                                {PRODUCT_CATEGORY_META[inferProductCategory(prod)]?.emoji || "📦"} {prod.name}
-                              </p>
-                              <p className="text-xs leading-[1.4] font-bold text-[#1B5E20] dark:text-[#8BC34A]">
-                                ₹{prod.price} / {prod.pack_size}
-                              </p>
-                            </div>
-                          </button>
-                        ))}
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
 
@@ -1801,9 +1736,9 @@ export default function BookingsPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-3.5 py-2.5 text-white dark:from-[#0F2A1B] dark:to-[#1F5638]">
                     <div>
                       <span className="text-xs leading-[1.4] text-[#DCEDC8]">
-                        {shop.products?.length || 0} Products
+                        {shop.products?.length || 0} {t.productsCountLabel}
                       </span>
-                      <p className="text-xs font-extrabold">{t.shopDeliveryTag || "Online Order"}</p>
+                      <p className="text-xs font-semibold leading-[1.4]">{t.shopDeliveryTag || "Online Order"}</p>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <button
@@ -1989,9 +1924,9 @@ export default function BookingsPage() {
           >
             <div className="flex items-start justify-between">
               <div>
-                <h3 className="text-base font-extrabold">
+                <h3 className="ios-card-title">
                   {pType === "nursery"
-                    ? "🪴 रोपवाटिका / नर्सरी नोंदणी (Ropvatika / Nursery)"
+                    ? t.nurseryRegisterTitle
                     : pType === "agro"
                     ? t.registerShopTitle
                     : t.listMachineBtn}
@@ -2037,7 +1972,7 @@ export default function BookingsPage() {
                 <option value="harvester">{t.harvesterOption}</option>
                 <option value="labor_team">{t.laborOption}</option>
                 <option value="agro">{t.agroShopOption}</option>
-                <option value="nursery">🪴 रोपवाटिका / नर्सरी (Ropvatika / Nursery)</option>
+                <option value="nursery">{t.nurseryOption}</option>
               </select>
 
               <input
@@ -2047,7 +1982,7 @@ export default function BookingsPage() {
                 onChange={(e) => setPName(e.target.value)}
                 placeholder={
                   pType === "nursery"
-                    ? "नर्सरी / रोपवाटिकेचे नाव (उदा. श्री गणेश हायटेक रोपवाटिका)"
+                    ? t.nurseryNamePlaceholder
                     : pType === "agro"
                     ? t.shopNameLabel
                     : pType === "tractor"
@@ -2124,8 +2059,8 @@ export default function BookingsPage() {
                     required
                     value={shopAddress}
                     onChange={(e) => setShopAddress(e.target.value)}
-                    placeholder={pType === "nursery" ? "नर्सरी पत्ता (Address)" : t.shopAddressLabel}
-                    className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                    placeholder={pType === "nursery" ? t.nurseryAddressPlaceholder : t.shopAddressLabel}
+                    className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-[15px] font-normal leading-[1.45] dark:border-[#26382E] dark:bg-[#0B120E]"
                   />
                   <input
                     type="text"
@@ -2134,10 +2069,10 @@ export default function BookingsPage() {
                     onChange={(e) => setShopLicense(e.target.value)}
                     placeholder={
                       pType === "nursery"
-                        ? "नर्सरी नोंदणी क्र. (ऐच्छिक / Optional)"
+                        ? t.nurseryLicenseOptionalPlaceholder
                         : t.licenseNoLabel
                     }
-                    className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                    className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-[15px] font-normal leading-[1.45] dark:border-[#26382E] dark:bg-[#0B120E]"
                   />
                 </>
               )}
@@ -2190,10 +2125,10 @@ export default function BookingsPage() {
               {pType === "agro" || pType === "nursery" ? (
                 <div className="rounded-2xl border border-[#A5D6A7] bg-[#F1F8E9] p-3 dark:border-[#26382E] dark:bg-[#0B120E]">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                    <p className="text-xs font-semibold leading-[1.4] text-[#1B5E20] dark:text-[#8BC34A]">
                       {pType === "nursery"
-                        ? "🪴 रोपवाटिकेतील रोपे / कलमे जोडा"
-                        : "🧪 बियाणे, खते, पंप व औषधे जोडा"}
+                        ? t.nurseryItemsHeading
+                        : t.agroItemsHeading}
                     </p>
                     <button
                       type="button"
@@ -2291,10 +2226,10 @@ export default function BookingsPage() {
                               }
                               className="w-full rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-xs leading-[1.4] font-bold dark:border-[#26382E] dark:bg-[#0B120E]"
                             >
-                              <option value="fertilizer">🧪 खते (Fertilizers)</option>
-                              <option value="seed">🌱 बियाणे (Seeds)</option>
-                              <option value="pump">🎒 फवारणी पंप / अवजारे (Spray Pump / Tool)</option>
-                              <option value="nursery">🪴 रोपवाटिका / नर्सरी रोपे (Nursery)</option>
+                              <option value="fertilizer">{t.itemCategoryFertilizerOnly}</option>
+                              <option value="seed">{t.itemCategorySeed}</option>
+                              <option value="pump">{t.itemCategoryPump}</option>
+                              <option value="nursery">{t.itemCategoryNursery}</option>
                               <option value="medicine">{t.itemCategoryMedicine}</option>
                               <option value="organic">{t.itemCategoryOrganic}</option>
                             </select>

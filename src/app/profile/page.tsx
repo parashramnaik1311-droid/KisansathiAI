@@ -49,7 +49,6 @@ export default function ProfilePage() {
     setAppMode,
     notificationPermission,
     requestNotificationPermission,
-    sendTestNotification,
     t,
   } = useKisan();
 
@@ -209,15 +208,10 @@ export default function ProfilePage() {
                   {t.allowBtnLabel}
                 </button>
               ) : notificationPermission === "granted" ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    void sendTestNotification();
-                  }}
-                  className="shrink-0 rounded-full border border-[#8BC34A] bg-[#F1F8E9] px-3 py-1 text-[10.5px] font-extrabold text-[#1B5E20] hover:bg-[#DCEDC8] dark:bg-[#102016] dark:text-[#A5D6A7]"
-                >
-                  {t.testAlertBtnLabel}
-                </button>
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-extrabold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                  <Check className="h-3 w-3" />
+                  ON
+                </span>
               ) : null}
             </div>
           )}

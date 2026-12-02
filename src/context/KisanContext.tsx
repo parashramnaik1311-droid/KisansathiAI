@@ -118,7 +118,6 @@ interface KisanContextValue {
   refreshSellerStatus: (autoSwitchToSeller?: boolean) => Promise<boolean>;
   notificationPermission: NotificationPermission | "unsupported";
   requestNotificationPermission: () => Promise<NotificationPermission | "unsupported">;
-  sendTestNotification: () => Promise<boolean>;
   triggerNotificationSync: () => Promise<void>;
   liveNotifications: LiveNotificationItem[];
   unreadNotificationCount: number;
@@ -1088,20 +1087,6 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
     await syncLiveEvents(isSellerRef.current, token);
   }, [syncLiveEvents]);
 
-  const sendTestNotification = useCallback(async (): Promise<boolean> => {
-    const title = "MeKisan OS Live Alert ✓";
-    const body = "बुकिंग, ऑर्डर आणि चौकशी अलर्ट अ‍ॅक्टिव्ह आहेत.";
-    const href = isSellerRef.current ? "/seller" : "/bookings";
-    setToastAlert({
-      id: `test-${Date.now()}`,
-      title,
-      body,
-      href,
-    });
-    playAlertTone();
-    return fireBrowserNotification(title, body, href, `test-${Date.now()}`);
-  }, [fireBrowserNotification, playAlertTone]);
-
   const requestNotificationPermission = useCallback(async (): Promise<
     NotificationPermission | "unsupported"
   > => {
@@ -1304,7 +1289,6 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
         refreshSellerStatus,
         notificationPermission,
         requestNotificationPermission,
-        sendTestNotification,
         triggerNotificationSync,
         liveNotifications,
         unreadNotificationCount,

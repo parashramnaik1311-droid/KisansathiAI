@@ -32,7 +32,6 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
     language,
     notificationPermission,
     requestNotificationPermission,
-    sendTestNotification,
     triggerNotificationSync,
     liveNotifications,
     markAllNotificationsRead,
@@ -143,21 +142,10 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
               </div>
             </div>
             {notificationPermission === "granted" ? (
-              <div className="flex shrink-0 items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    void sendTestNotification();
-                  }}
-                  className="rounded-full border border-[#8BC34A] bg-white px-2.5 py-1 text-[10px] font-extrabold text-[#1B5E20] hover:bg-[#E8F5E9] dark:bg-[#16241C] dark:text-[#A5D6A7]"
-                >
-                  Test
-                </button>
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-extrabold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                  <CheckCircle2 className="h-3 w-3" />
-                  ON
-                </span>
-              </div>
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-extrabold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                <CheckCircle2 className="h-3 w-3" />
+                ON
+              </span>
             ) : notificationPermission === "default" ? (
               <button
                 type="button"

@@ -1173,7 +1173,14 @@ export default function DiseaseScanner() {
             </div>
           )}
 
-          {/* Dual Treatments */}
+          {/* Dual Treatments (only when disease needs treatment) */}
+          {!result.isHealthy &&
+            !(
+              (result.scannedPart === "fruit" || result.cropCategory === "fruit") &&
+              (result.ripenessStatus === "well_ripened" || result.ripenessStatus === "overripe") &&
+              result.severity === "Low"
+            ) &&
+            ((result.organicRemedies?.length || 0) > 0 || (result.chemicalRemedies?.length || 0) > 0) && (
           <div className="space-y-3 rounded-[22px] border border-[#A5D6A7] bg-white p-4 shadow-card dark:border-[#26382E] dark:bg-[#16221B]">
             <h3 className="ios-card-title text-[#1B5E20] dark:text-[#8BC34A]">
               {t.sectionTreatmentPlan}
@@ -1227,6 +1234,7 @@ export default function DiseaseScanner() {
               </div>
             ))}
           </div>
+          )}
 
           {/* Spraying Protocol */}
           {result.sprayingProtocol?.length > 0 && (
@@ -1265,12 +1273,19 @@ export default function DiseaseScanner() {
             </p>
           </div>
 
-          {/* Medicine Order & Nearby Krushi Seva Kendra */}
-          <MedicineAndShopsSection
-            diagnosisResult={result.medicineReport}
-            language={language}
-            t={t}
-          />
+          {/* Medicine Order & Nearby Krushi Seva Kendra (only when a disease is found; skipped for healthy/ripened fruits) */}
+          {!result.isHealthy &&
+            !(
+              (result.scannedPart === "fruit" || result.cropCategory === "fruit") &&
+              (result.ripenessStatus === "well_ripened" || result.ripenessStatus === "overripe") &&
+              result.severity === "Low"
+            ) && (
+            <MedicineAndShopsSection
+              diagnosisResult={result.medicineReport}
+              language={language}
+              t={t}
+            />
+          )}
 
           {/* WhatsApp Share & Scan Another */}
           <div className="space-y-2.5 pt-1">

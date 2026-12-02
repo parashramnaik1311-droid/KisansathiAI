@@ -428,13 +428,6 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setDashboardOpen((v) => !v)}
-            className="rounded-full border border-[#8BC34A] px-2.5 py-1 text-xs font-semibold leading-[1.35] text-[#1B5E20] dark:border-[#26382E] dark:text-[#8BC34A]"
-          >
-            {t.shopDashboardTab}
-          </button>
         </div>
 
         {orderToast && (
@@ -632,26 +625,9 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
               </h3>
               <p className="text-xs leading-[1.4] text-gray-500">
                 {t.rangeWiseOrderNote}
-                {shopsSource
-                  ? ` • ${shopsSource}${
-                      shopsUpdated ? ` (${new Date(shopsUpdated).toLocaleTimeString()})` : ""
-                    }`
-                  : ""}
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setNewShopLat(location?.lat ? String(location.lat) : "");
-              setNewShopLng(location?.lon ? String(location.lon) : "");
-              setRegisterOpen(true);
-            }}
-            className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2.5 py-1.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            {t.addShopBtn}
-          </button>
         </div>
 
         {shopToast && (
@@ -722,25 +698,12 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
                         <BadgeCheck className="h-3 w-3" />
                         {t.verifiedBadge}
                       </span>
-                    ) : (
+                    ) : shop.isOsmUnverified ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 font-bold text-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
-                        {shop.isOsmUnverified ? t.unverifiedOsmBadge : shop.listingNote}
+                        {t.unverifiedOsmBadge}
                       </span>
-                    )}
+                    ) : null}
                   </div>
-
-                  {Array.isArray(shop.products) && shop.products.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {shop.products.slice(0, 6).map((prod) => (
-                        <span
-                          key={prod.id}
-                          className="rounded-lg border border-[#DCE8D8] bg-white px-2 py-0.5 text-xs leading-[1.4] font-bold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
-                        >
-                          {PRODUCT_CATEGORY_META[inferProductCategory(prod)]?.emoji || "📦"} {prod.name} • ₹{prod.price}/{prod.pack_size}
-                        </span>
-                      ))}
-                    </div>
-                  )}
 
                   <div className="mt-2.5 flex flex-wrap gap-2">
                     {shop.phone && (

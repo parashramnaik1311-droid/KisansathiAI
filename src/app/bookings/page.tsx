@@ -28,6 +28,8 @@ import {
   QrCode,
   Banknote,
   Package,
+  Star,
+  ChevronRight,
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import CheckoutBillSummaryCard from "@/components/CheckoutBillSummaryCard";
@@ -65,6 +67,8 @@ interface ProviderRow {
   rate_unit: "per_day" | "per_acre" | "per_hour" | "per_person";
   available: boolean;
   verified: boolean;
+  avgRating?: number | null;
+  reviewCount?: number;
   photos?: string[];
 }
 
@@ -87,7 +91,9 @@ interface AgroShopRow {
   owner_name: string;
   phone: string;
   whatsapp?: string;
+  address?: string;
   village: string;
+  taluka?: string;
   district: string;
   lat: number;
   lng: number;
@@ -95,6 +101,8 @@ interface AgroShopRow {
   verified: boolean;
   isOsmUnverified?: boolean;
   listingNote?: string;
+  avgRating?: number | null;
+  reviewCount?: number;
   products: ShopProductRow[];
   photos?: string[];
 }
@@ -266,6 +274,14 @@ export default function BookingsPage() {
   const [upiQrDataUrl, setUpiQrDataUrl] = useState<string>("");
   const [catalogModalShop, setCatalogModalShop] = useState<AgroShopRow | null>(null);
   const [shopCatalogLoading, setShopCatalogLoading] = useState(false);
+
+  // Market Card Full Detail View (Unified for Shops, Nurseries, Tractors, Drones, Harvesters, Labor)
+  const [detailTarget, setDetailTarget] = useState<
+    | { kind: "shop"; shop: AgroShopRow }
+    | { kind: "provider"; provider: ProviderRow }
+    | null
+  >(null);
+  const [serviceDetailProvider, setServiceDetailProvider] = useState<ProviderRow | null>(null);
 
   // Unified Add Modal: Tractor / Drone / Harvester / Labor Crew / Krushi Seva Kendra
   const [listModalOpen, setListModalOpen] = useState(false);
@@ -628,6 +644,7 @@ export default function BookingsPage() {
         );
       } catch {}
       setEnquiryTarget(null);
+      setDetailTarget(null);
       setConfirmedEnquiry(json.enquiry);
       void triggerNotificationSync();
     } catch (err) {
@@ -834,6 +851,7 @@ export default function BookingsPage() {
         return next;
       });
       setOrderShop(null);
+      setDetailTarget(null);
       setCheckoutStep("details");
       setUpiQrDataUrl("");
       setConfirmedOrder(json.order);
@@ -928,6 +946,7 @@ export default function BookingsPage() {
         return next;
       });
       setModalProvider(null);
+      setDetailTarget(null);
       setConfirmedBooking(json.booking);
       void triggerNotificationSync();
     } catch (err) {
@@ -1353,30 +1372,7 @@ export default function BookingsPage() {
           </div>
         )}
 
-        {/* My Orders Link Banner (Full Order Tracking & Cancellation moved to /orders) */}
-        {myOrders.length > 0 && (
-          <Link
-            href="/orders"
-            className="flex items-center justify-between gap-3 rounded-[22px] border border-[#A5D6A7] bg-[#E8F5E9]/85 p-3.5 text-xs shadow-sm transition hover:bg-[#E8F5E9] dark:border-[#2E7D32]/50 dark:bg-[#16221B]"
-          >
-            <div className="flex min-w-0 items-center gap-2.5">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
-                <Package className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="truncate font-extrabold text-[#14532D] dark:text-[#A5D6A7]">
-                  {t.medOrdersHeading} ({myOrders.length}) — {t.myOrdersLabel}
-                </p>
-                <p className="truncate text-xs leading-[1.4] font-semibold text-gray-600 dark:text-gray-300">
-                  {t.latestOrderPrefix}: {myOrders[0].order_code} • ₹{myOrders[0].total_amount} • {t.liveTrackOrdersBanner}
-                </p>
-              </div>
-            </div>
-            <span className="shrink-0 rounded-xl bg-[#1B5E20] px-3 py-1.5 text-xs leading-[1.4] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
-              {t.viewOrdersBtn}
-            </span>
-          </Link>
-        )}
+        {/* Search & Category Pills */}
 
         {/* Search + Filter (Premium iOS frosted container) */}
         <div className="flex items-center gap-2.5 rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] px-3.5 py-2.5 shadow-sm dark:border-[#26382E] dark:bg-[#16221B]">
@@ -1467,297 +1463,188 @@ export default function BookingsPage() {
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {/* Machinery & Labor Providers */}
-            {filteredProviders.map((prov) => (
-              <div
-                key={prov.id}
-                className="overflow-hidden rounded-[22px] border border-[#DCE8D8] bg-gradient-to-br from-white via-[#F7FCF7] to-[#EAF5EB] shadow-card dark:border-[#26382E] dark:from-[#16241C] dark:to-[#101A14]"
-              >
-                {Array.isArray(prov.photos) && prov.photos.length > 0 && (
-                  <div className="no-scrollbar flex gap-1.5 overflow-x-auto bg-[#E8F5E9]/60 p-2 dark:bg-[#0B120E]">
-                    {prov.photos.map((url, idx) => (
-                      <img
-                        key={idx}
-                        src={url}
-                        alt={`${prov.name} ${idx + 1}`}
-                        className="h-28 w-40 shrink-0 rounded-xl object-cover"
-                      />
-                    ))}
-                  </div>
-                )}
-                <div className="p-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
-                      {formatTypeLabel(prov.type)}
-                    </span>
-                    {prov.verified && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
-                        <BadgeCheck className="h-3 w-3" />
-                        {t.verifiedBadge}
-                      </span>
-                    )}
-                  </div>
-                  <h3 className="ios-card-title mt-1.5">{prov.name}</h3>
-                  <p className="text-xs text-gray-500">
-                    {prov.owner_name} • {prov.village}
-                    {prov.district ? `, ${prov.district}` : ""}
-                  </p>
-                  <div className="mt-2 flex items-center gap-3 text-xs leading-[1.4] font-bold">
-                    {prov.distanceKm !== null && (
-                      <span className="inline-flex items-center gap-1 text-[#1B5E20] dark:text-[#8BC34A]">
-                        <MapPin className="h-3.5 w-3.5" />
-                        {prov.distanceKm} km
-                      </span>
-                    )}
-                    <a
-                      href={`tel:+91${prov.phone}`}
-                      className="inline-flex items-center gap-1 text-[#2E7D32] dark:text-[#8BC34A]"
-                    >
-                      <Phone className="h-3.5 w-3.5" />
-                      {prov.phone}
-                    </a>
-                  </div>
-
-                  {/* Buyer quick contact: Enquiry + WhatsApp + Call */}
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        openEnquiryModal({
-                          type: "provider",
-                          id: prov.id,
-                          name: prov.name,
-                          phone: prov.phone,
-                          village: prov.village,
-                        })
-                      }
-                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#2E7D32] bg-white py-1.5 text-xs leading-[1.4] font-extrabold text-[#1B5E20] transition hover:bg-[#E8F5E9] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
-                    >
-                      <MessageSquare className="h-3.5 w-3.5" />
-                      {t.sendEnquiryBtn}
-                    </button>
-                    <a
-                      href={`https://wa.me/91${prov.phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(
-                        `नमस्कार ${prov.owner_name}, MeKisan OS वरून "${prov.name}" (₹${prov.rate}/${formatRateUnit(prov.rate_unit)}) बद्दल माहिती हवी आहे.`
-                      )}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#25D366] py-1.5 text-xs leading-[1.4] font-extrabold text-white"
-                    >
-                      <MessageCircle className="h-3.5 w-3.5" />
-                      WhatsApp
-                    </a>
-                    <a
-                      href={`tel:+91${prov.phone.replace(/\D/g, "").slice(-10)}`}
-                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-2.5 py-1.5 text-xs leading-[1.4] font-extrabold text-[#142815] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#F1F5F2]"
-                    >
-                      <Phone className="h-3.5 w-3.5" />
-                      {t.callNowBtn}
-                    </a>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-4 py-2.5 text-white dark:from-[#0F2A1B] dark:to-[#1F5638]">
-                  <div>
-                    <span className="text-xs leading-[1.4] text-[#DCEDC8]">{t.rateLabel}</span>
-                    <p className="text-sm font-extrabold">
-                      ₹{prov.rate} / {formatRateUnit(prov.rate_unit)}
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => openBookingModal(prov)}
-                    className="rounded-full bg-white px-4 py-1.5 text-xs font-extrabold text-[#114C22] shadow-sm transition hover:bg-[#E8F5E9]"
-                  >
-                    {t.bookNow}
-                  </button>
-                </div>
-              </div>
-            ))}
-
-            {/* Registered Krushi Seva Kendra Shops & Plant Nurseries */}
-            {filteredShops.map((shop) => {
-              const mapUrl = `https://www.google.com/maps/search/?api=1&query=${shop.lat},${shop.lng}`;
-              const cleanWa = String(shop.whatsapp || shop.phone || "")
-                .replace(/\D/g, "")
-                .slice(-10);
-              const rawProducts = Array.isArray(shop.products) ? shop.products : [];
-              const displayProducts = qLower
-                ? [...rawProducts].sort((a, b) => {
-                    const am = matchesProductSearch(a, qLower) ? 1 : 0;
-                    const bm = matchesProductSearch(b, qLower) ? 1 : 0;
-                    return bm - am;
-                  })
-                : rawProducts;
+            {filteredProviders.map((prov) => {
+              const firstPhoto = Array.isArray(prov.photos) && prov.photos.length > 0 ? prov.photos[0] : null;
               return (
                 <div
-                  key={shop.id}
-                  className="flex flex-col justify-between overflow-hidden rounded-[22px] border border-[#DCE8D8] bg-gradient-to-br from-white via-[#F7FCF7] to-[#EAF5EB] shadow-card dark:border-[#26382E] dark:from-[#16241C] dark:to-[#101A14]"
+                  key={prov.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setDetailTarget({ kind: "provider", provider: prov })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setDetailTarget({ kind: "provider", provider: prov });
+                    }
+                  }}
+                  className="group flex cursor-pointer flex-col justify-between overflow-hidden rounded-[22px] border border-[#DCE8D8] bg-gradient-to-br from-white via-[#F9FDF9] to-[#EDF7EE] text-left shadow-card transition hover:border-[#8BC34A] hover:shadow-md active:scale-[0.99] dark:border-[#26382E] dark:from-[#16241C] dark:to-[#101A14]"
                 >
-                  {Array.isArray(shop.photos) && shop.photos.length > 0 && (
-                    <div className="no-scrollbar flex gap-1.5 overflow-x-auto bg-[#E8F5E9]/60 p-2 dark:bg-[#0B120E]">
-                      {shop.photos.map((url, idx) => (
+                  <div>
+                    <div className="relative h-40 w-full overflow-hidden bg-[#E8F5E9] dark:bg-[#0B120E]">
+                      {firstPhoto ? (
                         <img
-                          key={idx}
-                          src={url}
-                          alt={`${shop.shop_name} ${idx + 1}`}
-                          className="h-28 w-40 shrink-0 rounded-xl object-cover"
+                          src={firstPhoto}
+                          alt={prov.name}
+                          className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
                         />
-                      ))}
-                    </div>
-                  )}
-                  <div className="p-3.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
-                        <Store className="h-3 w-3" />
-                        {inferShopType(shop) === "nursery"
-                          ? t.nurseryOption
-                          : t.agroShopOption}
-                      </span>
-                      {shop.verified && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
-                          <BadgeCheck className="h-3 w-3" />
-                          {t.verifiedBadge}
+                      ) : (
+                        <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-[#E8F5E9] to-[#DCEFD9] text-[#1B5E20]/75 dark:from-[#132419] dark:to-[#0C1710] dark:text-[#8BC34A]/75">
+                          <Truck className="h-9 w-9" />
+                          <span className="text-xs font-medium leading-[1.4]">
+                            {formatTypeLabel(prov.type)}
+                          </span>
+                        </div>
+                      )}
+                      {Array.isArray(prov.photos) && prov.photos.length > 1 && (
+                        <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] text-white backdrop-blur-sm">
+                          <Camera className="h-3 w-3" />
+                          {prov.photos.length}
                         </span>
                       )}
                     </div>
-                    <h3 className="ios-card-title mt-1.5">{shop.shop_name}</h3>
-                    <p className="text-xs font-normal leading-[1.4] text-gray-500">
-                      {shop.owner_name} • {shop.village}
-                      {shop.district ? `, ${shop.district}` : ""}
-                    </p>
-                    {shop.distanceKm !== null && (
-                      <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold leading-[1.4] text-[#1B5E20] dark:text-[#8BC34A]">
-                        <MapPin className="h-3.5 w-3.5" />
-                        {shop.distanceKm} km
-                      </p>
-                    )}
 
-                    {displayProducts.length > 0 && (
-                      <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-                        {displayProducts.slice(0, 6).map((prod) => {
-                          const isMatch = Boolean(qLower && matchesProductSearch(prod, qLower));
-                          return (
-                            <button
-                              key={prod.id}
-                              type="button"
-                              onClick={() =>
-                                isMatch && prod.in_stock
-                                  ? openShopCheckoutModal(shop, { [prod.id]: 1 })
-                                  : openProductListModal(shop)
-                              }
-                              className={`flex shrink-0 items-center gap-2 rounded-xl border p-2 pr-2.5 text-left transition ${
-                                isMatch
-                                  ? "border-[#1B5E20] bg-[#E8F5E9] shadow-sm dark:border-[#8BC34A] dark:bg-[#102819]"
-                                  : "border-[#DCE8D8] bg-[#F5F7F5] hover:border-[#8BC34A] dark:border-[#26382E] dark:bg-[#0B120E]"
-                              }`}
-                            >
-                              {prod.photo ? (
-                                <img
-                                  src={prod.photo}
-                                  alt={prod.name}
-                                  className="h-10 w-10 shrink-0 rounded-lg object-cover"
-                                />
-                              ) : (
-                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#E8F5E9] text-[#1B5E20] dark:bg-[#16221B] dark:text-[#8BC34A]">
-                                  <Package className="h-4 w-4" />
-                                </div>
-                              )}
-                              <div className="min-w-0">
-                                {isMatch && (
-                                  <span className="mb-0.5 inline-block rounded-full bg-[#1B5E20] px-1.5 py-0.5 text-[10px] font-medium leading-[1.2] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
-                                    {t.matchedItemBadge}
-                                  </span>
-                                )}
-                                <p className="max-w-[136px] truncate text-xs font-semibold leading-[1.4] text-[#142815] dark:text-[#F1F5F2]">
-                                  {PRODUCT_CATEGORY_META[inferProductCategory(prod)]?.emoji || "📦"} {prod.name}
-                                </p>
-                                <p className="text-xs font-semibold leading-[1.4] text-[#1B5E20] dark:text-[#8BC34A]">
-                                  ₹{prod.price} / {prod.pack_size}
-                                </p>
-                              </div>
-                            </button>
-                          );
-                        })}
+                    <div className="p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                          {formatTypeLabel(prov.type)}
+                        </span>
+                        {prov.verified && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                            <BadgeCheck className="h-3 w-3" />
+                            {t.verifiedBadge}
+                          </span>
+                        )}
                       </div>
-                    )}
 
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          openEnquiryModal({
-                            type: "shop",
-                            id: shop.id,
-                            name: shop.shop_name,
-                            phone: shop.phone,
-                            whatsapp: shop.whatsapp,
-                            village: shop.village,
-                          })
-                        }
-                        className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#2E7D32] bg-white py-1.5 text-xs leading-[1.4] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
-                      >
-                        <MessageSquare className="h-3.5 w-3.5" />
-                        {t.sendEnquiryBtn}
-                      </button>
-                      {cleanWa && (
-                        <a
-                          href={`https://wa.me/91${cleanWa}?text=${encodeURIComponent(
-                            `नमस्कार ${shop.owner_name}, MeKisan OS वरून "${shop.shop_name}" मधून औषधे/बियाणे बद्दल चौकशी करायची आहे.`
-                          )}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#25D366] py-1.5 text-xs leading-[1.4] font-extrabold text-white"
-                        >
-                          <MessageCircle className="h-3.5 w-3.5" />
-                          WhatsApp
-                        </a>
+                      <div className="mt-2 flex items-start justify-between gap-2.5">
+                        <h3 className="ios-card-title min-w-0 flex-1 line-clamp-2 text-[#142815] dark:text-[#F1F5F2]">
+                          {prov.name}
+                        </h3>
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#FFF8E1] px-2.5 py-0.5 text-xs font-bold leading-[1.3] text-[#8D5B00] dark:bg-[#2E2510] dark:text-[#FFD54F]">
+                          <Star className="h-3 w-3 fill-current" />
+                          {prov.avgRating && prov.avgRating > 0
+                            ? prov.avgRating.toFixed(1)
+                            : t.newShopRating}
+                        </span>
+                      </div>
+
+                      <p className="mt-1 text-xs font-normal leading-[1.4] text-gray-600 dark:text-gray-300">
+                        {prov.owner_name} • {prov.village}
+                        {prov.district ? `, ${prov.district}` : ""}
+                      </p>
+
+                      {prov.distanceKm !== null && (
+                        <p className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold leading-[1.4] text-[#1B5E20] dark:text-[#8BC34A]">
+                          <MapPin className="h-3.5 w-3.5" />
+                          {prov.distanceKm} km
+                        </p>
                       )}
-                      {shop.phone && (
-                        <a
-                          href={`tel:+91${shop.phone.replace(/\D/g, "").slice(-10)}`}
-                          className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-2.5 py-1.5 text-xs leading-[1.4] font-extrabold dark:border-[#26382E] dark:bg-[#0B120E]"
-                        >
-                          <Phone className="h-3.5 w-3.5" />
-                          {t.callNowBtn}
-                        </a>
-                      )}
-                      <a
-                        href={mapUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#F5F7F5] px-2.5 py-1.5 text-xs leading-[1.4] font-extrabold dark:bg-[#0B120E]"
-                      >
-                        <MapPin className="h-3.5 w-3.5" />
-                      </a>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-3.5 py-2.5 text-white dark:from-[#0F2A1B] dark:to-[#1F5638]">
-                    <div>
-                      <span className="text-xs leading-[1.4] text-[#DCEDC8]">
-                        {shop.products?.length || 0} {t.productsCountLabel}
-                      </span>
-                      <p className="text-xs font-semibold leading-[1.4]">{t.shopDeliveryTag || "Online Order"}</p>
+                  <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-4 py-2.5 text-white dark:from-[#0F2A1B] dark:to-[#1F5638]">
+                    <span className="text-xs font-semibold leading-[1.4] text-[#DCEDC8]">
+                      ₹{prov.rate} / {formatRateUnit(prov.rate_unit)}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-xs font-bold leading-[1.4] text-white">
+                      {t.tapCardDetailsHint}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Registered Krushi Seva Kendra Shops & Plant Nurseries */}
+            {filteredShops.map((shop) => {
+              const firstPhoto = Array.isArray(shop.photos) && shop.photos.length > 0 ? shop.photos[0] : null;
+              const isNursery = inferShopType(shop) === "nursery";
+              return (
+                <div
+                  key={shop.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setDetailTarget({ kind: "shop", shop })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setDetailTarget({ kind: "shop", shop });
+                    }
+                  }}
+                  className="group flex cursor-pointer flex-col justify-between overflow-hidden rounded-[22px] border border-[#DCE8D8] bg-gradient-to-br from-white via-[#F9FDF9] to-[#EDF7EE] text-left shadow-card transition hover:border-[#8BC34A] hover:shadow-md active:scale-[0.99] dark:border-[#26382E] dark:from-[#16241C] dark:to-[#101A14]"
+                >
+                  <div>
+                    <div className="relative h-40 w-full overflow-hidden bg-[#E8F5E9] dark:bg-[#0B120E]">
+                      {firstPhoto ? (
+                        <img
+                          src={firstPhoto}
+                          alt={shop.shop_name}
+                          className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-[#E8F5E9] to-[#DCEFD9] text-[#1B5E20]/75 dark:from-[#132419] dark:to-[#0C1710] dark:text-[#8BC34A]/75">
+                          <Store className="h-9 w-9" />
+                          <span className="text-xs font-medium leading-[1.4]">
+                            {isNursery ? t.nurseryOption : t.agroShopOption}
+                          </span>
+                        </div>
+                      )}
+                      {Array.isArray(shop.photos) && shop.photos.length > 1 && (
+                        <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] text-white backdrop-blur-sm">
+                          <Camera className="h-3 w-3" />
+                          {shop.photos.length}
+                        </span>
+                      )}
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => openProductListModal(shop)}
-                        className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold leading-[1.35] text-white backdrop-blur-sm transition hover:bg-white/25"
-                      >
-                        <Package className="h-3.5 w-3.5 text-[#FDD835]" />
-                        {t.productListBtn}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openShopCheckoutModal(shop)}
-                        className="inline-flex items-center gap-1 rounded-full bg-white px-3.5 py-1.5 text-xs font-extrabold text-[#114C22] shadow-sm transition hover:bg-[#E8F5E9]"
-                      >
-                        <ShoppingBag className="h-3.5 w-3.5" />
-                        {t.orderOnlineBtn}
-                      </button>
+
+                    <div className="p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                          <Store className="h-3 w-3" />
+                          {isNursery ? t.nurseryOption : t.agroShopOption}
+                        </span>
+                        {shop.verified && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                            <BadgeCheck className="h-3 w-3" />
+                            {t.verifiedBadge}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="mt-2 flex items-start justify-between gap-2.5">
+                        <h3 className="ios-card-title min-w-0 flex-1 line-clamp-2 text-[#142815] dark:text-[#F1F5F2]">
+                          {shop.shop_name}
+                        </h3>
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#FFF8E1] px-2.5 py-0.5 text-xs font-bold leading-[1.3] text-[#8D5B00] dark:bg-[#2E2510] dark:text-[#FFD54F]">
+                          <Star className="h-3 w-3 fill-current" />
+                          {shop.avgRating && shop.avgRating > 0
+                            ? shop.avgRating.toFixed(1)
+                            : t.newShopRating}
+                        </span>
+                      </div>
+
+                      <p className="mt-1 text-xs font-normal leading-[1.4] text-gray-600 dark:text-gray-300">
+                        {shop.owner_name} • {shop.village}
+                        {shop.district ? `, ${shop.district}` : ""}
+                      </p>
+
+                      {shop.distanceKm !== null && (
+                        <p className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold leading-[1.4] text-[#1B5E20] dark:text-[#8BC34A]">
+                          <MapPin className="h-3.5 w-3.5" />
+                          {shop.distanceKm} km
+                        </p>
+                      )}
                     </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-4 py-2.5 text-white dark:from-[#0F2A1B] dark:to-[#1F5638]">
+                    <span className="text-xs font-semibold leading-[1.4] text-[#DCEDC8]">
+                      {shop.products?.length || 0} {t.productsCountLabel}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-xs font-bold leading-[1.4] text-white">
+                      {t.tapCardDetailsHint}
+                    </span>
                   </div>
                 </div>
               );
@@ -1767,6 +1654,377 @@ export default function BookingsPage() {
           </div>
         )}
       </div>
+
+      {/* UNIFIED MARKET CARD FULL DETAIL VIEW MODAL */}
+      {detailTarget && (() => {
+        const activeShop =
+          detailTarget.kind === "shop"
+            ? shops.find((s) => s.id === detailTarget.shop.id) || detailTarget.shop
+            : null;
+        const activeProvider =
+          detailTarget.kind === "provider"
+            ? providers.find((p) => p.id === detailTarget.provider.id) || detailTarget.provider
+            : null;
+        const isShop = Boolean(activeShop);
+        const photos = isShop
+          ? Array.isArray(activeShop?.photos)
+            ? activeShop.photos
+            : []
+          : Array.isArray(activeProvider?.photos)
+          ? activeProvider.photos
+          : [];
+        const businessName = isShop ? activeShop!.shop_name : activeProvider!.name;
+        const ownerName = isShop ? activeShop!.owner_name : activeProvider!.owner_name;
+        const rawPhone = isShop ? activeShop!.phone : activeProvider!.phone;
+        const cleanPhone = String(rawPhone || "").replace(/\D/g, "").slice(-10);
+        const cleanWa = String((isShop ? activeShop!.whatsapp : "") || rawPhone || "")
+          .replace(/\D/g, "")
+          .slice(-10);
+        const avgRating = isShop ? activeShop!.avgRating : activeProvider!.avgRating;
+        const reviewCount = isShop ? activeShop!.reviewCount : activeProvider!.reviewCount;
+        const distanceKm = isShop ? activeShop!.distanceKm : activeProvider!.distanceKm;
+        const lat = isShop ? activeShop!.lat : activeProvider!.lat;
+        const lng = isShop ? activeShop!.lng : activeProvider!.lng;
+        const badgeLabel = isShop
+          ? inferShopType(activeShop!) === "nursery"
+            ? t.nurseryOption
+            : t.agroShopOption
+          : formatTypeLabel(activeProvider!.type);
+        const isVerified = isShop ? activeShop!.verified : activeProvider!.verified;
+
+        const rawAddressParts = isShop
+          ? [activeShop!.address, activeShop!.village, activeShop!.taluka, activeShop!.district]
+          : [activeProvider!.village, activeProvider!.district];
+        const dedupedParts: string[] = [];
+        const seenParts = new Set<string>();
+        for (const part of rawAddressParts) {
+          const clean = String(part || "").trim();
+          if (!clean) continue;
+          const lower = clean.toLowerCase();
+          if (seenParts.has(lower)) continue;
+          seenParts.add(lower);
+          dedupedParts.push(clean);
+        }
+        const fullAddress = dedupedParts.join(", ");
+
+        return (
+          <div
+            onClick={() => setDetailTarget(null)}
+            className="fixed inset-0 z-[45] flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center sm:p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-white text-[#142815] shadow-2xl dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] sm:rounded-[28px]"
+            >
+              {/* 1. Shop / Business Photo */}
+              <div className="relative w-full bg-[#E8F5E9] dark:bg-[#0B120E]">
+                {photos.length === 1 ? (
+                  <img
+                    src={photos[0]}
+                    alt={businessName}
+                    className="h-56 w-full object-cover sm:h-64"
+                  />
+                ) : photos.length > 1 ? (
+                  <div className="no-scrollbar flex gap-2 overflow-x-auto p-3">
+                    {photos.map((url, idx) => (
+                      <img
+                        key={idx}
+                        src={url}
+                        alt={`${businessName} ${idx + 1}`}
+                        className="h-52 w-[82%] shrink-0 rounded-2xl object-cover sm:h-56"
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex h-44 w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#E8F5E9] to-[#D4ECD1] text-[#1B5E20]/80 dark:from-[#132419] dark:to-[#0C1710] dark:text-[#8BC34A]/80">
+                    {isShop ? <Store className="h-12 w-12" /> : <Truck className="h-12 w-12" />}
+                    <span className="text-xs font-medium leading-[1.4]">{badgeLabel}</span>
+                  </div>
+                )}
+
+                <div className="absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-medium leading-[1.2] text-[#1B5E20] shadow-sm dark:bg-[#16221B]/95 dark:text-[#8BC34A]">
+                    {badgeLabel}
+                  </span>
+                  {isVerified && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#1B5E20]/95 px-2.5 py-1 text-[11px] font-medium leading-[1.2] text-white shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]">
+                      <BadgeCheck className="h-3 w-3" />
+                      {t.verifiedBadge}
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setDetailTarget(null)}
+                  aria-label="Close"
+                  className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-[#142815] shadow-md transition hover:bg-white dark:bg-[#16221B]/95 dark:text-[#F1F5F2]"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="space-y-4 p-5">
+                {/* 2. Shop / Business Name + Rating right in front */}
+                <div className="flex items-start justify-between gap-3">
+                  <h2 className="ios-section-heading min-w-0 flex-1 text-[#142815] dark:text-[#F1F5F2]">
+                    {businessName}
+                  </h2>
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#FFF8E1] px-3 py-1 text-xs font-bold leading-[1.3] text-[#8D5B00] dark:bg-[#2E2510] dark:text-[#FFD54F]">
+                    <Star className="h-3.5 w-3.5 fill-current" />
+                    {avgRating && avgRating > 0 ? avgRating.toFixed(1) : t.newShopRating}
+                    {reviewCount && reviewCount > 0 ? ` (${reviewCount})` : ""}
+                  </span>
+                </div>
+
+                {/* 3. Owner Name & Phone Number */}
+                <div className="rounded-2xl border border-[#DCE8D8] bg-[#F8FCF6] p-3.5 dark:border-[#26382E] dark:bg-[#0B120E]">
+                  <p className="ios-body text-[#142815] dark:text-[#F1F5F2]">
+                    <span className="text-xs font-medium leading-[1.4] text-gray-500 dark:text-gray-400">
+                      {t.ownerLabel}:{" "}
+                    </span>
+                    <span className="font-semibold">{ownerName}</span>
+                  </p>
+                  {rawPhone && (
+                    <a
+                      href={`tel:+91${cleanPhone}`}
+                      className="mt-1 inline-flex items-center gap-1.5 text-[15px] font-semibold leading-[1.4] text-[#1B5E20] hover:underline dark:text-[#8BC34A]"
+                    >
+                      <Phone className="h-4 w-4 shrink-0" />
+                      <span>{rawPhone}</span>
+                    </a>
+                  )}
+                </div>
+
+                {/* 4. Full Address */}
+                <div className="rounded-2xl border border-[#DCE8D8] bg-[#F8FCF6] p-3.5 dark:border-[#26382E] dark:bg-[#0B120E]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold leading-[1.4] text-[#1B5E20] dark:text-[#8BC34A]">
+                      <MapPin className="h-4 w-4 shrink-0" />
+                      {t.addressLabel}
+                      {distanceKm !== null ? ` • ${distanceKm} km` : ""}
+                    </span>
+                    {lat && lng ? (
+                      <a
+                        href={`https://www.google.com/maps/search/?api=1&query=${lat},${lng}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-xs font-semibold leading-[1.35] text-[#1B5E20] dark:bg-[#16221B] dark:text-[#8BC34A]"
+                      >
+                        <Navigation className="h-3 w-3" />
+                        Map
+                      </a>
+                    ) : null}
+                  </div>
+                  <p className="ios-body mt-1 text-[#142815] dark:text-[#F1F5F2]">
+                    {fullAddress}
+                  </p>
+                </div>
+
+                {/* 5. Product List (or Service Details) + Enquiry side-by-side */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isShop && activeShop) {
+                        openProductListModal(activeShop);
+                      } else if (activeProvider) {
+                        setServiceDetailProvider(activeProvider);
+                      }
+                    }}
+                    className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[12px] border border-[#1B5E20] bg-[#E8F5E9] px-3 py-2.5 text-[15px] font-semibold leading-[1.2] text-[#1B5E20] transition hover:bg-[#DCEFD9] dark:border-[#8BC34A] dark:bg-[#132419] dark:text-[#8BC34A]"
+                  >
+                    <Package className="h-4 w-4 shrink-0" />
+                    <span className="truncate">
+                      {isShop
+                        ? `${t.productListBtn}${
+                            activeShop?.products?.length ? ` (${activeShop.products.length})` : ""
+                          }`
+                        : t.serviceDetailsBtn}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isShop && activeShop) {
+                        openEnquiryModal({
+                          type: "shop",
+                          id: activeShop.id,
+                          name: activeShop.shop_name,
+                          phone: activeShop.phone,
+                          whatsapp: activeShop.whatsapp,
+                          village: activeShop.village,
+                        });
+                      } else if (activeProvider) {
+                        openEnquiryModal({
+                          type: "provider",
+                          id: activeProvider.id,
+                          name: activeProvider.name,
+                          phone: activeProvider.phone,
+                          village: activeProvider.village,
+                        });
+                      }
+                    }}
+                    className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[12px] border border-[#DCE8D8] bg-white px-3 py-2.5 text-[15px] font-semibold leading-[1.2] text-[#142815] transition hover:bg-[#F5F7F5] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#F1F5F2]"
+                  >
+                    <MessageSquare className="h-4 w-4 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
+                    <span className="truncate">{t.sendEnquiryBtn}</span>
+                  </button>
+                </div>
+
+                {/* 6. Call, WhatsApp & Order Online */}
+                <div className="space-y-2.5 pt-1">
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {cleanPhone ? (
+                      <a
+                        href={`tel:+91${cleanPhone}`}
+                        className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[12px] border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2.5 text-[15px] font-semibold leading-[1.2] text-[#142815] transition hover:bg-[#E8F5E9] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#F1F5F2]"
+                      >
+                        <Phone className="h-4 w-4 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
+                        <span className="truncate">{t.callNowBtn}</span>
+                      </a>
+                    ) : (
+                      <span className="inline-flex min-h-[48px] items-center justify-center rounded-[12px] border border-[#DCE8D8] bg-[#F5F7F5] px-3 text-xs font-medium text-gray-400 dark:border-[#26382E] dark:bg-[#0B120E]">
+                        {t.callNowBtn}
+                      </span>
+                    )}
+
+                    {cleanWa ? (
+                      <a
+                        href={`https://wa.me/91${cleanWa}?text=${encodeURIComponent(
+                          isShop
+                            ? `नमस्कार ${ownerName}, MeKisan OS वरून "${businessName}" मधून उत्पादने व माहिती हवी आहे.`
+                            : `नमस्कार ${ownerName}, MeKisan OS वरून "${businessName}" (₹${activeProvider!.rate}/${formatRateUnit(
+                                activeProvider!.rate_unit
+                              )}) बद्दल माहिती हवी आहे.`
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[12px] bg-[#25D366] px-3 py-2.5 text-[15px] font-semibold leading-[1.2] text-white shadow-sm transition hover:opacity-95"
+                      >
+                        <MessageCircle className="h-4 w-4 shrink-0" />
+                        <span className="truncate">WhatsApp</span>
+                      </a>
+                    ) : (
+                      <span className="inline-flex min-h-[48px] items-center justify-center rounded-[12px] bg-gray-100 px-3 text-xs font-medium text-gray-400 dark:bg-[#0B120E]">
+                        WhatsApp
+                      </span>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isShop && activeShop) {
+                        openShopCheckoutModal(activeShop);
+                      } else if (activeProvider) {
+                        openBookingModal(activeProvider);
+                      }
+                    }}
+                    className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[12px] bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-4 py-3 text-[15px] sm:text-base font-semibold leading-[1.2] text-white shadow-card transition active:scale-[0.99]"
+                  >
+                    {isShop ? (
+                      <>
+                        <ShoppingBag className="h-4 w-4 shrink-0" />
+                        <span>{t.orderOnlineBtn}</span>
+                      </>
+                    ) : (
+                      <>
+                        <CalendarCheck className="h-4 w-4 shrink-0" />
+                        <span>
+                          {t.bookNow} • ₹{activeProvider!.rate} /{" "}
+                          {formatRateUnit(activeProvider!.rate_unit)}
+                        </span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* PROVIDER SERVICE & RATE DETAILS MODAL */}
+      {serviceDetailProvider && (
+        <div
+          onClick={() => setServiceDetailProvider(null)}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[88vh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-white p-5 text-[#142815] shadow-2xl dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] sm:rounded-[28px]"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                  <Truck className="h-3 w-3" />
+                  {formatTypeLabel(serviceDetailProvider.type)}
+                </span>
+                <h3 className="ios-card-title mt-1.5 text-[#142815] dark:text-[#F1F5F2]">
+                  {serviceDetailProvider.name}
+                </h3>
+                <p className="text-xs leading-[1.4] text-gray-500">
+                  {serviceDetailProvider.owner_name} • {serviceDetailProvider.village}
+                  {serviceDetailProvider.district ? `, ${serviceDetailProvider.district}` : ""}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setServiceDetailProvider(null)}
+                className="rounded-full bg-gray-100 p-2 text-gray-600 dark:bg-[#0B120E] dark:text-gray-300"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-2.5">
+              <div className="flex items-center justify-between rounded-2xl border border-[#DCE8D8] bg-[#F8FCF6] p-3.5 dark:border-[#26382E] dark:bg-[#0B120E]">
+                <span className="text-xs font-medium leading-[1.4] text-gray-600 dark:text-gray-300">
+                  {t.rateLabel}
+                </span>
+                <span className="text-base font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                  ₹{serviceDetailProvider.rate} / {formatRateUnit(serviceDetailProvider.rate_unit)}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between rounded-2xl border border-[#DCE8D8] bg-[#F8FCF6] p-3.5 dark:border-[#26382E] dark:bg-[#0B120E]">
+                <span className="text-xs font-medium leading-[1.4] text-gray-600 dark:text-gray-300">
+                  {t.ownerLabel}
+                </span>
+                <span className="text-sm font-semibold text-[#142815] dark:text-[#F1F5F2]">
+                  {serviceDetailProvider.owner_name}
+                </span>
+              </div>
+
+              {serviceDetailProvider.distanceKm !== null && (
+                <div className="flex items-center justify-between rounded-2xl border border-[#DCE8D8] bg-[#F8FCF6] p-3.5 dark:border-[#26382E] dark:bg-[#0B120E]">
+                  <span className="text-xs font-medium leading-[1.4] text-gray-600 dark:text-gray-300">
+                    {t.addressLabel}
+                  </span>
+                  <span className="text-sm font-semibold text-[#1B5E20] dark:text-[#8BC34A]">
+                    {serviceDetailProvider.village} ({serviceDetailProvider.distanceKm} km)
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                const target = serviceDetailProvider;
+                setServiceDetailProvider(null);
+                openBookingModal(target);
+              }}
+              className="mt-5 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[12px] bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-4 py-3 text-[15px] sm:text-base font-semibold leading-[1.2] text-white shadow-card"
+            >
+              <CalendarCheck className="h-4 w-4" />
+              <span>{t.bookNow}</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* BOOKING CHECKOUT MODAL */}
       {modalProvider && (

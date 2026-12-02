@@ -22,6 +22,56 @@ import {
 
 export const dynamic = "force-dynamic";
 
+const REMEDY_SYNONYMS = {
+  "निंबोळी": ["neem", "azadirachtin"],
+  "नीम": ["neem", "azadirachtin"],
+  "कॉपर": ["copper", "oxychloride", "hydroxide"],
+  "सल्फर": ["sulphur", "sulfur"],
+  "मॅन्कोझेब": ["mancozeb"],
+  "कार्बेन्डाझिम": ["carbendazim"],
+  "ट्रायकोडर्मा": ["trichoderma"],
+  "इमिडाक्लोप्रिड": ["imidacloprid"],
+  "अॅझोक्सीस्ट्रोबिन": ["azoxystrobin"],
+  "हेक्साकोनॅझोल": ["hexaconazole"],
+  "प्रॉपिकोनॅझोल": ["propiconazole"],
+};
+
+function extractRemedyTokens(terms) {
+  const stop = new Set([
+    "spray",
+    "water",
+    "powder",
+    "liquid",
+    "broad",
+    "spectrum",
+    "fungicide",
+    "insecticide",
+    "pesticide",
+    "organic",
+    "chemical",
+    "consult",
+    "agro",
+    "center",
+    "solution",
+  ]);
+  const tokens = new Set();
+  for (const term of terms) {
+    const clean = String(term || "").toLowerCase();
+    for (const [k, aliases] of Object.entries(REMEDY_SYNONYMS)) {
+      if (clean.includes(k)) {
+        for (const al of aliases) tokens.add(al);
+      }
+    }
+    const parts = clean
+      .replace(/[0-9]+%?/g, " ")
+      .replace(/[^a-z0-9\s]/g, " ")
+      .split(/\s+/)
+      .filter((w) => w.length >= 4 && !stop.has(w));
+    for (const p of parts) tokens.add(p);
+  }
+  return Array.from(tokens);
+}
+
 async function fetchOsmNearbyShops(lat, lng, radiusMeters = 15000) {
   if (!isValidCoords(lat, lng)) return [];
   const query = `[out:json][timeout:6];(node["shop"~"agrarian|farm|garden_centre"](around:${radiusMeters},${lat},${lng});way["shop"~"agrarian|farm|garden_centre"](around:${radiusMeters},${lat},${lng});node["name"~"Krishi|Krushi|Agro|Fertilizer|Seeds",i](around:${radiusMeters},${lat},${lng}););out center 15;`;
@@ -190,15 +240,15 @@ export async function GET(request) {
               )
             : null;
 
+        const remedyTokens = extractRemedyTokens(technicalFilter);
         const shopProducts = (Array.isArray(shop.shop_products) ? shop.shop_products : [])
           .filter((sp) => sp.products && !sp.products.banned && !isBannedPesticide(sp.products.technical_name))
           .map((sp) => {
-            const techLower = String(sp.products.technical_name || "").toLowerCase();
+            const techLower = `${sp.products.technical_name || ""} ${sp.products.name || ""}`.toLowerCase();
             const matchesScan =
               technicalFilter.length > 0 &&
-              technicalFilter.some(
-                (tf) => techLower.includes(tf) || tf.includes(techLower.split(" ")[0])
-              );
+              (technicalFilter.some((tf) => techLower.includes(tf)) ||
+                remedyTokens.some((tok) => techLower.includes(tok)));
             return {
               id: sp.id,
               product_id: sp.products.id,

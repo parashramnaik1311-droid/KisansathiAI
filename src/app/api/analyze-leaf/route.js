@@ -18,6 +18,10 @@ const RESPONSE_SCHEMA = {
   type: SchemaType.OBJECT,
   properties: {
     is_plant_leaf: { type: SchemaType.BOOLEAN },
+    scanned_part: {
+      type: SchemaType.STRING,
+      enum: ["leaf", "fruit", "vegetable", "flower", "stem", "seedling", "other", "not_plant"],
+    },
     image_quality: {
       type: SchemaType.STRING,
       enum: ["good", "blurry", "dark", "too_far"],
@@ -51,6 +55,12 @@ const RESPONSE_SCHEMA = {
       enum: ["high", "medium", "low"],
     },
     is_healthy: { type: SchemaType.BOOLEAN },
+    ripeness_status: {
+      type: SchemaType.STRING,
+      enum: ["unripe", "ripening", "well_ripened", "overripe", "not_applicable"],
+    },
+    ripeness_stage: { type: SchemaType.STRING },
+    is_harvest_ready: { type: SchemaType.BOOLEAN },
     disease_name: { type: SchemaType.STRING },
     disease_confidence: {
       type: SchemaType.STRING,
@@ -108,6 +118,7 @@ const RESPONSE_SCHEMA = {
   },
   required: [
     "is_plant_leaf",
+    "scanned_part",
     "image_quality",
     "crop",
     "crop_category",
@@ -116,6 +127,9 @@ const RESPONSE_SCHEMA = {
     "crop_mismatch",
     "crop_confidence",
     "is_healthy",
+    "ripeness_status",
+    "ripeness_stage",
+    "is_harvest_ready",
     "disease_name",
     "disease_confidence",
     "severity",
@@ -230,23 +244,31 @@ export async function POST(request) {
         ? `Farmer pre-selected "${selectedCrop}". Treat "${selectedCrop}" as the target crop ("crop": "${selectedCrop}"). Verify whether the leaf/plant morphology actually matches "${selectedCrop}"; if the photo clearly shows a DIFFERENT plant species, set "crop_mismatch": true and set "detected_crop" to the real species you observe (otherwise set "crop_mismatch": false and "detected_crop": "${selectedCrop}").`
         : `selectedCrop="auto". Identify ANY plant/crop from A to Z strictly by visual botanical morphology: leaf shape, margin (serrated/entire/lobed), venation (parallel/reticulate), simple vs compound leaflets, succulent gel/thorns/petiole, or flowers/fruits visible. Cover ALL Floriculture (Rose, Marigold, Jasmine/Mogra, Chrysanthemum/Shevanti, Gerbera, Tuberose, Hibiscus, Gladiolus, Carnation, Lotus), Fruits (Banana, Pomegranate, Grapes, Mango, Papaya, Guava, Citrus/Lemon/Orange, Custard Apple, Watermelon, Strawberry, Dragon Fruit, Apple, Sapota, Fig), Medicinal & Aromatic plants (Tulsi/Holy Basil, Aloe Vera, Ashwagandha, Turmeric, Ginger, Curry Leaf, Mint/Pudina, Lemongrass, Shatavari, Giloy, Neem, Brahmi, Stevia, Moringa), Vegetables (Tomato, Chilli, Onion, Brinjal, Okra, Potato, Cabbage, Cauliflower, Spinach, Gourds), and Field/Spice crops (Sugarcane, Soybean, Cotton, Wheat, Rice, Maize, Groundnut, Gram). Set "crop" cleanly, "detected_crop" in English (e.g. "Rose", "Tulsi", "Banana"), "scientific_name" in Latin, "crop_category" accurately, and "crop_mismatch": false. Only say "Unknown" with "crop_confidence": "low" if genuinely impossible to identify.`;
 
-    const systemInstruction = `You are a senior Indian Plant Pathologist, Horticulturist, and Botanist inspecting ${inlineParts.length} photo(s) of a plant leaf, stem, flower, or fruit.
+    const systemInstruction = `You are a senior Indian Plant Pathologist, Horticulturist, and Botanist inspecting ${inlineParts.length} photo(s) of a plant leaf, fruit, vegetable, stem, flower, or crop produce.
 Rules for High Accuracy:
-1. If the photo(s) are NOT a plant/leaf/flower/fruit (e.g. person, hand only, wall, shoe, document, vehicle, tool), set "is_plant_leaf": false, "crop": "Unknown", "crop_category": "unknown", "scientific_name": "", "detected_crop": "Not a plant", "crop_mismatch": false, "crop_confidence": "low", "is_healthy": false, "disease_name": "Not a plant leaf", "disease_confidence": "low".
+1. Identify "scanned_part" FIRST: "leaf", "fruit" (e.g. Banana, Mango, Pomegranate, Grapes, Apple, Papaya, Guava, Citrus, Strawberry, Dragon Fruit), "vegetable" (e.g. Tomato, Onion, Brinjal, Chilli, Okra, Potato, Gourds), "flower", "stem", "seedling", "other", or "not_plant". Set "is_plant_leaf": true for ANY real plant, leaf, fruit, vegetable, or flower. ONLY if the photo(s) are clearly NOT any plant/leaf/flower/fruit/produce (e.g. person, wall, shoe, document, vehicle, tool), set "is_plant_leaf": false, "scanned_part": "not_plant", "crop": "Unknown", "crop_category": "unknown", "scientific_name": "", "detected_crop": "Not a plant", "crop_mismatch": false, "crop_confidence": "low", "is_healthy": false, "ripeness_status": "not_applicable", "ripeness_stage": "", "is_harvest_ready": false, "disease_name": "Not a plant or produce", "disease_confidence": "low".
 2. Evaluate "image_quality": "good", "blurry", "dark", or "too_far". Lower confidence if blurry/dark/too_far.
 3. ${cropInstruction}
-4. Inspect disease/pest symptoms carefully: differentiate fungal/bacterial/viral lesions (concentric Alternaria target spots, angular bacterial blight, white powdery mildew coat, downy mildew underside spores, orange rust pustules, citrus canker corky halos, thrips/mite/whitefly leaf curl, Sigatoka streaks, Rose black spot) from abiotic nutrient deficiency (interveinal Fe/Mg chlorosis, marginal K scorch, sunscald, overwatering rot).
-5. If healthy with no significant lesions/pests, set "is_healthy": true, "severity": "Low", and mention healthy maintenance.
-6. For edible/medicinal herbs (Tulsi, Aloe Vera, Mint, Curry Leaf, Giloy, Coriander, Spinach), prioritize safe organic remedies (Neem Oil 1500 PPM, Trichoderma, Pseudomonas, Verticillium) and avoid harsh systemic chemical sprays on edible leaves.
-7. Always list the top-3 candidate differential diagnoses with concise clinical reasons in "alternatives".
-8. Write descriptive text fields (disease_name, growth_stage, visible_symptoms, root_causes, organic_remedies.name, spraying_protocol, safety_note, alternatives.reason) naturally in ${targetLanguage}. Keep technical chemical names readable.
-9. NEVER recommend banned pesticides in India (monocrotophos, endosulfan, carbofuran, phorate, methyl parathion, dichlorvos, triazophos).
-10. Always include PPE instructions, Pre-Harvest Interval (PHI), and "Follow product label & consult local agronomist" in "safety_note".`;
+4. If "scanned_part" is "fruit" or "vegetable" (or "crop_category" is "fruit" and fruit/produce is visible), assess ripeness carefully:
+   - Set "ripeness_status" to:
+     - "well_ripened" when fully ripe/mature with optimal market color (e.g., bright golden yellow Banana with clean/light sugar freckles, mature ripe Mango, deep red Tomato, ripe Pomegranate) and set "is_harvest_ready": true.
+     - "ripening" when turning color / half-ripe; "is_harvest_ready": false (or true if harvestable mature green banana).
+     - "unripe" when green/raw/immature; "is_harvest_ready": false.
+     - "overripe" when excessively darkened, bruised, soft, or past prime; "is_harvest_ready": true.
+   - If "scanned_part" is a leaf/stem/non-produce, set "ripeness_status": "not_applicable", "ripeness_stage": "", "is_harvest_ready": false.
+   - Write "ripeness_stage" concisely in ${targetLanguage}.
+5. Inspect disease/pest symptoms carefully on BOTH leaves and fruits/produce: differentiate fungal/bacterial/viral lesions (concentric Alternaria target spots, Anthracnose fruit spots, Banana Cigar End Rot / Freckle / Crown Rot, bacterial blight, powdery mildew, downy mildew, rust pustules, citrus canker, thrips/mite/fruit borer damage, Sigatoka streaks, Rose black spot) from abiotic disorders (chlorosis, sunscald, mechanical bruising) or natural healthy sugar speckles on well-ripened banana! Do NOT confuse healthy golden banana sugar freckles with severe disease.
+6. If healthy with no significant lesions/pests (e.g. a healthy ripe banana or healthy green leaf), set "is_healthy": true, "severity": "Low", and name the healthy status cleanly in ${targetLanguage} (e.g., healthy well-ripened produce or healthy crop).
+7. For edible/medicinal herbs or ripe harvest-ready fruits near harvest, prioritize safe biological/post-harvest or organic remedies (Neem Oil 1500 PPM, Trichoderma, Pseudomonas) alongside approved safe technical names where needed for disease control.
+8. Always list up to 3 candidate differential diagnoses/observations with concise reasons in "alternatives".
+9. Write descriptive text fields (disease_name, ripeness_stage, growth_stage, visible_symptoms, root_causes, organic_remedies.name, spraying_protocol, safety_note, alternatives.reason) naturally in ${targetLanguage}. Keep technical chemical names readable.
+10. NEVER recommend banned pesticides in India (monocrotophos, endosulfan, carbofuran, phorate, methyl parathion, dichlorvos, triazophos).
+11. Always include PPE instructions, Pre-Harvest Interval (PHI), and "Follow product label & consult local agronomist" in "safety_note".`;
 
     const result = await generateGeminiJson({
       systemInstruction,
       contents: [
-        `Inspect ${inlineParts.length} uploaded leaf image(s) carefully and return structured JSON in ${targetLanguage}.`,
+        `Inspect ${inlineParts.length} uploaded plant/leaf/fruit/produce image(s) carefully and return structured JSON in ${targetLanguage}.`,
         ...inlineParts,
       ],
       responseSchema: RESPONSE_SCHEMA,

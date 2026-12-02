@@ -261,9 +261,18 @@ function formatGeminiResult(geminiData, selectedCrop, language, thumbnailUrl) {
   const firstOrg = organicRemedies[0];
   const firstChem = chemicalRemedies[0];
 
+  const allRemedyTerms = [
+    ...organicRemedies.map((r) => r?.name).filter(Boolean),
+    ...chemicalRemedies.map((c) => c?.technical_name).filter(Boolean),
+    dbLocalized?.organicMedicine,
+    dbLocalized?.chemicalMedicine,
+  ].filter(Boolean);
+
   const medicineReport = {
     cropName: displayCropName,
     diseaseName: geminiData.disease_name,
+    isHealthy: Boolean(geminiData.is_healthy),
+    scannedPart: geminiData.scanned_part || "leaf",
     organicMedicine: firstOrg?.name || dbLocalized?.organicMedicine || "Neem Oil 1500 PPM",
     organicPack: {
       composition: firstOrg?.dosage_per_litre || dbLocalized?.organicPerLiter || "5 ml / L",
@@ -281,6 +290,7 @@ function formatGeminiResult(geminiData, selectedCrop, language, thumbnailUrl) {
       packSize: "500 g",
       price: dbLocalized?.chemicalPack?.price || 450,
     },
+    allRemedyTerms: Array.from(new Set(allRemedyTerms)),
   };
 
   return {
@@ -289,6 +299,7 @@ function formatGeminiResult(geminiData, selectedCrop, language, thumbnailUrl) {
     errorReason: null,
     errorDetails: null,
     isPlantLeaf: Boolean(geminiData.is_plant_leaf),
+    scannedPart: geminiData.scanned_part || (geminiData.crop_category === "fruit" ? "fruit" : "leaf"),
     imageQuality: geminiData.image_quality || "good",
     cropId,
     cropName: displayCropName,
@@ -299,6 +310,9 @@ function formatGeminiResult(geminiData, selectedCrop, language, thumbnailUrl) {
     cropMismatch: Boolean(geminiData.crop_mismatch),
     cropConfidence: geminiData.crop_confidence || "medium",
     isHealthy: Boolean(geminiData.is_healthy),
+    ripenessStatus: geminiData.ripeness_status || "not_applicable",
+    ripenessStage: geminiData.ripeness_stage || "",
+    isHarvestReady: Boolean(geminiData.is_harvest_ready),
     diseaseName: geminiData.disease_name,
     diseaseConfidence: geminiData.disease_confidence || "medium",
     severity: geminiData.severity || "Moderate",

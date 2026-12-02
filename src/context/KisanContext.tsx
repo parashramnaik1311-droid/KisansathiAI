@@ -27,6 +27,7 @@ export interface LocationItem {
 export interface ScanRecord {
   id: string;
   cropName?: string;
+  scannedPart?: string;
   diseaseName: string;
   diseaseEnglish?: string;
   severity: string;
@@ -35,6 +36,7 @@ export interface ScanRecord {
   isOfflineFallback?: boolean;
   date: string;
   engine: string;
+  fullReport?: Record<string, unknown>;
 }
 
 export interface GradeCertificate {

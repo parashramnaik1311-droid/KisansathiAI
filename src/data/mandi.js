@@ -89,6 +89,48 @@ export const MANDI_COMMODITIES = [
     },
   },
   {
+    id: "Banana",
+    agmarknet: "Banana",
+    names: {
+      mr: "केळी",
+      en: "Banana",
+      hi: "केला",
+      kn: "ಬಾಳೆಹಣ್ಣು",
+      bn: "কলা",
+      te: "అరటిపండు",
+      ta: "வாழைப்பழம்",
+      gu: "કેળા",
+    },
+  },
+  {
+    id: "Mango",
+    agmarknet: "Mango",
+    names: {
+      mr: "आंबा",
+      en: "Mango",
+      hi: "आम",
+      kn: "ಮಾವಿನಹಣ್ಣು",
+      bn: "আম",
+      te: "మామిడి",
+      ta: "மாம்பழம்",
+      gu: "કેરી",
+    },
+  },
+  {
+    id: "Grapes",
+    agmarknet: "Grapes",
+    names: {
+      mr: "द्राक्षे",
+      en: "Grapes",
+      hi: "अंगूर",
+      kn: "ದ್ರಾಕ್ಷಿ",
+      bn: "আঙুর",
+      te: "ద్రాక్ష",
+      ta: "திராட்சை",
+      gu: "દ્રાક્ષ",
+    },
+  },
+  {
     id: "Turmeric",
     agmarknet: "Turmeric",
     names: {

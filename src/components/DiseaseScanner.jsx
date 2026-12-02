@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   Camera,
   Upload,
@@ -24,17 +25,17 @@ import {
   X,
   Plus,
   Info,
+  MapPin,
+  Store,
+  TrendingUp,
+  Navigation,
+  Loader2,
 } from "lucide-react";
 import SafePhoto from "@/components/SafePhoto";
 import MedicineAndShopsSection from "@/components/MedicineAndShopsSection";
 import { scanLeaf } from "@/utils/smartLeafAnalyzer";
 import { CROP_CHIP_LIST, CROP_PROFILES } from "@/data/cropDiseaseDB";
 import { useKisan } from "@/context/KisanContext";
-
-const SAMPLE_HEALTHY_LEAF =
-  "https://images.unsplash.com/photo-1580133318324-f2f76d987dd8?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=NHwxMjA3fDA&ixlib=rb-4.1.0&q=80&w=800";
-const SAMPLE_BLIGHT_LEAF =
-  "https://images.unsplash.com/photo-1633546472720-022ecd5eb196?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=NHwxMjA3fDA&ixlib=rb-4.1.0&q=80&w=800";
 
 export default function DiseaseScanner() {
   const { addScanRecord, scanHistory, t, language, location } = useKisan();
@@ -56,6 +57,11 @@ export default function DiseaseScanner() {
   const [cropConfirmed, setCropConfirmed] = useState(false);
   const [pickingCorrectionCrop, setPickingCorrectionCrop] = useState(false);
   const [mismatchDismissed, setMismatchDismissed] = useState(false);
+
+  // Ripeness / Bazaar Peth + Saved Scan History states
+  const [nearbyBazaars, setNearbyBazaars] = useState({ localMarkets: [], apmcMarkets: [] });
+  const [bazaarsLoading, setBazaarsLoading] = useState(false);
+  const [showAllScans, setShowAllScans] = useState(false);
 
   const hasAnyPhoto = photos.some(Boolean);
 
@@ -175,12 +181,14 @@ export default function DiseaseScanner() {
       if (scanRes.mode === "gemini_vision" && scanRes.isPlantLeaf) {
         addScanRecord({
           cropName: scanRes.cropName,
+          scannedPart: scanRes.scannedPart,
           diseaseName: scanRes.diseaseName,
           severity: scanRes.severity,
           confidenceLevel: scanRes.diseaseConfidence,
           thumbnail: scanRes.thumbnailUrl,
           isOfflineFallback: false,
           engine: "Gemini Vision AI",
+          fullReport: scanRes,
         });
       }
     } catch {
@@ -189,6 +197,126 @@ export default function DiseaseScanner() {
       setAnalyzing(false);
     }
   };
+
+  const openSavedScanReport = (item) => {
+    stopCamera();
+    setCameraError(null);
+    setAnalyzing(false);
+    setPickingCorrectionCrop(false);
+    setMismatchDismissed(true);
+    setCropConfirmed(true);
+    if (item.thumbnail) {
+      setPhotos([item.thumbnail, null, null]);
+    } else {
+      setPhotos([null, null, null]);
+    }
+
+    if (item.fullReport && typeof item.fullReport === "object") {
+      setResult(item.fullReport);
+    } else {
+      // Fallback synthesis for scans cached prior to fullReport storage
+      setResult({
+        mode: "gemini_vision",
+        isPlantLeaf: true,
+        scannedPart: item.scannedPart || "leaf",
+        imageQuality: "good",
+        cropId: String(item.cropName || "crop").toLowerCase(),
+        cropName: item.cropName || "-",
+        cropCategory: "other",
+        scientificName: "",
+        detectedCropId: String(item.cropName || "crop").toLowerCase(),
+        detectedCropName: item.cropName || "-",
+        cropMismatch: false,
+        cropConfidence: item.confidenceLevel || "medium",
+        isHealthy: false,
+        ripenessStatus: "not_applicable",
+        ripenessStage: "",
+        isHarvestReady: false,
+        diseaseName: item.diseaseName,
+        diseaseConfidence: item.confidenceLevel || "medium",
+        severity: item.severity || "Moderate",
+        growthStage: "-",
+        visibleSymptoms: [],
+        rootCauses: [],
+        organicRemedies: [],
+        chemicalRemedies: [],
+        sprayingProtocol: [],
+        safetyNote: t.pesticideDisclaimer,
+        alternatives: [],
+        medicineReport: {
+          cropName: item.cropName || "Crop",
+          diseaseName: item.diseaseName,
+          isHealthy: false,
+          organicMedicine: "Neem Oil 1500 PPM",
+          chemicalMedicine: "",
+          allRemedyTerms: ["Neem Oil 1500 PPM"],
+        },
+        thumbnailUrl: item.thumbnail || "",
+      });
+    }
+
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const isProduceOrRipe = Boolean(
+    result?.mode === "gemini_vision" &&
+      cropConfirmed &&
+      (result.scannedPart === "fruit" ||
+        result.cropCategory === "fruit" ||
+        result.scannedPart === "vegetable" ||
+        result.ripenessStatus === "well_ripened" ||
+        result.isHarvestReady)
+  );
+
+  useEffect(() => {
+    if (!isProduceOrRipe || !result) {
+      setNearbyBazaars({ localMarkets: [], apmcMarkets: [] });
+      return;
+    }
+    const shouldFetchBazaars =
+      result.ripenessStatus === "well_ripened" ||
+      result.ripenessStatus === "overripe" ||
+      result.isHarvestReady ||
+      result.scannedPart === "fruit" ||
+      result.cropCategory === "fruit";
+
+    if (!shouldFetchBazaars) return;
+
+    let active = true;
+    setBazaarsLoading(true);
+    const params = new URLSearchParams();
+    if (location?.lat && location?.lon) {
+      params.set("lat", String(location.lat));
+      params.set("lng", String(location.lon));
+    }
+    if (location?.district) params.set("district", location.district);
+    if (location?.state) params.set("state", location.state);
+    if (result.detectedCropName || result.cropId) {
+      params.set("commodity", result.detectedCropName || result.cropId);
+    }
+
+    fetch(`/api/nearby-bazaars?${params.toString()}`)
+      .then((r) => r.json())
+      .then((json) => {
+        if (!active) return;
+        setNearbyBazaars({
+          localMarkets: Array.isArray(json?.localMarkets) ? json.localMarkets : [],
+          apmcMarkets: Array.isArray(json?.apmcMarkets) ? json.apmcMarkets : [],
+        });
+      })
+      .catch(() => {
+        if (active) setNearbyBazaars({ localMarkets: [], apmcMarkets: [] });
+      })
+      .finally(() => {
+        if (active) setBazaarsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isProduceOrRipe, result, location]);
 
   const getLocalizedErrorTitle = (errType) => {
     switch (errType) {
@@ -532,49 +660,6 @@ export default function DiseaseScanner() {
         />
       </div>
 
-      {/* Sample Photos */}
-      {!result && (
-        <div className="rounded-2xl bg-[#F5F7F5] p-3 dark:border dark:border-[#26382E] dark:bg-[#16221B]">
-          <p className="text-xs leading-[1.4] font-bold text-gray-600 dark:text-gray-300">
-            {t.sampleLabel}
-          </p>
-          <div className="mt-2 grid grid-cols-2 gap-2.5">
-            <button
-              onClick={() => {
-                stopCamera();
-                setResult(null);
-                setCameraError(null);
-                setPhotos([SAMPLE_HEALTHY_LEAF, null, null]);
-              }}
-              className="flex items-center gap-2 rounded-xl border border-[#A5D6A7] bg-white p-2 text-left text-xs font-bold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
-            >
-              <SafePhoto
-                src={SAMPLE_HEALTHY_LEAF}
-                alt={t.sampleHealthy}
-                className="h-9 w-9 rounded-lg object-cover"
-              />
-              <span>{t.sampleHealthy}</span>
-            </button>
-            <button
-              onClick={() => {
-                stopCamera();
-                setResult(null);
-                setCameraError(null);
-                setPhotos([SAMPLE_BLIGHT_LEAF, null, null]);
-              }}
-              className="flex items-center gap-2 rounded-xl border border-amber-200 bg-white p-2 text-left text-xs font-bold text-amber-800 dark:border-[#26382E] dark:bg-[#0B120E] dark:text-amber-300"
-            >
-              <SafePhoto
-                src={SAMPLE_BLIGHT_LEAF}
-                alt={t.sampleBlight}
-                className="h-9 w-9 rounded-lg object-cover"
-              />
-              <span>{t.sampleBlight}</span>
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Analyze CTA */}
       {hasAnyPhoto && !result && (
         <button
@@ -666,7 +751,7 @@ export default function DiseaseScanner() {
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" />
             <div>
-              <h3 className="ios-card-title">{t.notALeafMsg}</h3>
+              <h3 className="ios-card-title">{t.notAPlantItemMsg || t.notALeafMsg}</h3>
               <p className="mt-1 text-xs opacity-85">{t.photoTipsDesc}</p>
             </div>
           </div>
@@ -728,7 +813,10 @@ export default function DiseaseScanner() {
             <div className="flex items-center gap-2 text-sm font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
               <Sprout className="h-5 w-5" />
               <span>
-                {result.cropName} {t.cropConfirmSuffix}
+                {result.cropName}{" "}
+                {result.scannedPart && result.scannedPart !== "leaf"
+                  ? t.itemConfirmSuffix
+                  : t.cropConfirmSuffix}
               </span>
             </div>
 
@@ -882,6 +970,142 @@ export default function DiseaseScanner() {
               </div>
             </div>
           </div>
+
+          {/* Fruit / Produce Ripeness, Nearby Bazaar Peth & Today's Market Prices */}
+          {isProduceOrRipe && (
+            <div className="space-y-3 rounded-[22px] border border-[#8BC34A] bg-gradient-to-br from-white via-[#F7FCF6] to-[#E8F5E9] p-4 shadow-card dark:border-[#2E7D32] dark:from-[#16241C] dark:to-[#101A14]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Store className="h-4 w-4 text-[#1B5E20] dark:text-[#8BC34A]" />
+                  <h3 className="ios-card-title text-[#1B5E20] dark:text-[#8BC34A]">
+                    {t.ripenessHeading}
+                  </h3>
+                </div>
+                {result.ripenessStatus && result.ripenessStatus !== "not_applicable" && (
+                  <span
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-medium leading-[1.2] ${
+                      result.ripenessStatus === "well_ripened"
+                        ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                        : result.ripenessStatus === "overripe"
+                        ? "bg-rose-600 text-white"
+                        : result.ripenessStatus === "ripening"
+                        ? "bg-amber-200 text-amber-950"
+                        : "bg-emerald-100 text-[#1B5E20]"
+                    }`}
+                  >
+                    {result.ripenessStatus === "well_ripened"
+                      ? t.wellRipenedBadge
+                      : result.ripenessStatus === "ripening"
+                      ? t.ripeningBadge
+                      : result.ripenessStatus === "overripe"
+                      ? t.overripeBadge
+                      : t.unripeBadge}
+                  </span>
+                )}
+              </div>
+
+              {result.ripenessStage && (
+                <p className="ios-body text-[#142815] dark:text-[#F1F5F2]">
+                  {result.ripenessStage}
+                </p>
+              )}
+
+              {/* Show Nearby Bazaar Peths when well-ripened or harvest-ready fruit */}
+              {(result.ripenessStatus === "well_ripened" ||
+                result.ripenessStatus === "overripe" ||
+                result.isHarvestReady) && (
+                <div className="space-y-2 rounded-2xl border border-[#DCE8D8] bg-white p-3.5 dark:border-[#26382E] dark:bg-[#0B120E]">
+                  <div>
+                    <p className="text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                      {t.nearbyBazaarpethTitle}
+                    </p>
+                    <p className="text-xs leading-[1.4] text-gray-500 dark:text-gray-400">
+                      {t.nearbyBazaarpethSub}
+                    </p>
+                  </div>
+
+                  {bazaarsLoading ? (
+                    <div className="flex items-center gap-2 py-2 text-xs font-semibold text-gray-500">
+                      <Loader2 className="h-4 w-4 animate-spin text-[#1B5E20]" />
+                      <span>{t.loadingShopsLabel}</span>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {nearbyBazaars.apmcMarkets.slice(0, 4).map((mkt) => (
+                        <div
+                          key={mkt.id}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-[#DCE8D8] bg-[#F8FCF6] px-3 py-2 dark:border-[#26382E] dark:bg-[#16221B]"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-extrabold text-[#142815] dark:text-[#F1F5F2]">
+                              🏪 {mkt.market} APMC
+                            </p>
+                            <p className="text-xs leading-[1.4] text-gray-500 dark:text-gray-400">
+                              {mkt.district}
+                              {mkt.commodity ? ` • ${mkt.commodity}` : ""}
+                            </p>
+                          </div>
+                          {mkt.modal_price > 0 && (
+                            <span className="shrink-0 rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-xs font-bold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                              ₹{mkt.modal_price} / qt
+                            </span>
+                          )}
+                        </div>
+                      ))}
+
+                      {nearbyBazaars.localMarkets.slice(0, 4).map((locMkt) => (
+                        <div
+                          key={locMkt.id}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-[#DCE8D8] bg-[#F8FCF6] px-3 py-2 dark:border-[#26382E] dark:bg-[#16221B]"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-extrabold text-[#142815] dark:text-[#F1F5F2]">
+                              📍 {locMkt.market}
+                            </p>
+                            <p className="text-xs leading-[1.4] text-gray-500 dark:text-gray-400">
+                              {locMkt.village || locMkt.district}
+                              {locMkt.distanceKm !== null ? ` • ${locMkt.distanceKm} km` : ""}
+                            </p>
+                          </div>
+                          <a
+                            href={`https://www.google.com/maps/search/?api=1&query=${locMkt.lat},${locMkt.lng}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#E8F5E9] px-2.5 py-1 text-xs font-bold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]"
+                          >
+                            <Navigation className="h-3 w-3" />
+                            Map
+                          </a>
+                        </div>
+                      ))}
+
+                      {nearbyBazaars.apmcMarkets.length === 0 &&
+                        nearbyBazaars.localMarkets.length === 0 && (
+                          <p className="text-xs leading-[1.4] text-gray-500">
+                            {t.noNearbyMandiHint}
+                          </p>
+                        )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Check Today's Market Prices Button */}
+              <Link
+                href={`/mandi?commodity=${encodeURIComponent(
+                  result.detectedCropName || result.cropId || ""
+                )}${
+                  location?.district
+                    ? `&district=${encodeURIComponent(location.district)}`
+                    : ""
+                }`}
+                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#1B5E20] px-4 py-3 text-[15px] sm:text-base font-semibold leading-[1.2] text-white shadow-sm transition hover:bg-[#14532D] dark:bg-[#8BC34A] dark:text-[#0B120E]"
+              >
+                <TrendingUp className="h-4 w-4 shrink-0" />
+                <span>{t.checkTodayMandiBtn}</span>
+              </Link>
+            </div>
+          )}
 
           {/* Always show Top-3 Candidate Alternatives */}
           {result.alternatives && result.alternatives.length > 0 && (
@@ -1069,36 +1293,60 @@ export default function DiseaseScanner() {
         </div>
       )}
 
-      {/* Cached Last 20 Scans with Thumbnails */}
+      {/* Cached Last 20 Scans with Thumbnails (Multi-Time Readable Reports) */}
       {scanHistory.length > 0 && (
         <div className="pt-1">
-          <h3 className="ios-card-title">
-            {t.recentScans} ({scanHistory.length})
-          </h3>
-          <div className="mt-2 space-y-2">
-            {scanHistory.slice(0, 5).map((item) => (
-              <div
-                key={item.id}
-                className="flex items-center gap-3 rounded-2xl border border-gray-100 bg-[#F5F7F5] px-3 py-2.5 dark:border-[#26382E] dark:bg-[#16221B]"
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="ios-card-title">
+              {t.recentScans} ({scanHistory.length})
+            </h3>
+            {scanHistory.length > 5 && (
+              <button
+                type="button"
+                onClick={() => setShowAllScans((v) => !v)}
+                className="text-xs font-bold text-[#1B5E20] hover:underline dark:text-[#8BC34A]"
               >
-                {item.thumbnail && (
+                {showAllScans ? t.showLessScansBtn : `${t.showAllScansBtn} (${scanHistory.length})`}
+              </button>
+            )}
+          </div>
+          <div className="mt-2 space-y-2">
+            {(showAllScans ? scanHistory : scanHistory.slice(0, 5)).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => openSavedScanReport(item)}
+                className="flex w-full items-center gap-3 rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2.5 text-left transition hover:border-[#8BC34A] hover:bg-[#E8F5E9]/70 active:scale-[0.99] dark:border-[#26382E] dark:bg-[#16221B] dark:hover:bg-[#132419]"
+              >
+                {item.thumbnail ? (
                   <img
                     src={item.thumbnail}
                     alt={item.diseaseName}
-                    className="h-10 w-10 shrink-0 rounded-xl object-cover"
+                    className="h-12 w-12 shrink-0 rounded-xl object-cover"
                   />
+                ) : (
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#E8F5E9] text-[#1B5E20] dark:bg-[#0B120E] dark:text-[#8BC34A]">
+                    <Leaf className="h-5 w-5" />
+                  </div>
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-bold">{item.diseaseName}</p>
+                  <p className="truncate text-sm font-bold text-[#142815] dark:text-[#F1F5F2]">
+                    {item.diseaseName}
+                  </p>
                   <p className="text-xs leading-[1.4] text-gray-500 dark:text-gray-400">
                     {item.cropName ? `${item.cropName} • ` : ""}
-                    {item.date}
+                    {item.date ? new Date(item.date).toLocaleDateString() : ""}
                   </p>
                 </div>
-                <span className="shrink-0 rounded-full bg-[#E8F5E9] px-2.5 py-1 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
-                  {item.confidenceLevel || item.severity}
-                </span>
-              </div>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <span className="rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                    {item.confidenceLevel || item.severity}
+                  </span>
+                  <span className="inline-flex items-center gap-0.5 text-xs font-bold text-[#1B5E20] dark:text-[#8BC34A]">
+                    {t.viewSavedReportBtn}
+                  </span>
+                </div>
+              </button>
             ))}
           </div>
         </div>

@@ -37,6 +37,10 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
   const report = diagnosisResult?.report || diagnosisResult || {};
   const organicMedName = report.organicMedicine || "";
   const chemicalMedName = report.chemicalMedicine || "";
+  const allRemedyTerms = Array.isArray(report.allRemedyTerms) ? report.allRemedyTerms : [];
+  const remedyTermsKey = Array.from(
+    new Set([organicMedName, chemicalMedName, ...allRemedyTerms].filter(Boolean))
+  ).join(",");
   const cropName = report.cropName || "Crop";
   const diseaseName = report.diseaseName || "";
 
@@ -102,12 +106,12 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
     setShopsError(null);
     try {
       const params = new URLSearchParams();
+      params.set("radiusKm", "150");
       if (location?.lat && location?.lon) {
         params.set("lat", String(location.lat));
         params.set("lng", String(location.lon));
       }
-      const tech = [organicMedName, chemicalMedName].filter(Boolean).join(",");
-      if (tech) params.set("technicalNames", tech);
+      if (remedyTermsKey) params.set("technicalNames", remedyTermsKey);
 
       const res = await fetch(`/api/shops?${params.toString()}`, {
         headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
@@ -123,7 +127,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
     } finally {
       setShopsLoading(false);
     }
-  }, [location, organicMedName, chemicalMedName, accessToken]);
+  }, [location, remedyTermsKey, accessToken]);
 
   useEffect(() => {
     loadShops();
@@ -176,16 +180,36 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
       .catch(() => {});
   }, [dashboardOpen, activeShopId, accessToken]);
 
-  // Extract real matched or stocked products across nearby registered shops
+  // Strictly sort shops nearest-first by buyer distance (range-wise)
+  const sortedShops = [...shops].sort((a, b) => {
+    const da = a.distanceKm !== null && a.distanceKm !== undefined ? Number(a.distanceKm) : 999999;
+    const db = b.distanceKm !== null && b.distanceKm !== undefined ? Number(b.distanceKm) : 999999;
+    return da - db;
+  });
+
+  // Extract real matched or stocked products across nearby registered shops (strictly nearest-first)
   const matchedOffers = [];
-  for (const shop of shops) {
+  for (const shop of sortedShops) {
     if (!Array.isArray(shop.products)) continue;
     for (const prod of shop.products) {
-      if (prod.matchesScan || (!organicMedName && !chemicalMedName)) {
+      if (prod.matchesScan || !remedyTermsKey) {
         matchedOffers.push({ shop, product: prod });
       }
     }
   }
+  matchedOffers.sort((a, b) => {
+    const da =
+      a.shop.distanceKm !== null && a.shop.distanceKm !== undefined
+        ? Number(a.shop.distanceKm)
+        : 999999;
+    const db =
+      b.shop.distanceKm !== null && b.shop.distanceKm !== undefined
+        ? Number(b.shop.distanceKm)
+        : 999999;
+    if (da !== db) return da - db;
+    if (a.product.in_stock !== b.product.in_stock) return a.product.in_stock ? -1 : 1;
+    return Number(a.product.price || 0) - Number(b.product.price || 0);
+  });
 
   const handleConfirmOrder = async (e) => {
     e.preventDefault();
@@ -386,6 +410,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
   return (
     <div className="space-y-4">
       {/* 1. PER-SHOP RECOMMENDED MEDICINE AVAILABILITY (ZERO FAKE PRICES) */}
+      {!report.isHealthy && (
       <div className="rounded-[22px] border border-[#A5D6A7] bg-white p-4 shadow-card dark:border-[#26382E] dark:bg-[#16221B]">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -394,7 +419,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
             </div>
             <div>
               <h3 className="ios-card-title text-[#1B5E20] dark:text-[#8BC34A]">
-                {t.orderMedicinesTitle}
+                {diseaseName ? t.diseaseMatchedMedicinesHeading || t.orderMedicinesTitle : t.orderMedicinesTitle}
               </h3>
               <p className="text-xs leading-[1.4] text-gray-500 dark:text-gray-400">
                 {organicMedName || chemicalMedName
@@ -430,20 +455,27 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
           </div>
         ) : (
           <div className="mt-3 space-y-2.5">
-            {matchedOffers.map(({ shop, product }) => (
+            {matchedOffers.map(({ shop, product }, idx) => (
               <div
                 key={`${shop.id}-${product.id}`}
                 className="rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] p-3 dark:border-[#26382E] dark:bg-[#0B120E]"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="inline-block rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
-                      {product.type} • {product.pack_size}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="inline-block rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                        {product.type} • {product.pack_size}
+                      </span>
+                      {idx === 0 && shop.distanceKm !== null && (
+                        <span className="inline-block rounded-full bg-[#1B5E20] px-2 py-0.5 text-[11px] font-medium leading-[1.2] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
+                          📍 {t.nearestBadgeLabel} ({shop.distanceKm} km)
+                        </span>
+                      )}
+                    </div>
                     <h4 className="mt-1 text-xs font-extrabold">{product.name}</h4>
                     <p className="text-xs leading-[1.4] text-gray-500">
                       {product.technical_name} • 🏪 {shop.shop_name}
-                      {shop.distanceKm !== null ? ` (${shop.distanceKm} km)` : ""}
+                      {shop.distanceKm !== null ? ` • ${shop.distanceKm} km` : ""}
                     </p>
                     <p className="mt-0.5 text-xs leading-[1.4] text-gray-400">
                       {formatDaysAgo(product.updated_at, t)} •{" "}
@@ -473,6 +505,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
           </div>
         )}
       </div>
+      )}
 
       {/* SHOPKEEPER DASHBOARD (REAL SUPABASE INVENTORY + ORDERS) */}
       {dashboardOpen && (
@@ -595,14 +628,15 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
             </div>
             <div>
               <h3 className="ios-card-title text-[#142815] dark:text-[#F1F5F2]">
-                {t.nearbyKendrasTitle}
+                {t.allNearbyShopsRangeHeading || t.nearbyKendrasTitle}
               </h3>
               <p className="text-xs leading-[1.4] text-gray-500">
+                {t.rangeWiseOrderNote}
                 {shopsSource
-                  ? `${t.sourceLabel}: ${shopsSource} • ${
-                      shopsUpdated ? new Date(shopsUpdated).toLocaleTimeString() : ""
+                  ? ` • ${shopsSource}${
+                      shopsUpdated ? ` (${new Date(shopsUpdated).toLocaleTimeString()})` : ""
                     }`
-                  : t.sourceLabel}
+                  : ""}
               </p>
             </div>
           </div>
@@ -645,7 +679,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
           </div>
         ) : (
           <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-            {shops.map((shop) => {
+            {sortedShops.map((shop, shopIdx) => {
               const mapUrl = `https://www.google.com/maps/search/?api=1&query=${shop.lat},${shop.lng}`;
               return (
                 <div
@@ -654,7 +688,14 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h4 className="truncate text-xs font-extrabold">{shop.shop_name}</h4>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <h4 className="truncate text-xs font-extrabold">{shop.shop_name}</h4>
+                        {shopIdx === 0 && shop.distanceKm !== null && (
+                          <span className="rounded-full bg-[#1B5E20] px-2 py-0.5 text-[11px] font-medium leading-[1.2] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
+                            {t.nearestBadgeLabel}
+                          </span>
+                        )}
+                      </div>
                       <p className="mt-0.5 text-xs leading-[1.4] text-gray-500 dark:text-gray-400">
                         {shop.owner_name ? `${shop.owner_name} • ` : ""}
                         {shop.village}

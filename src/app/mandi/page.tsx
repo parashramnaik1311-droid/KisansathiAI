@@ -138,6 +138,30 @@ export default function MandiPage() {
   }, [setLatestMandi]);
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const comm = (params.get("commodity") || "").trim();
+    const dist = (params.get("district") || "").trim();
+    if (comm) {
+      const matched = MANDI_COMMODITIES.find(
+        (c) =>
+          c.id.toLowerCase() === comm.toLowerCase() ||
+          c.agmarknet.toLowerCase() === comm.toLowerCase()
+      );
+      if (matched) {
+        setSelectedCommodity(matched);
+        setCustomCommodity("");
+      } else {
+        setCustomCommodity(comm);
+        setSearchQuery(comm);
+      }
+    }
+    if (dist) {
+      setDistrictFilter(dist);
+    }
+  }, []);
+
+  useEffect(() => {
     let active = true;
     setDistrictsLoading(true);
     const params = new URLSearchParams();

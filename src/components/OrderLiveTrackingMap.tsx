@@ -23,15 +23,19 @@ const TILE_SIZE = 256;
 
 function buildMapTileUrls(z: number, x: number, y: number) {
   const customTpl = process.env.NEXT_PUBLIC_MAP_TILE_URL;
+  const cartoKey =
+    process.env.NEXT_PUBLIC_CARTO_API_KEY || "cb1_5jm6_1_fe50b6ca0ceb6c975c4d84d0";
+  const carto = `https://basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png?key=${encodeURIComponent(
+    cartoKey
+  )}`;
   const esri = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${y}/${x}`;
-  const osm = `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
   if (customTpl) {
     return {
       url: customTpl.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y)),
       fallbackUrl: esri,
     };
   }
-  return { url: esri, fallbackUrl: osm };
+  return { url: carto, fallbackUrl: esri };
 }
 
 function projectLatLng(lat: number, lng: number, zoom: number) {

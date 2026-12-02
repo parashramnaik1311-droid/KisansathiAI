@@ -568,10 +568,7 @@ export default function HomePage() {
 
         {providers.length === 0 ? (
           <div className="mt-3 rounded-2xl border border-dashed border-[#A5D6A7] bg-[#F5F7F5] p-4 text-center text-[15px] font-normal leading-[1.55] text-gray-500 dark:border-[#26382E] dark:bg-[#16221B]">
-            {t.noDataYet} —{" "}
-            <Link href="/bookings" className="font-semibold underline text-[#1B5E20] dark:text-[#8BC34A]">
-              {t.listMachineBtn}
-            </Link>
+            {t.noDataYet}
           </div>
         ) : (
           <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">

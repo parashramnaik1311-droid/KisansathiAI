@@ -451,19 +451,6 @@ export default function MyOrdersPage() {
                     </div>
                   )}
 
-                  {/* Cancellation Reason Banner */}
-                  {isTerminalFail && (
-                    <div className="mt-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium leading-[1.4] text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300">
-                      {t.cancelReasonPrefix} (
-                      {ord.cancelled_by === "partner"
-                        ? t.cancelledByPartner
-                        : ord.cancelled_by === "seller"
-                        ? t.cancelledBySeller
-                        : t.cancelledByBuyer}
-                      ): {ord.cancel_reason || t.noCancelReasonProvided}
-                    </div>
-                  )}
-
                   {/* Delivered Clean Strip */}
                   {!isTerminalFail && stepIdx === 5 && (
                     <div className="mt-2.5 flex items-center justify-between rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold leading-[1.4] text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">

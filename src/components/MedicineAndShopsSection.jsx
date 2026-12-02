@@ -393,10 +393,10 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
               <ShoppingBag className="h-4 w-4" />
             </div>
             <div>
-              <h3 className="text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+              <h3 className="ios-card-title text-[#1B5E20] dark:text-[#8BC34A]">
                 {t.orderMedicinesTitle}
               </h3>
-              <p className="text-[10.5px] text-gray-500 dark:text-gray-400">
+              <p className="text-xs leading-[1.4] text-gray-500 dark:text-gray-400">
                 {organicMedName || chemicalMedName
                   ? `${organicMedName}${chemicalMedName ? ` • ${chemicalMedName}` : ""}`
                   : t.orderMedicinesSub}
@@ -406,7 +406,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
           <button
             type="button"
             onClick={() => setDashboardOpen((v) => !v)}
-            className="rounded-full border border-[#8BC34A] px-2.5 py-1 text-[10px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:text-[#8BC34A]"
+            className="rounded-full border border-[#8BC34A] px-2.5 py-1 text-xs font-semibold leading-[1.35] text-[#1B5E20] dark:border-[#26382E] dark:text-[#8BC34A]"
           >
             {t.shopDashboardTab}
           </button>
@@ -424,7 +424,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
         {matchedOffers.length === 0 ? (
           <div className="mt-3 rounded-2xl border border-dashed border-[#A5D6A7] bg-[#F5F7F5] p-3.5 text-center text-xs font-bold text-gray-600 dark:border-[#26382E] dark:bg-[#0B120E] dark:text-gray-300">
             <p>{t.noNearbyStockCall}</p>
-            <p className="mt-1.5 text-[10.5px] font-semibold text-gray-500">
+            <p className="mt-1.5 text-xs leading-[1.4] font-semibold text-gray-500">
               ⚠️ {t.pesticideDisclaimer}
             </p>
           </div>
@@ -437,15 +437,15 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="inline-block rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[10px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                    <span className="inline-block rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
                       {product.type} • {product.pack_size}
                     </span>
                     <h4 className="mt-1 text-xs font-extrabold">{product.name}</h4>
-                    <p className="text-[10.5px] text-gray-500">
+                    <p className="text-xs leading-[1.4] text-gray-500">
                       {product.technical_name} • 🏪 {shop.shop_name}
                       {shop.distanceKm !== null ? ` (${shop.distanceKm} km)` : ""}
                     </p>
-                    <p className="mt-0.5 text-[10px] text-gray-400">
+                    <p className="mt-0.5 text-xs leading-[1.4] text-gray-400">
                       {formatDaysAgo(product.updated_at, t)} •{" "}
                       {product.in_stock ? t.inStockBadge : t.outOfStockLabel}
                     </p>
@@ -461,7 +461,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
                         setPacks(1);
                         setCheckoutTarget({ shop, product });
                       }}
-                      className="mt-1.5 rounded-full bg-[#1B5E20] px-3 py-1.5 text-[11px] font-extrabold text-white disabled:opacity-50 dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                      className="mt-1.5 rounded-full bg-[#1B5E20] px-3 py-1.5 text-[11px] font-medium leading-[1.2] text-white disabled:opacity-50 dark:bg-[#8BC34A] dark:text-[#0B120E]"
                     >
                       {t.orderNowBtn}
                     </button>
@@ -469,7 +469,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
                 </div>
               </div>
             ))}
-            <p className="text-[10px] text-gray-500">⚠️ {t.pesticideDisclaimer}</p>
+            <p className="text-xs leading-[1.4] text-gray-500">⚠️ {t.pesticideDisclaimer}</p>
           </div>
         )}
       </div>
@@ -533,7 +533,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
                 </div>
                 <button
                   type="submit"
-                  className="w-full rounded-xl bg-[#1B5E20] py-2 text-xs font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                  className="w-full rounded-[12px] bg-[#1B5E20] py-3 text-[15px] sm:text-base font-semibold text-white dark:bg-[#8BC34A] dark:text-[#0B120E] min-h-[48px] leading-[1.2]"
                 >
                   {t.addProductBtn}
                 </button>
@@ -558,21 +558,21 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
                           {ord.status}
                         </span>
                       </div>
-                      <p className="text-[11px] text-gray-500">
+                      <p className="text-xs leading-[1.4] text-gray-500">
                         {ord.village} • ₹{ord.total_amount} • {ord.delivery_mode}
                       </p>
                       <div className="mt-2 flex gap-2">
                         <button
                           type="button"
                           onClick={() => updateOrderStatus(ord.id, "accepted")}
-                          className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[10.5px] font-bold text-white"
+                          className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs leading-[1.4] font-bold text-white"
                         >
                           {t.acceptBtn}
                         </button>
                         <button
                           type="button"
                           onClick={() => updateOrderStatus(ord.id, "delivered")}
-                          className="rounded-lg bg-[#1B5E20] px-2.5 py-1 text-[10.5px] font-bold text-white"
+                          className="rounded-lg bg-[#1B5E20] px-2.5 py-1 text-xs leading-[1.4] font-bold text-white"
                         >
                           {t.markDeliveredBtn}
                         </button>
@@ -594,10 +594,10 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
               <Store className="h-4 w-4" />
             </div>
             <div>
-              <h3 className="text-xs font-extrabold text-[#142815] dark:text-[#F1F5F2]">
+              <h3 className="ios-card-title text-[#142815] dark:text-[#F1F5F2]">
                 {t.nearbyKendrasTitle}
               </h3>
-              <p className="text-[10px] text-gray-500">
+              <p className="text-xs leading-[1.4] text-gray-500">
                 {shopsSource
                   ? `${t.sourceLabel}: ${shopsSource} • ${
                       shopsUpdated ? new Date(shopsUpdated).toLocaleTimeString() : ""
@@ -613,7 +613,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
               setNewShopLng(location?.lon ? String(location.lon) : "");
               setRegisterOpen(true);
             }}
-            className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2.5 py-1.5 text-[10.5px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]"
+            className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2.5 py-1.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]"
           >
             <Plus className="h-3.5 w-3.5" />
             {t.addShopBtn}
@@ -655,13 +655,13 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <h4 className="truncate text-xs font-extrabold">{shop.shop_name}</h4>
-                      <p className="mt-0.5 text-[10.5px] text-gray-500 dark:text-gray-400">
+                      <p className="mt-0.5 text-xs leading-[1.4] text-gray-500 dark:text-gray-400">
                         {shop.owner_name ? `${shop.owner_name} • ` : ""}
                         {shop.village}
                         {shop.district ? `, ${shop.district}` : ""}
                       </p>
                     </div>
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10.5px] font-extrabold text-[#1B5E20] shadow-sm dark:bg-[#16221B] dark:text-[#8BC34A]">
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] shadow-sm dark:bg-[#16221B] dark:text-[#8BC34A]">
                       <Star className="h-3 w-3 fill-[#FDD835] text-[#FDD835]" />
                       {shop.avgRating !== null
                         ? `${shop.avgRating} (${shop.reviewCount})`
@@ -669,7 +669,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
                     </span>
                   </div>
 
-                  <div className="mt-2 flex flex-wrap items-center gap-2 text-[10.5px]">
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs leading-[1.4]">
                     {shop.distanceKm !== null && (
                       <span className="inline-flex items-center gap-1 font-bold text-gray-600 dark:text-gray-300">
                         <MapPin className="h-3 w-3 text-[#2E7D32] dark:text-[#8BC34A]" />
@@ -693,7 +693,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
                       {shop.products.slice(0, 6).map((prod) => (
                         <span
                           key={prod.id}
-                          className="rounded-lg border border-[#DCE8D8] bg-white px-2 py-0.5 text-[10px] font-bold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
+                          className="rounded-lg border border-[#DCE8D8] bg-white px-2 py-0.5 text-xs leading-[1.4] font-bold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
                         >
                           {PRODUCT_CATEGORY_META[inferProductCategory(prod)]?.emoji || "📦"} {prod.name} • ₹{prod.price}/{prod.pack_size}
                         </span>
@@ -705,7 +705,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
                     {shop.phone && (
                       <a
                         href={`tel:+91${shop.phone}`}
-                        className="flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#2E7D32] bg-white py-2 text-[11px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
+                        className="flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#2E7D32] bg-white py-2 text-xs leading-[1.4] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
                       >
                         <Phone className="h-3.5 w-3.5" />
                         {t.callNowBtn}
@@ -716,7 +716,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
                         href={getWhatsAppUrl(shop)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#25D366] py-2 text-[11px] font-extrabold text-white"
+                        className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#25D366] py-2 text-xs leading-[1.4] font-extrabold text-white"
                       >
                         <MessageCircle className="h-3.5 w-3.5" />
                         {t.orderWhatsAppBtn}
@@ -726,7 +726,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
                       href={mapUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-center justify-center gap-1 rounded-xl bg-white px-3 py-2 text-[11px] font-extrabold text-gray-700 dark:bg-[#16221B] dark:text-gray-200"
+                      className="flex items-center justify-center gap-1 rounded-xl bg-white px-3 py-2 text-xs leading-[1.4] font-extrabold text-gray-700 dark:bg-[#16221B] dark:text-gray-200"
                     >
                       <MapPin className="h-3.5 w-3.5" />
                       {t.directionsBtn}
@@ -848,7 +848,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
               <button
                 type="submit"
                 disabled={orderBusy}
-                className="w-full rounded-2xl bg-[#1B5E20] py-3 text-xs font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                className="w-full rounded-[12px] bg-[#1B5E20] py-3 text-[15px] sm:text-base font-semibold text-white dark:bg-[#8BC34A] dark:text-[#0B120E] min-h-[48px] leading-[1.2]"
               >
                 {orderBusy ? t.savingLabel : t.confirmMedOrder}
               </button>
@@ -867,7 +867,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
             <div className="flex items-start justify-between">
               <div>
                 <h3 className="text-base font-extrabold">{t.registerShopTitle}</h3>
-                <p className="text-[11px] text-gray-500">{t.savedSupabaseNote}</p>
+                <p className="text-xs leading-[1.4] text-gray-500">{t.savedSupabaseNote}</p>
               </div>
               <button
                 type="button"
@@ -968,7 +968,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
                         },
                       ])
                     }
-                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#1B5E20] px-2.5 py-1 text-[10px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#1B5E20] px-2.5 py-1 text-[11px] font-medium leading-[1.2] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
                   >
                     <Plus className="h-3 w-3" />
                     {t.addRowBtn}
@@ -982,7 +982,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
                       className="space-y-1.5 rounded-xl border border-[#DCE8D8] bg-white p-2.5 dark:border-[#26382E] dark:bg-[#16221B]"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <label className="flex items-center gap-1.5 text-[10.5px] font-bold">
+                        <label className="flex items-center gap-1.5 text-xs leading-[1.4] font-bold">
                           <input
                             type="checkbox"
                             checked={row.isCustom}
@@ -1019,7 +1019,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
                               )
                             )
                           }
-                          className="w-full rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-bold dark:border-[#26382E] dark:bg-[#0B120E]"
+                          className="w-full rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-xs leading-[1.4] font-bold dark:border-[#26382E] dark:bg-[#0B120E]"
                         >
                           <option value="">{t.selectCatalogOpt}</option>
                           {catalog.map((p) => (
@@ -1041,7 +1041,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
                               )
                             }
                             placeholder={t.itemNameLabel}
-                            className="w-full rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                            className="w-full rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-xs leading-[1.4] font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
                           />
                           <div className="grid grid-cols-3 gap-1.5">
                             <input
@@ -1055,7 +1055,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
                                 )
                               }
                               placeholder={t.technicalOrBrandLabel}
-                              className="col-span-2 rounded-lg border border-gray-200 bg-[#F5F7F5] px-2 py-1.5 text-[11px] font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                              className="col-span-2 rounded-lg border border-gray-200 bg-[#F5F7F5] px-2 py-1.5 text-xs leading-[1.4] font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
                             />
                             <select
                               value={row.type}
@@ -1066,7 +1066,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
                                   )
                                 )
                               }
-                              className="rounded-lg border border-gray-200 bg-[#F5F7F5] px-1.5 py-1.5 text-[11px] font-bold dark:border-[#26382E] dark:bg-[#0B120E]"
+                              className="rounded-lg border border-gray-200 bg-[#F5F7F5] px-1.5 py-1.5 text-xs leading-[1.4] font-bold dark:border-[#26382E] dark:bg-[#0B120E]"
                             >
                               <option value="chemical">{t.itemCategoryMedicine}</option>
                               <option value="organic">{t.itemCategoryOrganic}</option>
@@ -1083,7 +1083,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
                               )
                             }
                             placeholder={t.packSizeLabel}
-                            className="w-full rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                            className="w-full rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-xs leading-[1.4] font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
                           />
                         </div>
                       )}
@@ -1101,9 +1101,9 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
                             )
                           }
                           placeholder={t.priceInrLabel}
-                          className="rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                          className="rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-xs leading-[1.4] font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
                         />
-                        <label className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-bold dark:border-[#26382E] dark:bg-[#0B120E]">
+                        <label className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-xs leading-[1.4] font-bold dark:border-[#26382E] dark:bg-[#0B120E]">
                           <input
                             type="checkbox"
                             checked={row.in_stock}
@@ -1145,7 +1145,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
                 <button
                   type="button"
                   onClick={fillPinFromBrowserGps}
-                  className="flex items-center justify-center gap-1 rounded-xl bg-[#E8F5E9] px-2 py-2 text-[11px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]"
+                  className="flex items-center justify-center gap-1 rounded-xl bg-[#E8F5E9] px-2 py-2 text-xs leading-[1.4] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]"
                 >
                   <Navigation className="h-3.5 w-3.5" />
                   {t.gpsPinBtn}
@@ -1157,7 +1157,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
               <button
                 type="submit"
                 disabled={regBusy}
-                className="w-full rounded-2xl bg-[#1B5E20] py-3 text-xs font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                className="w-full rounded-[12px] bg-[#1B5E20] py-3 text-[15px] sm:text-base font-semibold text-white dark:bg-[#8BC34A] dark:text-[#0B120E] min-h-[48px] leading-[1.2]"
               >
                 {regBusy ? t.savingLabel : t.submitShopBtn}
               </button>

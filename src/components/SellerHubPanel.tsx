@@ -878,12 +878,12 @@ export default function SellerHubPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#FDD835] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#142815]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#FDD835] px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] uppercase tracking-wider text-[#142815]">
                 <Store className="h-3 w-3" />
                 {listingsOnly ? t.sellerCatalogTitle : t.navSellerHub}
               </span>
               {!listingsOnly && totalPending > 0 && (
-                <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-medium leading-[1.2] text-white">
                   {totalPending} New
                 </span>
               )}
@@ -891,7 +891,7 @@ export default function SellerHubPanel({
             <h2 className="mt-1.5 text-base font-extrabold tracking-tight sm:text-lg">
               {listingsOnly ? t.sellerListingsLabel : t.sellerHubTitle}
             </h2>
-            <p className="text-[11px] text-[#E8F5E9]">
+            <p className="text-xs leading-[1.4] text-[#E8F5E9]">
               {listingsOnly ? t.profileManageSub : t.sellerHubSubtitle}
             </p>
           </div>
@@ -912,13 +912,13 @@ export default function SellerHubPanel({
               totalListings < 2 ? (
                 <Link
                   href="/bookings?add=1"
-                  className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[11px] font-extrabold text-[#114C22] shadow-sm transition hover:bg-[#E8F5E9]"
+                  className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-xs font-semibold leading-[1.35] text-[#114C22] shadow-sm transition hover:bg-[#E8F5E9]"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   {t.addBtn}
                 </Link>
               ) : (
-                <span className="rounded-full bg-white/20 px-2.5 py-1 text-[10.5px] font-extrabold text-[#FDD835]">
+                <span className="rounded-full bg-white/20 px-2.5 py-1 text-[11px] font-medium leading-[1.2] text-[#FDD835]">
                   2/2 Max
                 </span>
               )
@@ -926,7 +926,7 @@ export default function SellerHubPanel({
             {(compact || listingsOnly) && (
               <Link
                 href="/seller"
-                className="inline-flex items-center gap-0.5 rounded-full bg-[#8BC34A] px-3 py-1.5 text-[11px] font-extrabold text-[#0B120E]"
+                className="inline-flex items-center gap-0.5 rounded-full bg-[#8BC34A] px-3 py-1.5 text-xs font-semibold leading-[1.35] text-[#0B120E]"
               >
                 {t.openFullSellerHubBtn}
                 <ChevronRight className="h-3.5 w-3.5" />
@@ -939,21 +939,21 @@ export default function SellerHubPanel({
         {!listingsOnly && (
           <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
             <div className="rounded-2xl bg-white/15 p-2.5 backdrop-blur-sm">
-              <p className="flex items-center gap-1 text-[10px] font-bold text-[#DCEDC8]">
+              <p className="flex items-center gap-1 text-xs leading-[1.4] font-bold text-[#DCEDC8]">
                 <Clock className="h-3 w-3" />
                 {t.sellerPendingLabel}
               </p>
               <p className="mt-0.5 text-lg font-extrabold text-white">{totalPending}</p>
             </div>
             <div className="rounded-2xl bg-white/15 p-2.5 backdrop-blur-sm">
-              <p className="flex items-center gap-1 text-[10px] font-bold text-[#DCEDC8]">
+              <p className="flex items-center gap-1 text-xs leading-[1.4] font-bold text-[#DCEDC8]">
                 <MessageSquare className="h-3 w-3" />
                 {t.sellerEnquiriesLabel}
               </p>
               <p className="mt-0.5 text-lg font-extrabold text-white">{enquiries.length}</p>
             </div>
             <div className="rounded-2xl bg-white/15 p-2.5 backdrop-blur-sm">
-              <p className="flex items-center gap-1 text-[10px] font-bold text-[#DCEDC8]">
+              <p className="flex items-center gap-1 text-xs leading-[1.4] font-bold text-[#DCEDC8]">
                 <ShoppingBag className="h-3 w-3" />
                 {t.sellerBookingsLabel} + {t.sellerOrdersLabel}
               </p>
@@ -962,7 +962,7 @@ export default function SellerHubPanel({
               </p>
             </div>
             <div className="rounded-2xl bg-white/15 p-2.5 backdrop-blur-sm">
-              <p className="flex items-center gap-1 text-[10px] font-bold text-[#DCEDC8]">
+              <p className="flex items-center gap-1 text-xs leading-[1.4] font-bold text-[#DCEDC8]">
                 <IndianRupee className="h-3 w-3" />
                 {t.sellerRevenueLabel}
               </p>
@@ -991,7 +991,7 @@ export default function SellerHubPanel({
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-extrabold transition ${
+              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold leading-[1.35] transition ${
                 activeTab === item.id
                   ? "bg-[#1B5E20] text-white shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
                   : "bg-white text-[#142815] border border-[#DCE8D8] dark:border-[#26382E] dark:bg-[#16221B] dark:text-gray-200"
@@ -1026,7 +1026,7 @@ export default function SellerHubPanel({
         {/* INCOMING AGRO SHOP ORDERS */}
         {visibleOrders.length > 0 && (
           <div className="space-y-2">
-            <p className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[#1B5E20] dark:text-[#8BC34A]">
+            <p className="flex items-center gap-1.5 text-xs leading-[1.4] font-extrabold uppercase tracking-wide text-[#1B5E20] dark:text-[#8BC34A]">
               <ShoppingBag className="h-3.5 w-3.5" />
               {t.sellerOrdersLabel} ({visibleOrders.length})
             </p>
@@ -1074,12 +1074,12 @@ export default function SellerHubPanel({
                         <p className="truncate font-extrabold text-[#142815] dark:text-[#F1F5F2]">
                           {ord.agro_shops?.shop_name || ord.order_code}
                         </p>
-                        <p className="text-[10.5px] text-gray-500">
+                        <p className="text-xs leading-[1.4] text-gray-500">
                           #{ord.order_code} • {ord.delivery_mode}
                         </p>
                       </div>
                       <span
-                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${statusPillClasses(
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] uppercase ${statusPillClasses(
                           effectiveStatus
                         )}`}
                       >
@@ -1102,7 +1102,7 @@ export default function SellerHubPanel({
                           ₹{ord.total_amount}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-[11px] text-gray-600 dark:text-gray-300">
+                      <p className="mt-0.5 text-xs leading-[1.4] text-gray-600 dark:text-gray-300">
                         📍 {ord.village} • 📞 {phone10}
                         {ord.payment_method === "upi_qr" && ord.payment_collected
                           ? ` • ${t.paidOnlineTag}`
@@ -1110,17 +1110,17 @@ export default function SellerHubPanel({
                       </p>
 
                       {isCancelledOrRejected && (
-                        <div className="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] font-bold text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300">
+                        <div className="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-2 text-xs leading-[1.4] font-bold text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300">
                           {t.cancelReasonPrefix} ({cancelledByLabel}):{" "}
                           {ord.cancel_reason || t.noCancelReasonProvided}
                         </div>
                       )}
 
                       {isDelivered && (
-                        <div className="mt-2 flex flex-wrap items-center justify-between gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] font-extrabold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs leading-[1.4] font-extrabold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
                           <span>{t.orderDeliveredSafeMsg}</span>
                           {ord.delivery_partner && (
-                            <span className="text-[10px] font-bold">
+                            <span className="text-xs leading-[1.4] font-bold">
                               {ord.delivery_partner.full_name}
                             </span>
                           )}
@@ -1132,7 +1132,7 @@ export default function SellerHubPanel({
                           {ord.items.map((it, idx) => (
                             <span
                               key={idx}
-                              className="rounded-md bg-[#F1F8E9] px-2 py-0.5 text-[10px] font-bold text-[#1B5E20] dark:bg-[#0B120E] dark:text-[#A5D6A7]"
+                              className="rounded-md bg-[#F1F8E9] px-2 py-0.5 text-xs leading-[1.4] font-bold text-[#1B5E20] dark:bg-[#0B120E] dark:text-[#A5D6A7]"
                             >
                               {it.name} × {it.quantity || 1}
                             </span>
@@ -1145,16 +1145,16 @@ export default function SellerHubPanel({
                     {ord.delivery_mode === "delivery" && !isCancelledOrRejected && !isDelivered && (
                       <div className="mt-2 rounded-xl border border-[#CBE0C4] bg-[#F1F8E9]/80 p-2 dark:border-[#2E7D32]/50 dark:bg-[#102016]">
                         {ord.status === "pending" ? (
-                          <p className="flex items-center gap-1.5 text-[10.5px] font-bold text-amber-800 dark:text-amber-300">
+                          <p className="flex items-center gap-1.5 text-xs leading-[1.4] font-bold text-amber-800 dark:text-amber-300">
                             <Radio className="h-3.5 w-3.5 shrink-0" />
                             {t.partnerAcceptLiveHint}
                           </p>
                         ) : !ord.delivery_partner ? (
-                          <p className="flex items-center gap-1.5 text-[10.5px] font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                          <p className="flex items-center gap-1.5 text-xs leading-[1.4] font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
                             <Radio className="h-3.5 w-3.5 shrink-0 animate-pulse" />
                             {t.searchingPartnerLiveHint}
                             {ord.pickup_otp ? (
-                              <span className="ml-auto rounded-md bg-white px-1.5 py-0.5 text-[10px] text-[#14532D] dark:bg-[#0B120E] dark:text-[#A5D6A7]">
+                              <span className="ml-auto rounded-md bg-white px-1.5 py-0.5 text-xs leading-[1.4] text-[#14532D] dark:bg-[#0B120E] dark:text-[#A5D6A7]">
                                 Pickup OTP: {ord.pickup_otp}
                               </span>
                             ) : null}
@@ -1162,13 +1162,13 @@ export default function SellerHubPanel({
                         ) : (
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="min-w-0">
-                              <p className="flex items-center gap-1 text-[11px] font-extrabold text-[#14532D] dark:text-[#A5D6A7]">
+                              <p className="flex items-center gap-1 text-xs leading-[1.4] font-extrabold text-[#14532D] dark:text-[#A5D6A7]">
                                 <Truck className="h-3.5 w-3.5 shrink-0" />
                                 <span className="truncate">
                                   {ord.delivery_partner.full_name} ({ord.delivery_partner.vehicle_type.toUpperCase()} • {ord.delivery_partner.vehicle_number})
                                 </span>
                               </p>
-                              <p className="mt-0.5 text-[10px] font-bold text-gray-600 dark:text-gray-300">
+                              <p className="mt-0.5 text-xs leading-[1.4] font-bold text-gray-600 dark:text-gray-300">
                                 {ord.delivery_status === "assigned"
                                   ? t.partnerHeadingPickupMsg
                                   : ord.delivery_status === "picked_up"
@@ -1185,7 +1185,7 @@ export default function SellerHubPanel({
                               {ord.delivery_partner.phone && (
                                 <a
                                   href={`tel:+91${cleanTenDigits(ord.delivery_partner.phone)}`}
-                                  className="inline-flex items-center gap-1 rounded-lg bg-[#1B5E20] px-2 py-1 text-[10px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[#1B5E20] px-2 py-1 text-xs leading-[1.4] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
                                 >
                                   <Phone className="h-3 w-3" />
                                   {t.partnerCallBtn}
@@ -1201,7 +1201,7 @@ export default function SellerHubPanel({
                       {phone10 && (
                         <a
                           href={`tel:+91${phone10}`}
-                          className="inline-flex items-center gap-1 rounded-xl border border-[#2E7D32] bg-white px-2.5 py-1.5 text-[10.5px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
+                          className="inline-flex items-center gap-1 rounded-xl border border-[#2E7D32] bg-white px-2.5 py-1.5 text-xs leading-[1.4] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
                         >
                           <Phone className="h-3 w-3" />
                           {t.callNowBtn}
@@ -1212,7 +1212,7 @@ export default function SellerHubPanel({
                           href={waUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-xl bg-[#25D366] px-2.5 py-1.5 text-[10.5px] font-extrabold text-white"
+                          className="inline-flex items-center gap-1 rounded-xl bg-[#25D366] px-2.5 py-1.5 text-xs leading-[1.4] font-extrabold text-white"
                         >
                           <MessageCircle className="h-3 w-3" />
                           WhatsApp
@@ -1224,7 +1224,7 @@ export default function SellerHubPanel({
                             type="button"
                             disabled={busyId === ord.id}
                             onClick={() => updateOrderStatus(ord.id, "accepted")}
-                            className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-[10.5px] font-extrabold text-white disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-xs leading-[1.4] font-extrabold text-white disabled:opacity-50"
                           >
                             <CheckCircle2 className="h-3 w-3" />
                             {t.acceptBtn}
@@ -1233,7 +1233,7 @@ export default function SellerHubPanel({
                             type="button"
                             disabled={busyId === ord.id}
                             onClick={() => openSellerCancelModal(ord, "rejected")}
-                            className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-2.5 py-1.5 text-[10.5px] font-extrabold text-white disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-2.5 py-1.5 text-xs leading-[1.4] font-extrabold text-white disabled:opacity-50"
                           >
                             <XCircle className="h-3 w-3" />
                             {t.rejectBtn}
@@ -1249,14 +1249,14 @@ export default function SellerHubPanel({
                                 type="button"
                                 disabled={busyId === ord.id}
                                 onClick={() => updateOrderStatus(ord.id, "packed")}
-                                className="inline-flex items-center gap-1 rounded-xl bg-amber-500 px-2.5 py-1.5 text-[10.5px] font-extrabold text-emerald-950 disabled:opacity-50"
+                                className="inline-flex items-center gap-1 rounded-xl bg-amber-500 px-2.5 py-1.5 text-xs leading-[1.4] font-extrabold text-emerald-950 disabled:opacity-50"
                               >
                                 <Package className="h-3 w-3" />
                                 Mark Packed
                               </button>
                             )}
                           {isOutForDelivery ? (
-                            <span className="rounded-xl bg-amber-50 px-2.5 py-1.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+                            <span className="rounded-xl bg-amber-50 px-2.5 py-1.5 text-xs leading-[1.4] font-bold text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
                               {t.outForDeliveryCancelLocked}
                             </span>
                           ) : (
@@ -1264,7 +1264,7 @@ export default function SellerHubPanel({
                               type="button"
                               disabled={busyId === ord.id}
                               onClick={() => openSellerCancelModal(ord, "cancelled")}
-                              className="inline-flex items-center gap-1 rounded-xl border border-rose-500 px-2.5 py-1.5 text-[10.5px] font-extrabold text-rose-700 disabled:opacity-50 dark:text-rose-300"
+                              className="inline-flex items-center gap-1 rounded-xl border border-rose-500 px-2.5 py-1.5 text-xs leading-[1.4] font-extrabold text-rose-700 disabled:opacity-50 dark:text-rose-300"
                             >
                               <XCircle className="h-3 w-3" />
                               {t.cancelOrderBtn}
@@ -1280,7 +1280,7 @@ export default function SellerHubPanel({
                             type="button"
                             disabled={busyId === ord.id}
                             onClick={() => updateOrderStatus(ord.id, "delivered")}
-                            className="rounded-xl bg-[#1B5E20] px-3 py-1.5 text-[10.5px] font-extrabold text-white disabled:opacity-50"
+                            className="rounded-xl bg-[#1B5E20] px-3 py-1.5 text-xs leading-[1.4] font-extrabold text-white disabled:opacity-50"
                           >
                             {t.markDeliveredBtn}
                           </button>
@@ -1296,7 +1296,7 @@ export default function SellerHubPanel({
         {/* INCOMING MACHINERY / LABOR BOOKINGS */}
         {visibleBookings.length > 0 && (
           <div className="space-y-2">
-            <p className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[#1B5E20] dark:text-[#8BC34A]">
+            <p className="flex items-center gap-1.5 text-xs leading-[1.4] font-extrabold uppercase tracking-wide text-[#1B5E20] dark:text-[#8BC34A]">
               <CalendarCheck className="h-3.5 w-3.5" />
               {t.sellerBookingsLabel} ({visibleBookings.length})
             </p>
@@ -1318,12 +1318,12 @@ export default function SellerHubPanel({
                         <p className="truncate font-extrabold text-[#142815] dark:text-[#F1F5F2]">
                           {bk.providers?.name || bk.booking_code}
                         </p>
-                        <p className="text-[10.5px] text-gray-500">
+                        <p className="text-xs leading-[1.4] text-gray-500">
                           #{bk.booking_code} • 📅 {bk.booking_date}
                         </p>
                       </div>
                       <span
-                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${statusPillClasses(
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] uppercase ${statusPillClasses(
                           bk.status
                         )}`}
                       >
@@ -1340,7 +1340,7 @@ export default function SellerHubPanel({
                           ₹{bk.estimated_amount}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-[11px] text-gray-600 dark:text-gray-300">
+                      <p className="mt-0.5 text-xs leading-[1.4] text-gray-600 dark:text-gray-300">
                         📍 {bk.village} • Qty: {bk.acres} • 📞 {phone10}
                       </p>
                     </div>
@@ -1349,7 +1349,7 @@ export default function SellerHubPanel({
                       {phone10 && (
                         <a
                           href={`tel:+91${phone10}`}
-                          className="inline-flex items-center gap-1 rounded-xl border border-[#2E7D32] bg-white px-2.5 py-1.5 text-[10.5px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
+                          className="inline-flex items-center gap-1 rounded-xl border border-[#2E7D32] bg-white px-2.5 py-1.5 text-xs leading-[1.4] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
                         >
                           <Phone className="h-3 w-3" />
                           {t.callNowBtn}
@@ -1360,7 +1360,7 @@ export default function SellerHubPanel({
                           href={waUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-xl bg-[#25D366] px-2.5 py-1.5 text-[10.5px] font-extrabold text-white"
+                          className="inline-flex items-center gap-1 rounded-xl bg-[#25D366] px-2.5 py-1.5 text-xs leading-[1.4] font-extrabold text-white"
                         >
                           <MessageCircle className="h-3 w-3" />
                           WhatsApp
@@ -1372,7 +1372,7 @@ export default function SellerHubPanel({
                             type="button"
                             disabled={busyId === bk.id}
                             onClick={() => updateBookingStatus(bk.id, "accepted")}
-                            className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-[10.5px] font-extrabold text-white disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-xs leading-[1.4] font-extrabold text-white disabled:opacity-50"
                           >
                             <CheckCircle2 className="h-3 w-3" />
                             {t.acceptBtn}
@@ -1381,7 +1381,7 @@ export default function SellerHubPanel({
                             type="button"
                             disabled={busyId === bk.id}
                             onClick={() => updateBookingStatus(bk.id, "rejected")}
-                            className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-2.5 py-1.5 text-[10.5px] font-extrabold text-white disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-2.5 py-1.5 text-xs leading-[1.4] font-extrabold text-white disabled:opacity-50"
                           >
                             <XCircle className="h-3 w-3" />
                             {t.rejectBtn}
@@ -1393,7 +1393,7 @@ export default function SellerHubPanel({
                           type="button"
                           disabled={busyId === bk.id}
                           onClick={() => updateBookingStatus(bk.id, "done")}
-                          className="rounded-xl bg-[#1B5E20] px-3 py-1.5 text-[10.5px] font-extrabold text-white disabled:opacity-50"
+                          className="rounded-xl bg-[#1B5E20] px-3 py-1.5 text-xs leading-[1.4] font-extrabold text-white disabled:opacity-50"
                         >
                           {t.markDeliveredBtn}
                         </button>
@@ -1409,7 +1409,7 @@ export default function SellerHubPanel({
         {/* INCOMING ENQUIRIES (Clean Name, Phone, Address, Enquiry + Call/WhatsApp/Send Catalog) */}
         {visibleEnquiries.length > 0 && (
           <div className="space-y-2">
-            <p className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[#1B5E20] dark:text-[#8BC34A]">
+            <p className="flex items-center gap-1.5 text-xs leading-[1.4] font-extrabold uppercase tracking-wide text-[#1B5E20] dark:text-[#8BC34A]">
               <MessageSquare className="h-3.5 w-3.5" />
               {t.sellerEnquiriesLabel} ({visibleEnquiries.length})
             </p>
@@ -1431,12 +1431,12 @@ export default function SellerHubPanel({
                         <p className="truncate text-sm font-extrabold text-[#142815] dark:text-[#F1F5F2]">
                           {enq.buyer_name}
                         </p>
-                        <p className="mt-0.5 text-[11px] font-bold text-[#1B5E20] dark:text-[#8BC34A]">
+                        <p className="mt-0.5 text-xs leading-[1.4] font-bold text-[#1B5E20] dark:text-[#8BC34A]">
                           📞 {phone10 || enq.buyer_phone}
                         </p>
                       </div>
                       <span
-                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${statusPillClasses(
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] uppercase ${statusPillClasses(
                           enq.status
                         )}`}
                       >
@@ -1444,13 +1444,13 @@ export default function SellerHubPanel({
                       </span>
                     </div>
 
-                    <p className="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-gray-600 dark:text-gray-300">
+                    <p className="mt-1.5 flex items-center gap-1 text-xs leading-[1.4] font-semibold text-gray-600 dark:text-gray-300">
                       <MapPin className="h-3.5 w-3.5 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
                       <span className="truncate">{enq.village}</span>
                     </p>
 
                     <div className="mt-2 rounded-xl border border-[#DCE8D8] bg-white p-2.5 dark:border-[#26382E] dark:bg-[#16221B]">
-                      <p className="text-[10px] font-extrabold uppercase tracking-wide text-gray-400">
+                      <p className="text-xs leading-[1.4] font-extrabold uppercase tracking-wide text-gray-400">
                         {t.enquiryLabel}
                       </p>
                       <p className="mt-0.5 text-xs font-bold text-[#142815] dark:text-[#F1F5F2]">
@@ -1465,7 +1465,7 @@ export default function SellerHubPanel({
                           onClick={() => {
                             if (enq.status === "pending") void updateEnquiryStatus(enq.id, "contacted");
                           }}
-                          className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#2E7D32] bg-white px-2 py-2 text-[10.5px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
+                          className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#2E7D32] bg-white px-2 py-2 text-xs leading-[1.4] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
                         >
                           <Phone className="h-3 w-3 shrink-0" />
                           <span className="truncate">{t.callNowBtn}</span>
@@ -1481,7 +1481,7 @@ export default function SellerHubPanel({
                           onClick={() => {
                             if (enq.status === "pending") void updateEnquiryStatus(enq.id, "contacted");
                           }}
-                          className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#25D366] px-2 py-2 text-[10.5px] font-extrabold text-white"
+                          className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#25D366] px-2 py-2 text-xs leading-[1.4] font-extrabold text-white"
                         >
                           <MessageCircle className="h-3 w-3 shrink-0" />
                           <span className="truncate">WhatsApp</span>
@@ -1492,7 +1492,7 @@ export default function SellerHubPanel({
                       <button
                         type="button"
                         onClick={() => handleSendCatalogToEnquirer(enq)}
-                        className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#1B5E20] px-2 py-2 text-[10.5px] font-extrabold text-white shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                        className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#1B5E20] px-2 py-2 text-xs leading-[1.4] font-extrabold text-white shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
                       >
                         <Share2 className="h-3 w-3 shrink-0" />
                         <span className="truncate">{t.sendCatalogBtn}</span>
@@ -1501,7 +1501,7 @@ export default function SellerHubPanel({
 
                     {/* Explicit Status Update Controls */}
                     <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[#DCE8D8] pt-2 dark:border-[#26382E]">
-                      <span className="text-[10px] font-bold text-gray-500">Status:</span>
+                      <span className="text-xs leading-[1.4] font-bold text-gray-500">Status:</span>
                       {(["pending", "contacted", "resolved", "closed"] as const).map((st) => {
                         const isActive = enq.status === st;
                         return (
@@ -1510,7 +1510,7 @@ export default function SellerHubPanel({
                             type="button"
                             disabled={busyId === enq.id || isActive}
                             onClick={() => void updateEnquiryStatus(enq.id, st)}
-                            className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold capitalize transition ${
+                            className={`rounded-full px-2.5 py-1 text-[11px] font-medium leading-[1.2] capitalize transition ${
                               isActive
                                 ? "bg-[#1B5E20] text-white shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
                                 : "border border-[#DCE8D8] bg-white text-gray-700 hover:bg-[#E8F5E9] disabled:opacity-50 dark:border-[#26382E] dark:bg-[#16221B] dark:text-gray-200"
@@ -1586,12 +1586,12 @@ export default function SellerHubPanel({
                         )}
                         <div className="flex items-center justify-between gap-2">
                           <div className="min-w-0">
-                            <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase text-[#1B5E20] dark:text-[#8BC34A]">
+                            <span className="inline-flex items-center gap-1 text-xs leading-[1.4] font-extrabold uppercase text-[#1B5E20] dark:text-[#8BC34A]">
                               <Tractor className="h-3 w-3" />
                               {prov.type}
                             </span>
                             <p className="truncate font-extrabold">{prov.name}</p>
-                            <p className="text-[11px] text-gray-500">
+                            <p className="text-xs leading-[1.4] text-gray-500">
                               <MapPin className="mr-0.5 inline h-3 w-3" />
                               {prov.village} • ₹{prov.rate}/{prov.rate_unit.replace("per_", "")}
                             </p>
@@ -1600,7 +1600,7 @@ export default function SellerHubPanel({
                             <button
                               type="button"
                               onClick={() => openEditProvider(prov)}
-                              className="inline-flex items-center gap-1 rounded-full border border-[#DCE8D8] bg-white px-2.5 py-1 text-[10px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
+                              className="inline-flex items-center gap-1 rounded-full border border-[#DCE8D8] bg-white px-2.5 py-1 text-xs font-semibold leading-[1.35] text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
                             >
                               <Edit3 className="h-3 w-3" />
                               {t.editBtnLabel}
@@ -1609,7 +1609,7 @@ export default function SellerHubPanel({
                               type="button"
                               disabled={busyId === prov.id}
                               onClick={() => toggleProviderAvailable(prov)}
-                              className={`rounded-full px-3 py-1 text-[10px] font-extrabold transition ${
+                              className={`rounded-full px-3 py-1 text-xs font-semibold leading-[1.35] transition ${
                                 prov.available
                                   ? "bg-emerald-600 text-white"
                                   : "bg-gray-200 text-gray-700 dark:bg-[#26382E] dark:text-gray-300"
@@ -1652,14 +1652,14 @@ export default function SellerHubPanel({
                           )}
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase text-[#1B5E20] dark:text-[#8BC34A]">
+                              <span className="inline-flex items-center gap-1 text-xs leading-[1.4] font-extrabold uppercase text-[#1B5E20] dark:text-[#8BC34A]">
                                 <Store className="h-3 w-3" />
                                 {shop.shop_type === "nursery"
                                   ? "🪴 रोपवाटिका / नर्सरी"
                                   : t.sellerCatalogTitle}
                               </span>
                               <h4 className="truncate text-sm font-extrabold">{shop.shop_name}</h4>
-                              <p className="text-[11px] text-gray-500">
+                              <p className="text-xs leading-[1.4] text-gray-500">
                                 {shop.village} • 📞 {shop.phone} • {inStockCount}/
                                 {(shop.products || []).length} {t.inStockBadge}
                               </p>
@@ -1668,7 +1668,7 @@ export default function SellerHubPanel({
                               <button
                                 type="button"
                                 onClick={() => void openAddProductModal(shop)}
-                                className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1.5 text-[10.5px] font-extrabold text-white shadow-sm"
+                                className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold leading-[1.35] text-white shadow-sm"
                               >
                                 <Plus className="h-3 w-3" />
                                 {t.addProductBtn}
@@ -1676,7 +1676,7 @@ export default function SellerHubPanel({
                               <button
                                 type="button"
                                 onClick={() => void handleShareCatalog(shop)}
-                                className="inline-flex items-center gap-1 rounded-full border border-[#1B5E20] bg-white px-2.5 py-1.5 text-[10.5px] font-extrabold text-[#1B5E20] dark:border-[#2E7D32] dark:bg-[#16221B] dark:text-[#8BC34A]"
+                                className="inline-flex items-center gap-1 rounded-full border border-[#1B5E20] bg-white px-2.5 py-1.5 text-xs font-semibold leading-[1.35] text-[#1B5E20] dark:border-[#2E7D32] dark:bg-[#16221B] dark:text-[#8BC34A]"
                               >
                                 <Share2 className="h-3 w-3" />
                                 {t.shareCatalogBtn}
@@ -1684,7 +1684,7 @@ export default function SellerHubPanel({
                               <button
                                 type="button"
                                 onClick={() => openEditShop(shop)}
-                                className="inline-flex items-center gap-1 rounded-full bg-[#1B5E20] px-2.5 py-1.5 text-[10.5px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                                className="inline-flex items-center gap-1 rounded-full bg-[#1B5E20] px-2.5 py-1.5 text-xs font-semibold leading-[1.35] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
                               >
                                 <Edit3 className="h-3 w-3" />
                                 {t.editShopBtnLabel}
@@ -1692,7 +1692,7 @@ export default function SellerHubPanel({
                             </div>
                           </div>
 
-                          <p className="mt-1.5 text-[10.5px] font-medium text-gray-500 dark:text-gray-400">
+                          <p className="mt-1.5 text-xs leading-[1.4] font-medium text-gray-500 dark:text-gray-400">
                             {t.sellerCatalogSubtitle}
                           </p>
 
@@ -1715,9 +1715,9 @@ export default function SellerHubPanel({
                                     )}
                                     <div className="min-w-0">
                                       <p className="truncate font-bold">{prod.name}</p>
-                                      <p className="flex flex-wrap items-center gap-1 text-[10.5px] font-semibold text-gray-500">
+                                      <p className="flex flex-wrap items-center gap-1 text-xs leading-[1.4] font-semibold text-gray-500">
                                         <span>₹{prod.price} / {prod.pack_size}</span>
-                                        <span className="rounded-full bg-[#E8F5E9] px-1.5 py-0.5 text-[9.5px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                                        <span className="rounded-full bg-[#E8F5E9] px-1.5 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
                                           {getCategoryLabel(inferProductCategory(prod), language)}
                                         </span>
                                       </p>
@@ -1728,7 +1728,7 @@ export default function SellerHubPanel({
                                       type="button"
                                       disabled={busyId === prod.id}
                                       onClick={() => toggleShopProductStock(shop.id, prod)}
-                                      className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold ${
+                                      className={`rounded-full px-2.5 py-1 text-xs font-semibold leading-[1.35] ${
                                         prod.in_stock
                                           ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
                                           : "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
@@ -1759,7 +1759,7 @@ export default function SellerHubPanel({
                               ))}
                             </div>
                           ) : (
-                            <p className="mt-2.5 rounded-xl border border-dashed border-[#CBE0C4] px-3 py-2.5 text-[11px] font-semibold text-gray-500 dark:border-[#26382E]">
+                            <p className="mt-2.5 rounded-xl border border-dashed border-[#CBE0C4] px-3 py-2.5 text-xs leading-[1.4] font-semibold text-gray-500 dark:border-[#26382E]">
                               {t.noProductsCatalogHint}
                             </p>
                           )}
@@ -1927,7 +1927,7 @@ export default function SellerHubPanel({
                     <Camera className="h-3.5 w-3.5" />
                     Shop Photos (Max 3)
                   </span>
-                  <label className="cursor-pointer rounded-full bg-[#1B5E20] px-2.5 py-1 text-[10px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
+                  <label className="cursor-pointer rounded-full bg-[#1B5E20] px-2.5 py-1 text-xs font-semibold leading-[1.35] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
                     + Upload
                     <input
                       type="file"
@@ -1978,7 +1978,7 @@ export default function SellerHubPanel({
               <button
                 type="submit"
                 disabled={editBusy}
-                className="w-full rounded-2xl bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 font-extrabold text-white"
+                className="w-full rounded-[12px] bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 font-semibold text-white min-h-[48px] leading-[1.2]"
               >
                 {editBusy ? t.savingLabel : t.saveShopBtn}
               </button>
@@ -2083,7 +2083,7 @@ export default function SellerHubPanel({
                     <Camera className="h-3.5 w-3.5" />
                     Machinery / Service Photos (Max 3)
                   </span>
-                  <label className="cursor-pointer rounded-full bg-[#1B5E20] px-2.5 py-1 text-[10px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
+                  <label className="cursor-pointer rounded-full bg-[#1B5E20] px-2.5 py-1 text-xs font-semibold leading-[1.35] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
                     + Upload
                     <input
                       type="file"
@@ -2134,7 +2134,7 @@ export default function SellerHubPanel({
               <button
                 type="submit"
                 disabled={editBusy}
-                className="w-full rounded-2xl bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 font-extrabold text-white"
+                className="w-full rounded-[12px] bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 font-semibold text-white min-h-[48px] leading-[1.2]"
               >
                 {editBusy ? t.savingLabel : t.saveServiceBtn}
               </button>
@@ -2165,7 +2165,7 @@ export default function SellerHubPanel({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="mt-1 text-[11px] font-semibold text-gray-500 dark:text-gray-300">
+            <p className="mt-1 text-xs leading-[1.4] font-semibold text-gray-500 dark:text-gray-300">
               {t.cancelReasonMandatoryHint}
             </p>
             <div className="mt-3 space-y-2 text-xs">
@@ -2234,7 +2234,7 @@ export default function SellerHubPanel({
                 <h3 className="text-base font-extrabold">
                   {editingProdProductId ? t.editProductBtn : `+ ${t.addProductBtn}`}
                 </h3>
-                <p className="text-[11px] font-semibold text-gray-500">
+                <p className="text-xs leading-[1.4] font-semibold text-gray-500">
                   {addProdShop.shop_name} • {prodForm.name || t.priceRequiredPlaceholder}
                 </p>
               </div>
@@ -2291,7 +2291,7 @@ export default function SellerHubPanel({
                               setCatalogCatFilter(cid);
                               setSelectedCatalogId("");
                             }}
-                            className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold ${
+                            className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium leading-[1.2] ${
                               catalogCatFilter === cid
                                 ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
                                 : "border border-[#DCE8D8] bg-[#F5F7F5] text-gray-700 dark:border-[#26382E] dark:bg-[#0B120E] dark:text-gray-200"
@@ -2414,7 +2414,7 @@ export default function SellerHubPanel({
               <div className="rounded-xl border border-[#DCE8D8] bg-[#F8FCF6] p-2.5 dark:border-[#26382E] dark:bg-[#0B120E]">
                 <div className="flex items-center justify-between">
                   <span className="font-bold">{t.productPhotoOptional}</span>
-                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#1B5E20] px-2.5 py-1 text-[10.5px] font-extrabold text-white">
+                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#1B5E20] px-2.5 py-1 text-xs font-semibold leading-[1.35] text-white">
                     <Camera className="h-3 w-3" />
                     {t.choosePhotoBtn}
                     <input
@@ -2438,7 +2438,7 @@ export default function SellerHubPanel({
                     <button
                       type="button"
                       onClick={() => setProdForm((p) => ({ ...p, photo: "" }))}
-                      className="text-[10px] font-bold text-rose-600"
+                      className="text-xs leading-[1.4] font-bold text-rose-600"
                     >
                       {t.removePhotoBtn}
                     </button>
@@ -2451,7 +2451,7 @@ export default function SellerHubPanel({
               <button
                 type="submit"
                 disabled={prodBusy}
-                className="w-full rounded-2xl bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 font-extrabold text-white disabled:opacity-60"
+                className="w-full rounded-[12px] bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 font-semibold text-white disabled:opacity-60 min-h-[48px] leading-[1.2]"
               >
                 {prodBusy ? t.savingLabel : t.saveProductBtn}
               </button>

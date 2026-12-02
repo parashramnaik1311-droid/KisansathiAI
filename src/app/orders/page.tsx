@@ -354,11 +354,11 @@ export default function MyOrdersPage() {
         ) : tab !== "enquiries" && filteredOrders.length === 0 ? (
           <div className="space-y-3 rounded-[24px] border border-dashed border-[#CBE0C4] bg-white p-6 text-center dark:border-[#26382E] dark:bg-[#16221B]">
             <ShoppingBag className="mx-auto h-8 w-8 text-[#1B5E20] dark:text-[#8BC34A]" />
-            <p className="text-sm font-extrabold">{t.noOrdersInTabTitle}</p>
-            <p className="text-xs text-gray-500">{t.noOrdersInTabDesc}</p>
+            <p className="ios-card-title">{t.noOrdersInTabTitle}</p>
+            <p className="ios-body text-gray-500">{t.noOrdersInTabDesc}</p>
             <Link
               href="/bookings"
-              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-4 py-2 text-xs font-extrabold text-white"
+              className="ios-btn-primary bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-5 text-white"
             >
               {t.orderFromAgroShopBtn}
             </Link>
@@ -402,14 +402,14 @@ export default function MyOrdersPage() {
               return (
                 <div
                   key={ord.id}
-                  className="rounded-[24px] border border-[#DCE8D8] bg-white p-4 text-xs shadow-sm dark:border-[#26382E] dark:bg-[#16221B]"
+                  className="rounded-[24px] border border-[#DCE8D8] bg-white p-4 text-[15px] leading-[1.55] shadow-sm dark:border-[#26382E] dark:bg-[#16221B]"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-extrabold text-[#142815] dark:text-[#F1F5F2]">
+                      <p className="ios-card-title truncate text-[#142815] dark:text-[#F1F5F2]">
                         {ord.order_code} • {ord.agro_shops?.shop_name || "Krushi Seva Kendra"}
                       </p>
-                      <p className="mt-0.5 text-[11px] text-gray-500">
+                      <p className="mt-0.5 text-xs font-medium leading-[1.4] text-gray-500">
                         ₹{ord.total_amount} ({`Items ₹${itemTotal}`}
                         {fee > 0 ? ` + Del ₹${fee}` : ""}
                         {platformFee > 0 ? ` + Fee ₹${platformFee}` : ""}) •{" "}
@@ -417,7 +417,7 @@ export default function MyOrdersPage() {
                       </p>
                     </div>
                     <span
-                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] font-medium uppercase leading-[1.2] ${
                         isTerminalFail
                           ? "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
                           : stepIdx === 5
@@ -441,9 +441,9 @@ export default function MyOrdersPage() {
                       {ord.items.map((it, idx) => (
                         <span
                           key={idx}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[#F5F7F5] px-2 py-1 text-[10.5px] font-bold dark:bg-[#0B120E]"
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#F5F7F5] px-2.5 py-1 text-xs font-medium leading-[1.4] dark:bg-[#0B120E]"
                         >
-                          <Package className="h-3 w-3 text-[#1B5E20] dark:text-[#8BC34A]" />
+                          <Package className="h-3.5 w-3.5 text-[#1B5E20] dark:text-[#8BC34A]" />
                           {it.name} × {it.quantity || 1}
                           {it.price ? ` (₹${it.price})` : ""}
                         </span>
@@ -453,7 +453,7 @@ export default function MyOrdersPage() {
 
                   {/* Cancellation Reason Banner */}
                   {isTerminalFail && (
-                    <div className="mt-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-bold text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300">
+                    <div className="mt-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium leading-[1.4] text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300">
                       {t.cancelReasonPrefix} (
                       {ord.cancelled_by === "partner"
                         ? t.cancelledByPartner
@@ -466,10 +466,10 @@ export default function MyOrdersPage() {
 
                   {/* Delivered Clean Strip */}
                   {!isTerminalFail && stepIdx === 5 && (
-                    <div className="mt-2.5 flex items-center justify-between rounded-xl bg-emerald-50 px-3 py-2 text-[11px] font-extrabold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                    <div className="mt-2.5 flex items-center justify-between rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold leading-[1.4] text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
                       <span>{t.orderDeliveredSafeMsg}</span>
                       {ord.delivery_partner && (
-                        <span className="text-[10px] font-bold">{ord.delivery_partner.full_name}</span>
+                        <span className="text-xs font-medium">{ord.delivery_partner.full_name}</span>
                       )}
                     </div>
                   )}
@@ -488,7 +488,7 @@ export default function MyOrdersPage() {
                               }`}
                             />
                             <p
-                              className={`mt-1 truncate text-[8px] font-bold ${
+                              className={`mt-1 truncate text-xs leading-[1.4] font-medium leading-[1.2] ${
                                 i <= stepIdx
                                   ? "text-[#1B5E20] dark:text-[#8BC34A]"
                                   : "text-gray-400"
@@ -501,25 +501,25 @@ export default function MyOrdersPage() {
                       </div>
 
                       {ord.status === "accepted" && !ord.delivery_partner && (
-                        <p className="flex items-center gap-1.5 rounded-xl bg-[#F8FCF6] px-2.5 py-1.5 text-[10.5px] font-bold text-[#1B5E20] dark:bg-[#0B120E] dark:text-[#A5D6A7]">
+                        <p className="flex items-center gap-1.5 rounded-xl bg-[#F8FCF6] px-3 py-2 text-xs font-medium leading-[1.4] text-[#1B5E20] dark:bg-[#0B120E] dark:text-[#A5D6A7]">
                           <Radio className="h-3.5 w-3.5 shrink-0 animate-pulse" />
                           {t.findingPartnerMsg}
                         </p>
                       )}
 
                       {ord.delivery_partner && (
-                        <div className="rounded-xl border border-[#CBE0C4] bg-[#F1F8E9]/80 p-2.5 dark:border-[#2E7D32]/50 dark:bg-[#102016]">
+                        <div className="rounded-xl border border-[#CBE0C4] bg-[#F1F8E9]/80 p-3 dark:border-[#2E7D32]/50 dark:bg-[#102016]">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="min-w-0">
-                              <p className="flex items-center gap-1 font-extrabold text-[#14532D] dark:text-[#A5D6A7]">
-                                <Truck className="h-3.5 w-3.5 shrink-0" />
+                              <p className="flex items-center gap-1 text-base font-semibold leading-[1.4] text-[#14532D] dark:text-[#A5D6A7]">
+                                <Truck className="h-4 w-4 shrink-0" />
                                 <span className="truncate">
                                   {ord.delivery_partner.full_name} •{" "}
                                   {ord.delivery_partner.vehicle_type.toUpperCase()} (
                                   {ord.delivery_partner.vehicle_number})
                                 </span>
                               </p>
-                              <p className="text-[10px] font-bold text-gray-600 dark:text-gray-300">
+                              <p className="text-xs font-medium leading-[1.4] text-gray-600 dark:text-gray-300">
                                 {ds === "assigned"
                                   ? t.partnerOnWayToShopMsg
                                   : ds === "picked_up"
@@ -533,9 +533,9 @@ export default function MyOrdersPage() {
                               {partnerPhone10 && (
                                 <a
                                   href={`tel:+91${partnerPhone10}`}
-                                  className="inline-flex items-center gap-1 rounded-lg bg-[#1B5E20] px-2.5 py-1 text-[10px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                                  className="inline-flex min-h-[40px] items-center gap-1 rounded-[12px] bg-[#1B5E20] px-3 py-1.5 text-xs font-semibold leading-[1.2] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
                                 >
-                                  <Phone className="h-3 w-3" />
+                                  <Phone className="h-3.5 w-3.5" />
                                   {t.callNowBtn}
                                 </a>
                               )}
@@ -548,19 +548,19 @@ export default function MyOrdersPage() {
                       <button
                         type="button"
                         onClick={() => setTrackingOrder(ord)}
-                        className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-2.5 text-xs font-extrabold text-white shadow-sm transition active:scale-[0.99]"
+                        className="ios-btn-primary w-full bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-4 text-white shadow-sm transition active:scale-[0.99]"
                       >
-                        <Navigation className="h-3.5 w-3.5" />
+                        <Navigation className="h-4 w-4" />
                         <span>Live Map &amp; Rider Tracking</span>
                       </button>
 
                       {!isSellerMode && ord.delivery_otp && (
-                        <div className="flex items-center justify-between rounded-xl border border-dashed border-[#8BC34A] bg-[#F8FCF6] px-2.5 py-1.5 text-[10.5px] dark:bg-[#0B120E]">
-                          <span className="flex items-center gap-1 font-bold text-[#142815] dark:text-gray-200">
+                        <div className="flex items-center justify-between rounded-xl border border-dashed border-[#8BC34A] bg-[#F8FCF6] px-3 py-2 text-xs leading-[1.4] dark:bg-[#0B120E]">
+                          <span className="flex items-center gap-1 font-medium text-[#142815] dark:text-gray-200">
                             <KeyRound className="h-3.5 w-3.5 text-[#1B5E20] dark:text-[#8BC34A]" />
                             {t.shareOtpBuyerLabel}
                           </span>
-                          <span className="rounded-lg bg-[#1B5E20] px-2 py-0.5 text-xs font-extrabold tracking-widest text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
+                          <span className="rounded-lg bg-[#1B5E20] px-2.5 py-1 text-[15px] font-semibold tracking-widest text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
                             {ord.delivery_otp}
                           </span>
                         </div>
@@ -570,7 +570,7 @@ export default function MyOrdersPage() {
 
                   {/* Footer Actions: Buyer Cancel strictly before Out for Delivery */}
                   <div className="mt-3 flex items-center justify-between gap-2 border-t border-gray-100 pt-2.5 dark:border-[#26382E]">
-                    <span className="text-[10px] text-gray-500">
+                    <span className="text-xs font-normal leading-[1.4] text-gray-500">
                       {new Date(ord.created_at).toLocaleString("en-IN", {
                         day: "2-digit",
                         month: "short",
@@ -587,17 +587,17 @@ export default function MyOrdersPage() {
                           setCancelErr(null);
                           setCancelTarget(ord);
                         }}
-                        className="inline-flex items-center gap-1 rounded-xl border border-rose-300 bg-rose-50 px-3 py-1.5 text-[10.5px] font-extrabold text-rose-700 hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300"
+                        className="inline-flex min-h-[40px] items-center gap-1 rounded-[12px] border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-semibold leading-[1.2] text-rose-700 hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300"
                       >
                         <XCircle className="h-3.5 w-3.5" />
                         {t.cancelOrderBtn}
                       </button>
                     ) : !isTerminalFail && ds === "out_for_delivery" ? (
-                      <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                      <span className="text-xs font-medium leading-[1.4] text-amber-700 dark:text-amber-300">
                         {t.outForDeliveryCancelLocked}
                       </span>
                     ) : stepIdx === 5 ? (
-                      <span className="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-emerald-700 dark:text-emerald-300">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold leading-[1.4] text-emerald-700 dark:text-emerald-300">
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         {t.stepDelivered}
                       </span>
@@ -611,12 +611,12 @@ export default function MyOrdersPage() {
 
         {/* Enquiries Section inside My Orders (ALWAYS below Latest Orders) */}
         {showEnquiries && enquiries.length > 0 && (
-          <div className="rounded-[24px] border border-[#CBE0C4] bg-[#F8FCF6] p-3.5 dark:border-[#26382E] dark:bg-[#16221B]">
-            <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
-              <MessageSquare className="h-4 w-4" />
+          <div className="rounded-[24px] border border-[#CBE0C4] bg-[#F8FCF6] p-4 dark:border-[#26382E] dark:bg-[#16221B]">
+            <h2 className="ios-section-heading flex items-center gap-1.5 text-[#1B5E20] dark:text-[#8BC34A]">
+              <MessageSquare className="h-5 w-5" />
               {t.tabEnquiries} ({enquiries.length})
-            </p>
-            <div className="mt-2.5 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+            </h2>
+            <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
               {enquiries.map((enq) => {
                 const phoneRaw =
                   enq.direction === "incoming"
@@ -631,28 +631,28 @@ export default function MyOrdersPage() {
                 return (
                   <div
                     key={enq.id}
-                    className="rounded-2xl border border-[#DCE8D8] bg-white p-3.5 text-xs shadow-sm dark:border-[#26382E] dark:bg-[#0B120E]"
+                    className="rounded-2xl border border-[#DCE8D8] bg-white p-3.5 text-[15px] leading-[1.55] shadow-sm dark:border-[#26382E] dark:bg-[#0B120E]"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="truncate font-extrabold text-[#142815] dark:text-[#F1F5F2]">
+                          <span className="ios-card-title truncate text-[#142815] dark:text-[#F1F5F2]">
                             {enq.direction === "incoming"
                               ? enq.buyer_name
                               : enq.target_name}
                           </span>
                           {enq.direction && (
-                            <span className="rounded-full bg-[#E8F5E9] px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                            <span className="rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[11px] font-medium leading-[1.2] font-medium uppercase leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
                               {enq.direction === "incoming" ? "Incoming" : "Sent"}
                             </span>
                           )}
                         </div>
-                        <p className="mt-0.5 text-[10.5px] font-semibold text-gray-500">
+                        <p className="mt-0.5 text-xs font-medium leading-[1.4] text-gray-500">
                           {enq.enquiry_code} • {enq.target_name}
                         </p>
                       </div>
                       <span
-                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${formatEnquiryBadgeCls(
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] font-medium uppercase leading-[1.2] ${formatEnquiryBadgeCls(
                           enq.status
                         )}`}
                       >
@@ -660,20 +660,20 @@ export default function MyOrdersPage() {
                       </span>
                     </div>
 
-                    <p className="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-gray-600 dark:text-gray-300">
+                    <p className="mt-1.5 flex items-center gap-1 text-xs font-medium leading-[1.4] text-gray-600 dark:text-gray-300">
                       <MapPin className="h-3.5 w-3.5 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
                       <span className="truncate">
                         {enq.village} {phone10 ? `• 📞 ${phone10}` : ""}
                       </span>
                     </p>
 
-                    <p className="mt-2 rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-2.5 py-2 text-[11px] font-bold dark:border-[#26382E] dark:bg-[#16221B]">
+                    <p className="mt-2 rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 text-[15px] font-normal leading-[1.55] dark:border-[#26382E] dark:bg-[#16221B]">
                       “{enq.message}”
                     </p>
 
                     {/* Contact Actions */}
                     {phone10 && (
-                      <div className="mt-2 flex gap-1.5">
+                      <div className="mt-2.5 flex gap-2">
                         <a
                           href={`tel:+91${phone10}`}
                           onClick={() => {
@@ -681,9 +681,9 @@ export default function MyOrdersPage() {
                               void handleUpdateEnquiryStatus(enq.id, "contacted");
                             }
                           }}
-                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#2E7D32] bg-white py-1.5 text-[10.5px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
+                          className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-[12px] border border-[#2E7D32] bg-white py-2 text-xs font-semibold leading-[1.2] text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
                         >
-                          <Phone className="h-3 w-3" />
+                          <Phone className="h-3.5 w-3.5" />
                           {t.callNowBtn}
                         </a>
                         <a
@@ -695,9 +695,9 @@ export default function MyOrdersPage() {
                               void handleUpdateEnquiryStatus(enq.id, "contacted");
                             }
                           }}
-                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#25D366] py-1.5 text-[10.5px] font-extrabold text-white"
+                          className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-[12px] bg-[#25D366] py-2 text-xs font-semibold leading-[1.2] text-white"
                         >
-                          <MessageCircle className="h-3 w-3" />
+                          <MessageCircle className="h-3.5 w-3.5" />
                           WhatsApp
                         </a>
                       </div>
@@ -705,8 +705,8 @@ export default function MyOrdersPage() {
 
                     {/* Status Update Controls */}
                     {accessToken && (
-                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[#DCE8D8] pt-2 dark:border-[#26382E]">
-                        <span className="text-[10px] font-bold text-gray-500">Status:</span>
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[#DCE8D8] pt-2.5 dark:border-[#26382E]">
+                        <span className="text-xs font-medium leading-[1.4] text-gray-500">Status:</span>
                         {(["pending", "contacted", "resolved", "closed"] as const).map(
                           (st) => {
                             const active = enq.status === st;
@@ -716,7 +716,7 @@ export default function MyOrdersPage() {
                                 type="button"
                                 disabled={enqBusyId === enq.id || active}
                                 onClick={() => void handleUpdateEnquiryStatus(enq.id, st)}
-                                className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold capitalize transition ${
+                                className={`rounded-full px-2.5 py-1 text-[11px] font-medium leading-[1.2] font-medium capitalize leading-[1.2] transition ${
                                   active
                                     ? "bg-[#1B5E20] text-white shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
                                     : "border border-[#DCE8D8] bg-white text-gray-700 hover:bg-[#E8F5E9] disabled:opacity-50 dark:border-[#26382E] dark:bg-[#16221B] dark:text-gray-200"
@@ -745,10 +745,10 @@ export default function MyOrdersPage() {
         {tab === "enquiries" && enquiries.length === 0 && !loading && (
           <div className="space-y-3 rounded-[24px] border border-dashed border-[#CBE0C4] bg-white p-6 text-center dark:border-[#26382E] dark:bg-[#16221B]">
             <MessageSquare className="mx-auto h-8 w-8 text-[#1B5E20] dark:text-[#8BC34A]" />
-            <p className="text-sm font-extrabold">No enquiries yet</p>
+            <p className="ios-card-title">No enquiries yet</p>
             <Link
               href="/bookings"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#1B5E20] px-4 py-2 text-xs font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+              className="ios-btn-primary bg-[#1B5E20] px-5 text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
             >
               Browse Shops &amp; Services
             </Link>
@@ -773,7 +773,7 @@ export default function MyOrdersPage() {
             className="w-full max-w-md rounded-t-[28px] bg-white p-5 text-[#142815] shadow-2xl dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] sm:rounded-[28px]"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold">
+              <h3 className="ios-card-title">
                 {t.cancelOrderModalTitle} ({cancelTarget.order_code})
               </h3>
               <button
@@ -784,13 +784,13 @@ export default function MyOrdersPage() {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="mt-1 text-xs text-gray-500">{t.cancelReasonMandatoryHint}</p>
+            <p className="mt-1 text-xs font-normal leading-[1.4] text-gray-500">{t.cancelReasonMandatoryHint}</p>
 
             <div className="mt-3 space-y-2">
               {buyerCancelReasons.map((r) => (
                 <label
                   key={r}
-                  className={`flex cursor-pointer items-center gap-2 rounded-xl border p-2.5 text-xs font-bold ${
+                  className={`flex cursor-pointer items-center gap-2 rounded-xl border p-3 text-[15px] font-medium leading-[1.55] ${
                     selectedReason === r
                       ? "border-[#1B5E20] bg-[#E8F5E9] text-[#1B5E20] dark:border-[#8BC34A] dark:bg-[#0B120E] dark:text-[#8BC34A]"
                       : "border-[#DCE8D8] bg-[#F8FCF6] dark:border-[#26382E] dark:bg-[#0B120E]"
@@ -813,13 +813,13 @@ export default function MyOrdersPage() {
                   value={customReason}
                   onChange={(e) => setCustomReason(e.target.value)}
                   placeholder={t.writeCancelReasonPlaceholder}
-                  className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                  className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 text-[15px] font-normal leading-[1.45] dark:border-[#26382E] dark:bg-[#0B120E]"
                 />
               )}
             </div>
 
             {cancelErr && (
-              <p className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
+              <p className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium leading-[1.4] text-rose-700">
                 {cancelErr}
               </p>
             )}
@@ -827,7 +827,7 @@ export default function MyOrdersPage() {
             <button
               type="submit"
               disabled={cancelBusy}
-              className="mt-4 w-full rounded-2xl bg-rose-600 py-3 text-xs font-extrabold text-white shadow disabled:opacity-60"
+              className="ios-btn-primary mt-4 w-full bg-rose-600 px-4 text-white shadow disabled:opacity-60"
             >
               {cancelBusy ? t.cancellingLabel : t.confirmCancelBtn}
             </button>

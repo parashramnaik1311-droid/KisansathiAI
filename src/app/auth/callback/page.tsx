@@ -124,7 +124,7 @@ export default function AuthCallbackPage() {
           <button
             type="button"
             onClick={() => router.replace("/")}
-            className="mt-4 w-full rounded-2xl bg-[#1B5E20] py-2.5 text-xs font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+            className="mt-4 w-full rounded-[12px] bg-[#1B5E20] py-3.5 text-[15px] sm:text-base font-semibold text-white dark:bg-[#8BC34A] dark:text-[#0B120E] min-h-[48px] leading-[1.2]"
           >
             Back to MeKisan OS Login
           </button>

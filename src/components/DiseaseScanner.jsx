@@ -306,7 +306,7 @@ export default function DiseaseScanner() {
           <p className="font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
             {t.photoTipsTitle}
           </p>
-          <p className="mt-0.5 text-[11px] leading-relaxed text-gray-700 dark:text-gray-300">
+          <p className="mt-0.5 text-xs leading-[1.4] leading-relaxed text-gray-700 dark:text-gray-300">
             {t.photoTipsDesc}
           </p>
         </div>
@@ -314,7 +314,7 @@ export default function DiseaseScanner() {
 
       {/* Category Filter + A-Z Crop Selector Pills */}
       <div className="space-y-2">
-        <p className="text-[11px] font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+        <p className="text-xs leading-[1.4] font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
           {t.selectCropOptional}:
         </p>
         <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
@@ -332,7 +332,7 @@ export default function DiseaseScanner() {
                 key={tab.id}
                 type="button"
                 onClick={() => setCropCategoryFilter(tab.id)}
-                className={`shrink-0 rounded-xl px-2.5 py-1 text-[10.5px] font-extrabold transition ${
+                className={`shrink-0 rounded-xl px-2.5 py-1 text-xs leading-[1.4] font-extrabold transition ${
                   active
                     ? "bg-[#8BC34A] text-[#0B120E] shadow-sm"
                     : "border border-[#DCE8D8] bg-white text-gray-600 dark:border-[#26382E] dark:bg-[#16221B] dark:text-gray-300"
@@ -357,7 +357,7 @@ export default function DiseaseScanner() {
                 key={cid}
                 type="button"
                 onClick={() => setSelectedCrop(cid)}
-                className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
+                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold leading-[1.35] transition ${
                   active
                     ? "bg-[#1B5E20] text-white shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
                     : "border border-gray-200 bg-[#F5F7F5] text-gray-700 dark:border-[#26382E] dark:bg-[#16221B] dark:text-gray-200"
@@ -483,13 +483,13 @@ export default function DiseaseScanner() {
                     <button
                       type="button"
                       onClick={() => triggerFileForSlot(idx)}
-                      className="flex h-16 w-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-[#A5D6A7] text-[10px] font-bold text-[#1B5E20] dark:border-[#26382E] dark:text-[#8BC34A]"
+                      className="flex h-16 w-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-[#A5D6A7] text-xs leading-[1.4] font-bold text-[#1B5E20] dark:border-[#26382E] dark:text-[#8BC34A]"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       <span className="line-clamp-1 px-1">{slotLabels[idx]}</span>
                     </button>
                   )}
-                  <p className="mt-1 truncate text-[9.5px] font-bold text-gray-500 dark:text-gray-400">
+                  <p className="mt-1 truncate text-xs leading-[1.4] font-bold text-gray-500 dark:text-gray-400">
                     {slotLabels[idx]}
                   </p>
                 </div>
@@ -535,7 +535,7 @@ export default function DiseaseScanner() {
       {/* Sample Photos */}
       {!result && (
         <div className="rounded-2xl bg-[#F5F7F5] p-3 dark:border dark:border-[#26382E] dark:bg-[#16221B]">
-          <p className="text-[11px] font-bold text-gray-600 dark:text-gray-300">
+          <p className="text-xs leading-[1.4] font-bold text-gray-600 dark:text-gray-300">
             {t.sampleLabel}
           </p>
           <div className="mt-2 grid grid-cols-2 gap-2.5">
@@ -580,7 +580,7 @@ export default function DiseaseScanner() {
         <button
           onClick={() => runAnalysisWithCrop()}
           disabled={analyzing}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#14532D] via-[#1E6B31] to-[#2E853E] py-3.5 text-sm font-extrabold text-white shadow-card transition active:scale-[0.99] disabled:opacity-70"
+          className="flex w-full items-center justify-center gap-2 rounded-[12px] bg-gradient-to-r from-[#14532D] via-[#1E6B31] to-[#2E853E] py-3.5 text-[15px] sm:text-base font-semibold text-white shadow-card transition active:scale-[0.99] disabled:opacity-70 min-h-[48px] leading-[1.2]"
         >
           <Sparkles className="h-4 w-4" />
           {analyzing ? t.analyzing : t.analyzeCta}
@@ -596,26 +596,26 @@ export default function DiseaseScanner() {
           <div className="flex items-start gap-2.5">
             <WifiOff className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-300" />
             <div>
-              <h3 className="text-sm font-extrabold">{t.errNetworkOffline}</h3>
+              <h3 className="ios-card-title">{t.errNetworkOffline}</h3>
               <p className="mt-1 text-xs leading-relaxed">{t.offlineSpotOnlyMsg}</p>
             </div>
           </div>
 
           <div className="grid grid-cols-3 gap-2">
             <div className="rounded-xl bg-white/85 p-2.5 text-center dark:bg-[#0B120E]">
-              <p className="text-[10px] font-bold text-gray-500">{t.chlorophyllLabel}</p>
+              <p className="text-xs leading-[1.4] font-bold text-gray-500">{t.chlorophyllLabel}</p>
               <p className="mt-0.5 text-base font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
                 {result.spotStats.greenPct}%
               </p>
             </div>
             <div className="rounded-xl bg-white/85 p-2.5 text-center dark:bg-[#0B120E]">
-              <p className="text-[10px] font-bold text-gray-500">{t.chlorosisLabel}</p>
+              <p className="text-xs leading-[1.4] font-bold text-gray-500">{t.chlorosisLabel}</p>
               <p className="mt-0.5 text-base font-extrabold text-amber-600">
                 {result.spotStats.yellowPct}%
               </p>
             </div>
             <div className="rounded-xl bg-white/85 p-2.5 text-center dark:bg-[#0B120E]">
-              <p className="text-[10px] font-bold text-gray-500">{t.necroticLabel}</p>
+              <p className="text-xs leading-[1.4] font-bold text-gray-500">{t.necroticLabel}</p>
               <p className="mt-0.5 text-base font-extrabold text-rose-600">
                 {result.spotStats.brownPct}%
               </p>
@@ -640,7 +640,7 @@ export default function DiseaseScanner() {
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" />
             <div>
-              <h3 className="text-sm font-extrabold">
+              <h3 className="ios-card-title">
                 {getLocalizedErrorTitle(result.errorType)}
               </h3>
               <p className="mt-1 text-xs leading-relaxed opacity-90">
@@ -650,7 +650,7 @@ export default function DiseaseScanner() {
           </div>
           <button
             onClick={() => runAnalysisWithCrop()}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-rose-600 py-3 text-xs font-extrabold text-white"
+            className="flex w-full items-center justify-center gap-2 rounded-[12px] bg-rose-600 py-3 text-[15px] sm:text-base font-semibold text-white min-h-[48px] leading-[1.2]"
           >
             <RefreshCw className="h-4 w-4" />
             {t.retryBtn}
@@ -666,13 +666,13 @@ export default function DiseaseScanner() {
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" />
             <div>
-              <h3 className="text-sm font-extrabold">{t.notALeafMsg}</h3>
+              <h3 className="ios-card-title">{t.notALeafMsg}</h3>
               <p className="mt-1 text-xs opacity-85">{t.photoTipsDesc}</p>
             </div>
           </div>
           <button
             onClick={resetScanner}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-rose-600 py-3 text-xs font-extrabold text-white"
+            className="flex w-full items-center justify-center gap-2 rounded-[12px] bg-rose-600 py-3 text-[15px] sm:text-base font-semibold text-white min-h-[48px] leading-[1.2]"
           >
             <Camera className="h-4 w-4" />
             {t.scanAnother}
@@ -764,7 +764,7 @@ export default function DiseaseScanner() {
                           setSelectedCrop(cid);
                           runAnalysisWithCrop(cid);
                         }}
-                        className="rounded-full border border-[#8BC34A] bg-white px-3 py-1.5 text-[11px] font-bold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
+                        className="rounded-full border border-[#8BC34A] bg-white px-3 py-1.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
                       >
                         {profile.emoji} {profile.names[language] || profile.names.en}
                       </button>
@@ -788,13 +788,13 @@ export default function DiseaseScanner() {
                   <p className="text-xs font-extrabold">
                     {t.qualityRetakeTitle} ({result.imageQuality})
                   </p>
-                  <p className="mt-0.5 text-[11px] leading-relaxed opacity-90">
+                  <p className="mt-0.5 text-xs leading-[1.4] leading-relaxed opacity-90">
                     {t.qualityRetakeTips}
                   </p>
                 </div>
                 <button
                   onClick={resetScanner}
-                  className="shrink-0 rounded-xl bg-amber-700 px-2.5 py-1.5 text-[10.5px] font-extrabold text-white"
+                  className="shrink-0 rounded-xl bg-amber-700 px-2.5 py-1.5 text-xs leading-[1.4] font-extrabold text-white"
                 >
                   {t.retryBtn}
                 </button>
@@ -820,7 +820,7 @@ export default function DiseaseScanner() {
             <div className="bg-gradient-to-br from-[#14532D] via-[#226E2F] to-[#4F9A36] p-4 text-white dark:from-[#0F2A1B] dark:to-[#1F5638]">
               <div className="flex items-center justify-between gap-2">
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium leading-[1.2] ${
                     getConfidenceBadge(result.diseaseConfidence).cls
                   }`}
                 >
@@ -829,7 +829,7 @@ export default function DiseaseScanner() {
                 </span>
 
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-extrabold ${severityBadgeClass(
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] ${severityBadgeClass(
                     result.severity
                   )}`}
                 >
@@ -843,39 +843,39 @@ export default function DiseaseScanner() {
               </div>
 
               <div className="mt-3">
-                <p className="text-[10.5px] font-semibold uppercase tracking-wide text-[#A5D6A7]">
+                <p className="text-xs leading-[1.4] font-semibold uppercase tracking-wide text-[#A5D6A7]">
                   {t.diseaseDetectedLabel}
                 </p>
-                <h2 className="mt-0.5 text-[18px] font-extrabold leading-snug">
+                <h2 className="ios-section-heading mt-0.5 text-[18px]">
                   {result.diseaseName}
                 </h2>
               </div>
 
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <div className="rounded-xl bg-white/10 p-2.5">
-                  <p className="text-[10px] text-[#DCEDC8]">{t.cropDetectedLabel}</p>
+                  <p className="text-xs leading-[1.4] text-[#DCEDC8]">{t.cropDetectedLabel}</p>
                   <p className="mt-0.5 text-xs font-extrabold text-white">
                     {result.cropName}
                   </p>
                   {result.scientificName && (
-                    <p className="truncate text-[10px] italic text-[#DCEDC8]">
+                    <p className="truncate text-xs leading-[1.4] italic text-[#DCEDC8]">
                       {result.scientificName}
                     </p>
                   )}
                   <div className="mt-1 flex flex-wrap items-center gap-1">
                     {result.cropCategory && (
-                      <span className="rounded-full bg-white/15 px-1.5 py-0.5 text-[9.5px] font-bold text-[#DCEDC8]">
+                      <span className="rounded-full bg-white/15 px-1.5 py-0.5 text-[11px] font-medium leading-[1.2] text-[#DCEDC8]">
                         {getCategoryLabel(result.cropCategory)}
                       </span>
                     )}
-                    <span className="text-[10px] text-[#A5D6A7]">
+                    <span className="text-xs leading-[1.4] text-[#A5D6A7]">
                       {getConfidenceBadge(result.cropConfidence).label}
                     </span>
                   </div>
                 </div>
                 <div className="rounded-xl bg-white/10 p-2.5">
-                  <p className="text-[10px] text-[#DCEDC8]">{t.cropAgeStageLabel}</p>
-                  <p className="mt-0.5 text-[11px] font-bold leading-snug text-white">
+                  <p className="text-xs leading-[1.4] text-[#DCEDC8]">{t.cropAgeStageLabel}</p>
+                  <p className="mt-0.5 text-xs leading-[1.4] font-bold leading-snug text-white">
                     {result.growthStage}
                   </p>
                 </div>
@@ -898,7 +898,7 @@ export default function DiseaseScanner() {
                     <p className="font-bold">
                       {idx + 1}. {alt.disease_name}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-gray-600 dark:text-gray-300">
+                    <p className="mt-0.5 text-xs leading-[1.4] text-gray-600 dark:text-gray-300">
                       {alt.reason}
                     </p>
                   </div>
@@ -951,7 +951,7 @@ export default function DiseaseScanner() {
 
           {/* Dual Treatments */}
           <div className="space-y-3 rounded-[22px] border border-[#A5D6A7] bg-white p-4 shadow-card dark:border-[#26382E] dark:bg-[#16221B]">
-            <h3 className="text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+            <h3 className="ios-card-title text-[#1B5E20] dark:text-[#8BC34A]">
               {t.sectionTreatmentPlan}
             </h3>
 
@@ -967,7 +967,7 @@ export default function DiseaseScanner() {
                 <p className="text-sm font-extrabold text-[#142815] dark:text-[#F1F5F2]">
                   {org.name}
                 </p>
-                <p className="text-[11.5px] font-semibold text-[#1B5E20] dark:text-[#8BC34A]">
+                <p className="text-xs leading-[1.4] font-semibold text-[#1B5E20] dark:text-[#8BC34A]">
                   💧 {org.dosage_per_litre}
                 </p>
               </div>
@@ -985,19 +985,19 @@ export default function DiseaseScanner() {
                 <p className="text-sm font-extrabold text-amber-950 dark:text-[#F1F5F2]">
                   {chem.technical_name}
                 </p>
-                <p className="text-[11.5px] text-amber-950 dark:text-gray-200">
+                <p className="text-xs leading-[1.4] text-amber-950 dark:text-gray-200">
                   💧 <strong>{chem.dosage_per_litre}</strong>
                 </p>
-                <p className="text-[11.5px] font-semibold text-amber-900 dark:text-amber-300">
+                <p className="text-xs leading-[1.4] font-semibold text-amber-900 dark:text-amber-300">
                   🎒 {chem.dosage_per_15L_pump}
                 </p>
-                <div className="flex items-center gap-1.5 rounded-xl bg-white/80 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900 dark:bg-[#16221B] dark:text-amber-200">
+                <div className="flex items-center gap-1.5 rounded-xl bg-white/80 px-2.5 py-1.5 text-xs leading-[1.4] font-semibold text-amber-900 dark:bg-[#16221B] dark:text-amber-200">
                   <Clock className="h-3.5 w-3.5 shrink-0" />
                   <span>
                     {t.repeatSprayLabel}: {chem.repeat_interval_days} days
                   </span>
                 </div>
-                <p className="text-[10.5px] font-bold text-rose-700 dark:text-rose-300">
+                <p className="text-xs leading-[1.4] font-bold text-rose-700 dark:text-rose-300">
                   ⚠️ {t.pesticideDisclaimer}
                 </p>
               </div>
@@ -1017,7 +1017,7 @@ export default function DiseaseScanner() {
                     key={idx}
                     className="flex items-start gap-2.5 text-xs leading-relaxed text-gray-700 dark:text-gray-300"
                   >
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1B5E20] text-[10px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1B5E20] text-[11px] font-medium leading-[1.2] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
                       {idx + 1}
                     </span>
                     <span>{step}</span>
@@ -1033,10 +1033,10 @@ export default function DiseaseScanner() {
               <ShieldAlert className="h-4 w-4 shrink-0" />
               <h3>{t.sectionSafetyNote}</h3>
             </div>
-            <p className="mt-2 text-[11.5px] leading-relaxed text-rose-950 dark:text-rose-100">
+            <p className="mt-2 text-xs leading-[1.4] leading-relaxed text-rose-950 dark:text-rose-100">
               {result.safetyNote}
             </p>
-            <p className="mt-1.5 text-[11px] font-extrabold text-rose-800 dark:text-rose-300">
+            <p className="mt-1.5 text-xs leading-[1.4] font-extrabold text-rose-800 dark:text-rose-300">
               • {t.pesticideDisclaimer}
             </p>
           </div>
@@ -1072,7 +1072,7 @@ export default function DiseaseScanner() {
       {/* Cached Last 20 Scans with Thumbnails */}
       {scanHistory.length > 0 && (
         <div className="pt-1">
-          <h3 className="text-sm font-extrabold">
+          <h3 className="ios-card-title">
             {t.recentScans} ({scanHistory.length})
           </h3>
           <div className="mt-2 space-y-2">
@@ -1090,12 +1090,12 @@ export default function DiseaseScanner() {
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-bold">{item.diseaseName}</p>
-                  <p className="text-[10.5px] text-gray-500 dark:text-gray-400">
+                  <p className="text-xs leading-[1.4] text-gray-500 dark:text-gray-400">
                     {item.cropName ? `${item.cropName} • ` : ""}
                     {item.date}
                   </p>
                 </div>
-                <span className="shrink-0 rounded-full bg-[#E8F5E9] px-2.5 py-1 text-[10px] font-bold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                <span className="shrink-0 rounded-full bg-[#E8F5E9] px-2.5 py-1 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
                   {item.confidenceLevel || item.severity}
                 </span>
               </div>

@@ -24,16 +24,16 @@ export default function PageHeader({
           <Link
             href={backHref}
             aria-label="Back"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm transition active:scale-95"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm transition active:scale-95"
           >
             <ArrowLeft className="h-5 w-5" />
           </Link>
           <div className="min-w-0">
-            <h1 className="truncate text-[16px] font-extrabold leading-tight sm:text-lg">
+            <h1 className="ios-page-title truncate text-white">
               {title}
             </h1>
             {subtitle && (
-              <p className="mt-0.5 truncate text-[11px] text-[#DCEDC8] sm:text-xs">
+              <p className="mt-0.5 truncate text-xs font-medium leading-[1.4] text-[#DCEDC8]">
                 {subtitle}
               </p>
             )}

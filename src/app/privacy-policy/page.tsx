@@ -17,9 +17,9 @@ export default function PrivacyPolicyPage() {
         subtitle={t.dataSafetyTitle}
       />
 
-      <div className="space-y-4 px-4 pt-4 text-xs leading-relaxed text-[#142815] dark:text-gray-200 lg:px-0">
+      <div className="ios-body space-y-4 px-4 pt-4 text-[#142815] dark:text-gray-200 lg:px-0">
         <div className="rounded-2xl border border-[#A5D6A7] bg-[#E8F5E9] p-4 dark:border-[#2E7D32] dark:bg-[#16221B]">
-          <div className="flex items-center gap-2 font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+          <div className="ios-card-title flex items-center gap-2 text-[#1B5E20] dark:text-[#8BC34A]">
             <ShieldCheck className="h-5 w-5" />
             <span>
               {isMr
@@ -27,7 +27,7 @@ export default function PrivacyPolicyPage() {
                 : "MeKisan OS — Google Play Store Data Privacy Policy"}
             </span>
           </div>
-          <p className="mt-1.5 text-[11px] text-gray-600 dark:text-gray-300">
+          <p className="mt-1.5 text-xs font-medium leading-[1.4] text-gray-600 dark:text-gray-300">
             {isMr
               ? "शेवटचे अपडेट: २९ नोव्हेंबर २०२६ • आमचे अ‍ॅप शेतकऱ्यांचा कोणताही डेटा विकत नाही आणि कोणतीही जाहिरात ट्रॅकिंग वापरत नाही."
               : "Effective Date: November 29, 2026 • MeKisan OS never sells personal data and contains zero third-party advertising trackers."}
@@ -35,7 +35,7 @@ export default function PrivacyPolicyPage() {
         </div>
 
         <section className="space-y-2 rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] p-4 dark:border-[#26382E] dark:bg-[#16221B]">
-          <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+          <h2 className="ios-section-heading flex items-center gap-1.5 text-[#1B5E20] dark:text-[#8BC34A]">
             <MapPin className="h-4 w-4" />
             {isMr ? "१. अचूक आणि अंदाजे स्थान (Location Data)" : "1. Location Data (GPS / Village)"}
           </h2>
@@ -47,7 +47,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-2 rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] p-4 dark:border-[#26382E] dark:bg-[#16221B]">
-          <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+          <h2 className="ios-section-heading flex items-center gap-1.5 text-[#1B5E20] dark:text-[#8BC34A]">
             <Camera className="h-4 w-4" />
             {isMr ? "२. कॅमेरा आणि पानांचे/मालाचे फोटो (Photos & Media)" : "2. Camera, Photos & AI Vision Processing"}
           </h2>
@@ -59,7 +59,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-2 rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] p-4 dark:border-[#26382E] dark:bg-[#16221B]">
-          <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+          <h2 className="ios-section-heading flex items-center gap-1.5 text-[#1B5E20] dark:text-[#8BC34A]">
             <Database className="h-4 w-4" />
             {isMr ? "३. खाते, ऑर्डर्स आणि बुकिंग माहिती (Personal Info)" : "3. Account, Orders & Bookings Info"}
           </h2>
@@ -71,7 +71,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-2 rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] p-4 dark:border-[#26382E] dark:bg-[#16221B]">
-          <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+          <h2 className="ios-section-heading flex items-center gap-1.5 text-[#1B5E20] dark:text-[#8BC34A]">
             <Lock className="h-4 w-4" />
             {isMr ? "४. डेटा सुरक्षा व तृतीय-पक्ष सेवा" : "4. Data Security & Third-Party Processors"}
           </h2>
@@ -84,7 +84,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 dark:border-rose-900/50 dark:bg-rose-950/30">
-          <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-rose-700 dark:text-rose-300">
+          <h2 className="ios-section-heading flex items-center gap-1.5 text-rose-700 dark:text-rose-300">
             <Trash2 className="h-4 w-4" />
             {isMr ? "५. खाते आणि डेटा हटवण्याचा हक्क (Data Deletion)" : "5. Account & Data Deletion (Play Store Policy)"}
           </h2>
@@ -95,7 +95,7 @@ export default function PrivacyPolicyPage() {
           </p>
           <Link
             href="/profile"
-            className="mt-2 inline-block rounded-xl bg-[#1B5E20] px-4 py-2 text-[11px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+            className="ios-btn-primary mt-2 bg-[#1B5E20] px-5 text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
           >
             {t.profileTitle} →
           </Link>

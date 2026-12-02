@@ -138,33 +138,33 @@ export default function AuthOnboardingGate({
               alt="MeKisan OS"
               glow={false}
             />
-            <span className="mt-3 inline-block rounded-full bg-[#FDD835] px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#142815]">
+            <span className="mt-3 inline-block rounded-full bg-[#FDD835] px-3 py-0.5 text-[11px] font-medium leading-[1.2] font-medium uppercase leading-[1.2] tracking-wider text-[#142815]">
               Buyer &amp; Seller App Login
             </span>
-            <h1 className="mt-2 text-2xl font-extrabold tracking-tight">MeKisan OS</h1>
-            <p className="mt-1 text-xs font-medium text-[#DCEDC8]">
+            <h1 className="ios-page-title mt-2 text-white">MeKisan OS</h1>
+            <p className="mt-1 text-xs font-medium leading-[1.4] text-[#DCEDC8]">
               {t.welcomeTagline}
             </p>
           </div>
 
           <div className="space-y-4 p-6">
-            <div className="space-y-2 rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] p-3.5 text-xs dark:border-[#26382E] dark:bg-[#0B120E]">
-              <p className="flex items-center gap-2 font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+            <div className="space-y-2.5 rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] p-4 text-[15px] leading-[1.55] dark:border-[#26382E] dark:bg-[#0B120E]">
+              <p className="flex items-center gap-2 font-semibold text-[#1B5E20] dark:text-[#8BC34A]">
                 <Sparkles className="h-4 w-4 shrink-0" />
                 {t.loginFeatureLine1}
               </p>
-              <p className="flex items-center gap-2 font-semibold text-gray-600 dark:text-gray-300">
+              <p className="flex items-center gap-2 font-normal text-gray-700 dark:text-gray-300">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-[#2E7D32] dark:text-[#8BC34A]" />
                 {t.loginFeatureLine2}
               </p>
-              <p className="flex items-center gap-2 font-semibold text-gray-600 dark:text-gray-300">
+              <p className="flex items-center gap-2 font-normal text-gray-700 dark:text-gray-300">
                 <ShieldCheck className="h-4 w-4 shrink-0 text-[#2E7D32] dark:text-[#8BC34A]" />
                 {t.loginFeatureLine3}
               </p>
             </div>
 
             {loginErr && (
-              <div className="flex items-center gap-2 rounded-xl bg-rose-50 p-3 text-xs font-bold text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+              <div className="flex items-center gap-2 rounded-xl bg-rose-50 p-3 text-xs font-medium leading-[1.4] text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 <span>{loginErr}</span>
               </div>
@@ -174,7 +174,7 @@ export default function AuthOnboardingGate({
               type="button"
               onClick={startGoogleLogin}
               disabled={loginBusy}
-              className="flex w-full items-center justify-center gap-3 rounded-2xl border border-gray-200 bg-white py-3.5 text-sm font-extrabold text-[#142815] shadow-md transition hover:bg-gray-50 active:scale-[0.99] disabled:opacity-60 dark:border-[#26382E] dark:bg-[#0B120E] dark:text-white dark:hover:bg-[#101A14]"
+              className="ios-btn-primary w-full border border-gray-200 bg-white px-4 text-[#142815] shadow-md transition hover:bg-gray-50 active:scale-[0.99] disabled:opacity-60 dark:border-[#26382E] dark:bg-[#0B120E] dark:text-white dark:hover:bg-[#101A14]"
             >
               {loginBusy ? (
                 <Loader2 className="h-5 w-5 animate-spin text-[#1B5E20]" />
@@ -203,7 +203,7 @@ export default function AuthOnboardingGate({
 
             <div className="relative flex items-center justify-center">
               <span className="h-px w-full bg-gray-200 dark:bg-[#26382E]" />
-              <span className="bg-white px-3 text-[10px] font-extrabold uppercase text-gray-400 dark:bg-[#15241C]">
+              <span className="bg-white px-3 text-xs font-medium uppercase leading-[1.4] text-gray-400 dark:bg-[#15241C]">
                 OR
               </span>
               <span className="h-px w-full bg-gray-200 dark:bg-[#26382E]" />
@@ -211,7 +211,7 @@ export default function AuthOnboardingGate({
 
             <SupabaseAuthBox compact />
 
-            <p className="text-center text-[11px] leading-relaxed text-gray-500 dark:text-gray-400">
+            <p className="text-center text-xs font-normal leading-[1.4] text-gray-500 dark:text-gray-400">
               {t.privacyConsentPrefix}{" "}
               <Link
                 href="/privacy-policy"
@@ -348,15 +348,15 @@ export default function AuthOnboardingGate({
                 glow={false}
               />
               <div className="min-w-0">
-                <h1 className="truncate text-lg font-extrabold">{t.onboardingTitle}</h1>
-                <p className="truncate text-[11px] text-[#DCEDC8]">{t.onboardingSubtitle}</p>
+                <h1 className="ios-page-title truncate text-white">{t.onboardingTitle}</h1>
+                <p className="truncate text-xs font-medium leading-[1.4] text-[#DCEDC8]">{t.onboardingSubtitle}</p>
               </div>
             </div>
             <button
               type="button"
               onClick={signOutSupabase}
               title={t.signOutBtn}
-              className="flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-white/25"
+              className="flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold leading-[1.2] text-white hover:bg-white/25"
             >
               <LogOut className="h-3.5 w-3.5" />
               {t.signOutBtn}
@@ -365,7 +365,7 @@ export default function AuthOnboardingGate({
 
           <form onSubmit={handleOnboardingSubmit} className="space-y-4 p-5">
             {supabaseUser.email && (
-              <div className="flex items-center gap-2 rounded-xl bg-[#E8F5E9] px-3 py-2 text-[11px] font-bold text-[#1B5E20] dark:bg-[#0B120E] dark:text-[#8BC34A]">
+              <div className="flex items-center gap-2 rounded-xl bg-[#E8F5E9] px-3 py-2 text-xs font-medium leading-[1.4] text-[#1B5E20] dark:bg-[#0B120E] dark:text-[#8BC34A]">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span className="truncate">
                   {t.loggedInAsLabel}: {supabaseUser.email}
@@ -374,7 +374,7 @@ export default function AuthOnboardingGate({
             )}
 
             <div>
-              <label className="mb-1 flex items-center gap-1.5 text-xs font-extrabold">
+              <label className="mb-1 flex items-center gap-1.5 text-xs font-medium leading-[1.4]">
                 <User className="h-3.5 w-3.5 text-[#1B5E20] dark:text-[#8BC34A]" />
                 {t.farmerNameFieldLabel}
               </label>
@@ -384,12 +384,12 @@ export default function AuthOnboardingGate({
                 value={nameInput}
                 onChange={(e) => setNameInput(e.target.value)}
                 placeholder={t.farmerNamePlaceholder}
-                className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3.5 py-2.5 text-xs font-semibold focus:border-[#2E7D32] focus:outline-none dark:border-[#26382E] dark:bg-[#0B120E]"
+                className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3.5 py-2.5 text-[15px] font-normal leading-[1.45] focus:border-[#2E7D32] focus:outline-none dark:border-[#26382E] dark:bg-[#0B120E]"
               />
             </div>
 
             <div>
-              <label className="mb-1 flex items-center gap-1.5 text-xs font-extrabold">
+              <label className="mb-1 flex items-center gap-1.5 text-xs font-medium leading-[1.4]">
                 <Phone className="h-3.5 w-3.5 text-[#1B5E20] dark:text-[#8BC34A]" />
                 {t.mobileLabel}
               </label>
@@ -400,12 +400,12 @@ export default function AuthOnboardingGate({
                 value={phoneInput}
                 onChange={(e) => setPhoneInput(e.target.value.replace(/\D/g, "").slice(0, 10))}
                 placeholder="98XXXXXXXX"
-                className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3.5 py-2.5 text-xs font-semibold focus:border-[#2E7D32] focus:outline-none dark:border-[#26382E] dark:bg-[#0B120E]"
+                className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3.5 py-2.5 text-[15px] font-normal leading-[1.45] focus:border-[#2E7D32] focus:outline-none dark:border-[#26382E] dark:bg-[#0B120E]"
               />
             </div>
 
             <div className="space-y-2.5 rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] p-3.5 dark:border-[#26382E] dark:bg-[#0B120E]">
-              <label className="flex items-center gap-1.5 text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+              <label className="flex items-center gap-1.5 text-xs font-medium leading-[1.4] text-[#1B5E20] dark:text-[#8BC34A]">
                 <MapPin className="h-4 w-4" />
                 {t.villageGpsLabel}
               </label>
@@ -414,7 +414,7 @@ export default function AuthOnboardingGate({
                 type="button"
                 onClick={detectGpsLocation}
                 disabled={gpsLoading}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1B5E20] py-2.5 text-xs font-extrabold text-white transition hover:bg-[#2E7D32] disabled:opacity-60 dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                className="ios-btn-primary w-full bg-[#1B5E20] px-4 text-white transition hover:bg-[#2E7D32] disabled:opacity-60 dark:bg-[#8BC34A] dark:text-[#0B120E]"
               >
                 {gpsLoading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -425,16 +425,16 @@ export default function AuthOnboardingGate({
               </button>
 
               {location && (
-                <div className="rounded-xl border border-[#A5D6A7] bg-[#E8F5E9] px-3 py-2 text-[11px] font-bold text-[#1B5E20] dark:border-[#2E7D32] dark:bg-[#16221B] dark:text-[#8BC34A]">
+                <div className="rounded-xl border border-[#A5D6A7] bg-[#E8F5E9] px-3 py-2 text-xs font-medium leading-[1.4] text-[#1B5E20] dark:border-[#2E7D32] dark:bg-[#16221B] dark:text-[#8BC34A]">
                   <p>📍 {location.name}</p>
-                  <p className="text-[10px] opacity-80">
+                  <p className="text-xs opacity-80">
                     GPS: {location.lat.toFixed(4)}, {location.lon.toFixed(4)}
                   </p>
                 </div>
               )}
 
               {gpsError && (
-                <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300">
+                <p className="text-xs font-medium leading-[1.4] text-amber-700 dark:text-amber-300">
                   {gpsError}
                 </p>
               )}
@@ -451,34 +451,34 @@ export default function AuthOnboardingGate({
                     }
                   }}
                   placeholder={t.searchVillagePlaceholder}
-                  className="flex-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold focus:border-[#2E7D32] focus:outline-none dark:border-[#26382E] dark:bg-[#16221B]"
+                  className="flex-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-[15px] font-normal leading-[1.45] focus:border-[#2E7D32] focus:outline-none dark:border-[#26382E] dark:bg-[#16221B]"
                 />
                 <button
                   type="button"
                   onClick={searchVillage}
                   disabled={geoBusy}
-                  className="flex items-center gap-1 rounded-xl bg-white px-3 py-2 text-xs font-extrabold text-[#1B5E20] border border-[#DCE8D8] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
+                  className="flex min-h-[44px] items-center gap-1 rounded-[12px] border border-[#DCE8D8] bg-white px-3.5 py-2 text-[15px] font-semibold leading-[1.2] text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
                 >
-                  {geoBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
+                  {geoBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
                   {t.searchBtn}
                 </button>
               </div>
 
               {geoResults.length > 0 && (
-                <div className="max-h-40 space-y-1 overflow-y-auto pt-1">
+                <div className="max-h-40 space-y-1.5 overflow-y-auto pt-1">
                   {geoResults.map((item) => (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => pickGeoResult(item)}
-                      className="flex w-full items-center justify-between rounded-xl bg-white px-3 py-2 text-left text-[11px] font-bold hover:bg-[#E8F5E9] dark:bg-[#16221B]"
+                      className="flex w-full items-center justify-between rounded-xl bg-white px-3 py-2.5 text-left text-[15px] font-medium leading-[1.4] hover:bg-[#E8F5E9] dark:bg-[#16221B]"
                     >
                       <span>
                         {item.name}
                         {item.admin2 ? `, ${item.admin2}` : ""}
                         {item.admin1 ? ` (${item.admin1})` : ""}
                       </span>
-                      <span className="text-[10px] text-[#1B5E20] dark:text-[#8BC34A]">
+                      <span className="text-xs font-semibold text-[#1B5E20] dark:text-[#8BC34A]">
                         Select
                       </span>
                     </button>
@@ -488,7 +488,7 @@ export default function AuthOnboardingGate({
             </div>
 
             {formErr && (
-              <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+              <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium leading-[1.4] text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
                 {formErr}
               </p>
             )}
@@ -496,7 +496,7 @@ export default function AuthOnboardingGate({
             <button
               type="submit"
               disabled={savingForm}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#14532D] via-[#1E6B31] to-[#2E853E] py-3.5 text-sm font-extrabold text-white shadow-card transition hover:brightness-95 disabled:opacity-60"
+              className="ios-btn-primary w-full bg-gradient-to-r from-[#14532D] via-[#1E6B31] to-[#2E853E] px-4 text-white shadow-card transition hover:brightness-95 disabled:opacity-60"
             >
               {savingForm && <Loader2 className="h-4 w-4 animate-spin" />}
               {t.completeOnboardingBtn}

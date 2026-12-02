@@ -163,8 +163,8 @@ export default function GradePage() {
               <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#E8F5E9] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
                 <Camera className="h-6 w-6" />
               </div>
-              <p className="mt-2 text-xs font-extrabold">{t.gradePrompt}</p>
-              <p className="mt-0.5 text-[11px] text-gray-500">
+              <p className="ios-card-title mt-2">{t.gradePrompt}</p>
+              <p className="mt-0.5 text-xs font-normal leading-[1.4] text-gray-500">
                 {t.upload1to3Hint}
               </p>
             </div>
@@ -195,7 +195,7 @@ export default function GradePage() {
             type="button"
             disabled={photos.length >= 3}
             onClick={() => fileInputRef.current?.click()}
-            className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#1B5E20] py-2.5 text-xs font-extrabold text-white disabled:opacity-50 dark:bg-[#2E7D32]"
+            className="ios-btn-primary mt-3 w-full bg-[#1B5E20] px-4 text-white disabled:opacity-50 dark:bg-[#2E7D32]"
           >
             <Upload className="h-4 w-4" />
             {t.choosePhoto} ({photos.length}/3)
@@ -214,7 +214,7 @@ export default function GradePage() {
           <button
             onClick={runGrading}
             disabled={grading}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#14532D] via-[#1E6B31] to-[#2E853E] py-3.5 text-sm font-extrabold text-white shadow-card"
+            className="ios-btn-primary w-full bg-gradient-to-r from-[#14532D] via-[#1E6B31] to-[#2E853E] px-4 text-white shadow-card"
           >
             {grading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
             {grading ? t.gradingBusy : t.generateCert}
@@ -249,7 +249,7 @@ export default function GradePage() {
                   {t.gradeLabel} {result.certificate.grade}
                 </span>
               </div>
-              <p className="mt-1 text-[10.5px] text-[#DCEDC8]">
+              <p className="mt-1 text-xs leading-[1.4] text-[#DCEDC8]">
                 {t.certNo}: {result.certificate.certificate_code} • {t.dateLabel}:{" "}
                 {new Date(result.certificate.created_at).toLocaleDateString()}
               </p>
@@ -259,19 +259,19 @@ export default function GradePage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-extrabold">{result.certificate.crop}</p>
-                  <p className="text-[11px] text-gray-500">
+                  <p className="text-xs leading-[1.4] text-gray-500">
                     {t.farmerLabel}: {farmerName}
                     {result.certificate.village ? ` • ${result.certificate.village}` : ""}
                   </p>
                 </div>
-                <span className="rounded-full bg-[#E8F5E9] px-2.5 py-1 text-[11px] font-bold uppercase text-[#1B5E20] dark:bg-[#0B120E] dark:text-[#8BC34A]">
+                <span className="rounded-full bg-[#E8F5E9] px-2.5 py-1 text-[11px] font-medium leading-[1.2] uppercase text-[#1B5E20] dark:bg-[#0B120E] dark:text-[#8BC34A]">
                   {result.certificate.confidence} {t.confidenceLabel}
                 </span>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div className="rounded-xl bg-[#F5F7F5] p-2.5 dark:bg-[#0B120E]">
-                  <p className="text-[10px] font-bold text-gray-500">
+                  <p className="text-xs leading-[1.4] font-bold text-gray-500">
                     {t.sizeUniformityLabel}
                   </p>
                   <p className="mt-0.5 font-extrabold">
@@ -279,7 +279,7 @@ export default function GradePage() {
                   </p>
                 </div>
                 <div className="rounded-xl bg-[#F5F7F5] p-2.5 dark:bg-[#0B120E]">
-                  <p className="text-[10px] font-bold text-gray-500">
+                  <p className="text-xs leading-[1.4] font-bold text-gray-500">
                     {t.colorUniformityLabel}
                   </p>
                   <p className="mt-0.5 font-extrabold">
@@ -290,7 +290,7 @@ export default function GradePage() {
 
               {result.certificate.defects?.length > 0 && (
                 <div className="rounded-xl bg-[#F5F7F5] p-2.5 dark:bg-[#0B120E]">
-                  <p className="text-[10px] font-bold text-gray-500">{t.defectsLabel}</p>
+                  <p className="text-xs leading-[1.4] font-bold text-gray-500">{t.defectsLabel}</p>
                   <ul className="mt-1 list-disc pl-4">
                     {result.certificate.defects.map((d, i) => (
                       <li key={i}>{d}</li>
@@ -303,18 +303,18 @@ export default function GradePage() {
                 {result.certificate.reason}
               </p>
 
-              <p className="rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[11px] font-bold text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
+              <p className="rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-xs leading-[1.4] font-bold text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
                 ⚠️ {result.certificate.disclaimer}
               </p>
 
-              <p className="text-[10px] text-gray-400">
+              <p className="text-xs leading-[1.4] text-gray-400">
                 {t.sourceLabel}: {result.source} • {t.updatedLabel}:{" "}
                 {new Date(result.updated_at).toLocaleString()}
               </p>
 
               <button
                 onClick={shareCertificate}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#1B5E20] py-3 text-xs font-extrabold text-white dark:bg-[#2E7D32]"
+                className="flex w-full items-center justify-center gap-2 rounded-[12px] bg-[#1B5E20] py-3 text-[15px] sm:text-base font-semibold text-white dark:bg-[#2E7D32] min-h-[48px] leading-[1.2]"
               >
                 {copied ? (
                   <>
@@ -335,7 +335,7 @@ export default function GradePage() {
 
         {certificates.length > 0 && (
           <div className="pt-1">
-            <h3 className="text-sm font-extrabold">{t.savedCerts}</h3>
+            <h3 className="ios-card-title">{t.savedCerts}</h3>
             <div className="mt-2 space-y-2">
               {certificates.slice(0, 5).map((c) => (
                 <div
@@ -344,7 +344,7 @@ export default function GradePage() {
                 >
                   <div>
                     <p className="text-xs font-bold">{c.crop}</p>
-                    <p className="text-[10.5px] text-gray-500">
+                    <p className="text-xs leading-[1.4] text-gray-500">
                       {c.certificate_code} • {new Date(c.created_at).toLocaleDateString()}
                     </p>
                   </div>

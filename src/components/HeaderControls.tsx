@@ -42,7 +42,7 @@ export default function HeaderControls({
         <button
           onClick={() => setLangOpen((o) => !o)}
           aria-label="Language Switcher"
-          className="flex h-8 items-center gap-1 rounded-full bg-white/15 px-2 text-[11px] font-bold text-white backdrop-blur-sm transition hover:bg-white/25 active:scale-95 sm:h-9 sm:px-2.5"
+          className="flex h-8 items-center gap-1 rounded-full bg-white/15 px-2.5 text-xs font-medium leading-[1.2] text-white backdrop-blur-sm transition hover:bg-white/25 active:scale-95 sm:h-9"
         >
           <Globe className="h-3.5 w-3.5 text-[#DCEDC8]" />
           <span>{currentLang.short}</span>
@@ -99,7 +99,7 @@ export default function HeaderControls({
         >
           <Bell className="h-4 w-4" />
           {unreadNotificationCount > 0 ? (
-            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-extrabold text-white ring-2 ring-white dark:ring-[#16221B]">
+            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-medium leading-[1.2] text-white ring-2 ring-white dark:ring-[#16221B]">
               {unreadNotificationCount > 9 ? "9+" : unreadNotificationCount}
             </span>
           ) : notificationPermission === "default" ? (

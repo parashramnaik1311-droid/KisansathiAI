@@ -114,7 +114,7 @@ export default function ProfilePage() {
                 </div>
               ) : (
                 <div className="flex items-center gap-1.5">
-                  <h2 className="text-base font-extrabold">{farmerName}</h2>
+                  <h2 className="ios-section-heading">{farmerName}</h2>
                   <button
                     onClick={() => {
                       setNameDraft(customFarmerName || farmerName);
@@ -135,7 +135,7 @@ export default function ProfilePage() {
                 {location ? location.name : t.selectVillageTitle}
               </button>
               {farmerPhone && (
-                <p className="mt-0.5 text-[11px] font-bold text-gray-600 dark:text-gray-300">
+                <p className="mt-0.5 text-xs leading-[1.4] font-bold text-gray-600 dark:text-gray-300">
                   📞 +91 {farmerPhone}
                 </p>
               )}
@@ -151,7 +151,7 @@ export default function ProfilePage() {
             <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#CBE0C4] bg-white px-3.5 py-2.5 text-xs shadow-sm dark:border-[#26382E] dark:bg-[#16241C]">
               <div>
                 <p className="font-extrabold">{t.appModeTitle}</p>
-                <p className="text-[10.5px] text-gray-500">
+                <p className="text-xs leading-[1.4] text-gray-500">
                   {appMode === "seller" ? t.sellerModeActiveLabel : t.buyerModeActiveLabel}
                 </p>
               </div>
@@ -159,7 +159,7 @@ export default function ProfilePage() {
                 <button
                   type="button"
                   onClick={() => setAppMode("seller")}
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold leading-[1.35] ${
                     appMode === "seller"
                       ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
                       : "text-gray-600 dark:text-gray-300"
@@ -171,7 +171,7 @@ export default function ProfilePage() {
                 <button
                   type="button"
                   onClick={() => setAppMode("buyer")}
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold leading-[1.35] ${
                     appMode === "buyer"
                       ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
                       : "text-gray-600 dark:text-gray-300"
@@ -190,7 +190,7 @@ export default function ProfilePage() {
                 <BellRing className="h-4 w-4 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
                 <div>
                   <p className="font-extrabold">{t.notificationsLabel}</p>
-                  <p className="text-[10.5px] text-gray-500">
+                  <p className="text-xs leading-[1.4] text-gray-500">
                     {notificationPermission === "granted"
                       ? t.alertsEnabledLabel
                       : notificationPermission === "denied"
@@ -203,12 +203,12 @@ export default function ProfilePage() {
                 <button
                   type="button"
                   onClick={requestNotificationPermission}
-                  className="shrink-0 rounded-full bg-[#1B5E20] px-3 py-1 text-[10.5px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                  className="shrink-0 rounded-full bg-[#1B5E20] px-3 py-1 text-xs font-semibold leading-[1.35] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
                 >
                   {t.allowBtnLabel}
                 </button>
               ) : notificationPermission === "granted" ? (
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-extrabold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-medium leading-[1.2] text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
                   <Check className="h-3 w-3" />
                   ON
                 </span>
@@ -253,7 +253,7 @@ export default function ProfilePage() {
                 <p className="text-xl font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
                   {scanHistory.length}
                 </p>
-                <p className="text-[11px] font-bold text-[#2E7D32] dark:text-gray-300">
+                <p className="text-xs leading-[1.4] font-bold text-[#2E7D32] dark:text-gray-300">
                   {t.scansCount}
                 </p>
               </div>
@@ -261,7 +261,7 @@ export default function ProfilePage() {
                 <p className="text-xl font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
                   {certificates.length}
                 </p>
-                <p className="text-[11px] font-bold text-[#2E7D32] dark:text-gray-300">
+                <p className="text-xs leading-[1.4] font-bold text-[#2E7D32] dark:text-gray-300">
                   {t.certsCount}
                 </p>
               </div>
@@ -277,7 +277,7 @@ export default function ProfilePage() {
               glow={false}
             />
             <div className="flex-1">
-              <h3 className="text-sm font-extrabold">{t.installPwaTitle}</h3>
+              <h3 className="ios-card-title">{t.installPwaTitle}</h3>
               <p className="mt-1 text-xs leading-relaxed text-[#DCEDC8]">
                 {t.installPwaDesc}
               </p>
@@ -298,20 +298,20 @@ export default function ProfilePage() {
 
         {/* Legal, Privacy Policy, Terms & Account Deletion (Play Store Compliant) */}
         <div className="space-y-2.5 rounded-[24px] border border-[#DCE8D8] bg-[#F5F7F5] p-4 dark:border-[#26382E] dark:bg-[#16221B]">
-          <h3 className="text-sm font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+          <h3 className="ios-card-title text-[#1B5E20] dark:text-[#8BC34A]">
             {t.legalSectionTitle}
           </h3>
           <div className="grid grid-cols-2 gap-2">
             <Link
               href="/privacy-policy"
-              className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-[11px] font-bold dark:border-[#26382E] dark:bg-[#0B120E]"
+              className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-xs leading-[1.4] font-bold dark:border-[#26382E] dark:bg-[#0B120E]"
             >
               <ShieldCheck className="h-4 w-4 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
               <span className="truncate">{t.privacyPolicyTitle}</span>
             </Link>
             <Link
               href="/terms"
-              className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-[11px] font-bold dark:border-[#26382E] dark:bg-[#0B120E]"
+              className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-xs leading-[1.4] font-bold dark:border-[#26382E] dark:bg-[#0B120E]"
             >
               <FileText className="h-4 w-4 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
               <span className="truncate">{t.termsTitle}</span>

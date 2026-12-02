@@ -59,7 +59,7 @@ export default function BottomNav() {
             >
               <Icon className="h-5 w-5 shrink-0" strokeWidth={isActive ? 2.4 : 2} />
               {isActive ? (
-                <span className="text-[12.5px] font-bold tracking-tight">
+                <span className="text-[11px] font-medium leading-[1.2] tracking-tight">
                   {item.label}
                 </span>
               ) : (

@@ -373,7 +373,7 @@ export default function OrderLiveTrackingMap({
             <div className="rounded-full bg-[#1B5E20] p-2 text-white shadow-lg ring-2 ring-white">
               <Store className="h-3.5 w-3.5" />
             </div>
-            <span className="mt-1 max-w-[110px] truncate rounded-full bg-white/95 px-2 py-0.5 text-[9.5px] font-extrabold text-[#14532D] shadow-sm backdrop-blur-md">
+            <span className="mt-1 max-w-[120px] truncate rounded-full bg-white/95 px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] text-[#14532D] shadow-sm backdrop-blur-md">
               {shopName}
             </span>
           </div>
@@ -390,7 +390,7 @@ export default function OrderLiveTrackingMap({
             <div className="rounded-full bg-amber-500 p-2 text-emerald-950 shadow-lg ring-2 ring-white">
               <Home className="h-3.5 w-3.5" />
             </div>
-            <span className="mt-1 max-w-[110px] truncate rounded-full bg-white/95 px-2 py-0.5 text-[9.5px] font-extrabold text-amber-900 shadow-sm backdrop-blur-md">
+            <span className="mt-1 max-w-[120px] truncate rounded-full bg-white/95 px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] text-amber-900 shadow-sm backdrop-blur-md">
               {buyerLabel}
             </span>
           </div>

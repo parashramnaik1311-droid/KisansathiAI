@@ -216,10 +216,10 @@ export default function LiveOrderTrackingSheet({
       {/* Translucent iOS Floating Header */}
       <div className="flex items-center justify-between border-b border-[#DCE8D8]/70 bg-white/85 px-4 py-3 backdrop-blur-xl dark:border-[#26382E] dark:bg-[#101C15]/85">
         <div className="min-w-0">
-          <p className="text-[10.5px] font-bold uppercase tracking-wider text-gray-500">
+          <p className="text-xs font-medium uppercase leading-[1.4] tracking-wider text-gray-500">
             Live Order Tracking • #{order.order_code}
           </p>
-          <h2 className="truncate text-sm font-extrabold text-[#142815] dark:text-[#F1F5F2]">
+          <h2 className="ios-section-heading truncate text-[#142815] dark:text-[#F1F5F2]">
             {order.agro_shops?.shop_name || "MeKisan Agro Shop"}
           </h2>
         </div>
@@ -269,7 +269,7 @@ export default function LiveOrderTrackingSheet({
                   {etaHeadline}
                 </span>
                 {remainingDistanceKm !== null && liveStatus !== "delivered" && (
-                  <span className="text-[11px] font-bold text-gray-500">
+                  <span className="text-xs font-medium leading-[1.4] text-gray-500">
                     {remainingDistanceKm.toFixed(1)} km away
                   </span>
                 )}
@@ -288,7 +288,7 @@ export default function LiveOrderTrackingSheet({
             <div className="space-y-3.5 pt-2">
               {/* 6-Stage Order Status Stepper with Timestamps */}
               <div className="rounded-2xl border border-[#DCE8D8] bg-[#F8FCF6] p-3.5 dark:border-[#26382E] dark:bg-[#0B120E]">
-                <p className="mb-2.5 text-[10.5px] font-extrabold uppercase tracking-wider text-gray-500">
+                <p className="mb-2.5 text-xs font-medium uppercase leading-[1.4] tracking-wider text-gray-500">
                   Order Journey
                 </p>
                 <div className="space-y-2.5">
@@ -297,7 +297,7 @@ export default function LiveOrderTrackingSheet({
                     const isCurrent = index === activeRank;
                     const ts = formatTimeShort(statusTimestamps?.[st.key]);
                     return (
-                      <div key={st.key} className="flex items-center justify-between gap-2 text-xs">
+                      <div key={st.key} className="flex items-center justify-between gap-2 text-[15px] leading-[1.55]">
                         <div className="flex items-center gap-2.5">
                           <span
                             className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
@@ -309,7 +309,7 @@ export default function LiveOrderTrackingSheet({
                             {completed && <CheckCircle2 className="h-3.5 w-3.5" />}
                           </span>
                           <span
-                            className={`font-bold ${
+                            className={`font-semibold ${
                               isCurrent
                                 ? "text-[#1B5E20] dark:text-[#8BC34A]"
                                 : completed
@@ -320,7 +320,7 @@ export default function LiveOrderTrackingSheet({
                             {st.label}
                           </span>
                         </div>
-                        <span className="text-[10.5px] font-semibold text-gray-500">
+                        <span className="text-xs font-medium leading-[1.4] text-gray-500">
                           {ts || (completed ? "Done" : "Pending")}
                         </span>
                       </div>
@@ -337,13 +337,13 @@ export default function LiveOrderTrackingSheet({
                       <Truck className="h-5 w-5" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                      <p className="text-xs font-medium uppercase leading-[1.4] tracking-wider text-gray-400">
                         MK Delivery Partner
                       </p>
-                      <p className="truncate text-sm font-extrabold text-[#142815] dark:text-[#F1F5F2]">
+                      <p className="ios-card-title truncate text-[#142815] dark:text-[#F1F5F2]">
                         {order.delivery_partner.full_name}
                       </p>
-                      <p className="truncate text-[11px] font-semibold text-gray-500">
+                      <p className="truncate text-xs font-medium leading-[1.4] text-gray-500">
                         {order.delivery_partner.vehicle_type.toUpperCase()} •{" "}
                         {order.delivery_partner.vehicle_number}
                       </p>
@@ -352,9 +352,9 @@ export default function LiveOrderTrackingSheet({
                   {partnerPhone10 && (
                     <a
                       href={`tel:+91${partnerPhone10}`}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#1B5E20] px-3.5 py-2 text-xs font-extrabold text-white shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                      className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[12px] bg-[#1B5E20] px-4 py-2 text-[15px] font-semibold leading-[1.2] text-white shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
                     >
-                      <Phone className="h-3.5 w-3.5" />
+                      <Phone className="h-4 w-4" />
                       Call
                     </a>
                   )}
@@ -363,34 +363,34 @@ export default function LiveOrderTrackingSheet({
 
               {/* Delivery OTP Strip (Buyer App / Buyer Mode ONLY) */}
               {canShowBuyerOtp && order.delivery_otp && liveStatus !== "delivered" && (
-                <div className="flex items-center justify-between rounded-2xl border border-dashed border-[#8BC34A] bg-[#F8FCF6] px-3.5 py-2.5 text-xs dark:bg-[#0B120E]">
-                  <span className="flex items-center gap-1.5 font-bold">
+                <div className="flex items-center justify-between rounded-2xl border border-dashed border-[#8BC34A] bg-[#F8FCF6] px-3.5 py-2.5 text-[15px] leading-[1.55] dark:bg-[#0B120E]">
+                  <span className="flex items-center gap-1.5 font-semibold">
                     <KeyRound className="h-4 w-4 text-[#1B5E20] dark:text-[#8BC34A]" />
                     Delivery Verification OTP
                   </span>
-                  <span className="rounded-lg bg-[#1B5E20] px-2.5 py-1 text-xs font-extrabold tracking-widest text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
+                  <span className="rounded-lg bg-[#1B5E20] px-2.5 py-1 text-base font-semibold tracking-widest text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
                     {order.delivery_otp}
                   </span>
                 </div>
               )}
 
               {/* Collapsible Bill Summary */}
-              <div className="rounded-2xl border border-[#DCE8D8] bg-[#F8FCF6] px-3.5 py-2.5 text-xs dark:border-[#26382E] dark:bg-[#0B120E]">
+              <div className="rounded-2xl border border-[#DCE8D8] bg-[#F8FCF6] px-3.5 py-3 text-[15px] leading-[1.55] dark:border-[#26382E] dark:bg-[#0B120E]">
                 <button
                   type="button"
                   onClick={() => setBillExpanded((v) => !v)}
-                  className="flex w-full items-center justify-between font-extrabold"
+                  className="flex w-full items-center justify-between font-semibold"
                 >
                   <span className="flex items-center gap-1.5 text-[#142815] dark:text-[#F1F5F2]">
                     <Receipt className="h-4 w-4 text-[#1B5E20] dark:text-[#8BC34A]" />
                     Bill Total: ₹{Number(order.total_amount).toFixed(0)}
                   </span>
-                  <span className="text-[11px] font-bold text-[#1B5E20] dark:text-[#8BC34A]">
+                  <span className="text-xs font-semibold leading-[1.4] text-[#1B5E20] dark:text-[#8BC34A]">
                     {billExpanded ? "Hide" : "Details"}
                   </span>
                 </button>
                 {billExpanded && (
-                  <div className="mt-2.5 space-y-1.5 border-t border-[#DCE8D8] pt-2 text-[11px] dark:border-[#26382E]">
+                  <div className="mt-2.5 space-y-1.5 border-t border-[#DCE8D8] pt-2 text-xs leading-[1.4] dark:border-[#26382E]">
                     <div className="flex justify-between text-gray-600 dark:text-gray-300">
                       <span>Item Total</span>
                       <span className="font-bold">₹{itemTotal.toFixed(0)}</span>

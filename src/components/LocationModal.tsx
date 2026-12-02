@@ -80,8 +80,8 @@ export default function LocationModal({ open, onClose }: LocationModalProps) {
               <MapPin className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold">{t.selectVillageTitle}</h3>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
+              <h3 className="ios-card-title">{t.selectVillageTitle}</h3>
+              <p className="text-xs font-normal leading-[1.4] text-gray-500 dark:text-gray-400">
                 {t.geocodingSub}
               </p>
             </div>
@@ -101,33 +101,33 @@ export default function LocationModal({ open, onClose }: LocationModalProps) {
             onClose();
           }}
           disabled={gpsLoading}
-          className="mb-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-[#8BC34A] bg-[#F1F8E9] px-4 py-3 text-sm font-bold text-[#1B5E20] transition active:scale-[0.99] dark:border-[#2E7D32] dark:bg-[#0B120E] dark:text-[#8BC34A]"
+          className="ios-btn-primary mb-3 w-full border border-[#8BC34A] bg-[#F1F8E9] px-4 text-[#1B5E20] transition active:scale-[0.99] dark:border-[#2E7D32] dark:bg-[#0B120E] dark:text-[#8BC34A]"
         >
           <Navigation className="h-4 w-4" />
           {gpsLoading ? t.gpsFinding : t.useGps}
         </button>
 
         {gpsError && (
-          <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+          <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium leading-[1.4] text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
             {gpsError}
           </p>
         )}
 
         <form onSubmit={handleSearch} className="mb-3 flex gap-2">
-          <div className="flex flex-1 items-center gap-2 rounded-2xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 dark:border-[#26382E] dark:bg-[#0B120E]">
+          <div className="flex flex-1 items-center gap-2 rounded-[12px] border border-gray-200 bg-[#F5F7F5] px-3 py-2 dark:border-[#26382E] dark:bg-[#0B120E]">
             <Search className="h-4 w-4 text-gray-500" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t.searchVillagePlaceholder}
-              className="w-full bg-transparent text-xs font-semibold focus:outline-none"
+              className="w-full bg-transparent text-[15px] font-normal leading-[1.45] focus:outline-none"
             />
           </div>
           <button
             type="submit"
             disabled={searching}
-            className="rounded-2xl bg-[#1B5E20] px-4 py-2 text-xs font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+            className="ios-btn-primary shrink-0 bg-[#1B5E20] px-4 text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
           >
             {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : t.searchBtn}
           </button>

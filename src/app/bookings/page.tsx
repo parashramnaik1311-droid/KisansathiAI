@@ -1173,7 +1173,7 @@ export default function BookingsPage() {
                   <p className="text-sm font-extrabold">
                     {t.bookingConfirmedMsg}: {confirmedBooking.booking_code}
                   </p>
-                  <p className="text-[11px] font-semibold text-gray-600 dark:text-gray-300">
+                  <p className="text-xs leading-[1.4] font-semibold text-gray-600 dark:text-gray-300">
                     {confirmedBooking.providers?.name} • {confirmedBooking.booking_date} • ₹
                     {confirmedBooking.estimated_amount}
                   </p>
@@ -1192,7 +1192,7 @@ export default function BookingsPage() {
               {confirmedBooking.providers?.phone && (
                 <a
                   href={`tel:+91${confirmedBooking.providers.phone}`}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#2E7D32] bg-[#F1F8E9] py-2 text-[11px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#2E7D32] bg-[#F1F8E9] py-2 text-xs leading-[1.4] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
                 >
                   <Phone className="h-3.5 w-3.5" />
                   {t.callNowBtn}
@@ -1202,7 +1202,7 @@ export default function BookingsPage() {
                 href={buildBookingWhatsAppUrl(confirmedBooking)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#25D366] py-2 text-[11px] font-extrabold text-white"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#25D366] py-2 text-xs leading-[1.4] font-extrabold text-white"
               >
                 <MessageCircle className="h-3.5 w-3.5" />
                 WhatsApp
@@ -1220,13 +1220,13 @@ export default function BookingsPage() {
                   <p className="text-sm font-extrabold">
                     {t.orderConfirmedMsg}: {confirmedOrder.order_code}
                   </p>
-                  <p className="text-[11px] font-semibold text-gray-600 dark:text-gray-300">
+                  <p className="text-xs leading-[1.4] font-semibold text-gray-600 dark:text-gray-300">
                     {confirmedOrder.agro_shops?.shop_name} • {confirmedOrder.delivery_mode} • ₹
                     {confirmedOrder.total_amount}
                     {confirmedOrder.payment_collected ? " • PAID (UPI QR) ✓" : " • Cash on Delivery"}
                   </p>
                   {confirmedOrder.delivery_mode === "delivery" && confirmedOrder.delivery_otp && (
-                    <p className="mt-1 inline-flex items-center gap-1 rounded-lg bg-[#E8F5E9] px-2 py-0.5 text-[11px] font-extrabold text-[#14532D] dark:bg-[#0B120E] dark:text-[#A5D6A7]">
+                    <p className="mt-1 inline-flex items-center gap-1 rounded-lg bg-[#E8F5E9] px-2 py-0.5 text-xs leading-[1.4] font-extrabold text-[#14532D] dark:bg-[#0B120E] dark:text-[#A5D6A7]">
                       <KeyRound className="h-3 w-3" />
                       Delivery OTP: {confirmedOrder.delivery_otp} (पार्टनर आल्यावर द्या)
                     </p>
@@ -1234,7 +1234,7 @@ export default function BookingsPage() {
                   <div className="mt-2">
                     <Link
                       href="/orders"
-                      className="inline-flex items-center gap-1 rounded-xl bg-[#1B5E20] px-3 py-1.5 text-[11px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                      className="inline-flex items-center gap-1 rounded-xl bg-[#1B5E20] px-3 py-1.5 text-xs leading-[1.4] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
                     >
                       <Package className="h-3.5 w-3.5" />
                       My Orders मध्ये लाइव्ह ट्रॅक करा →
@@ -1263,13 +1263,13 @@ export default function BookingsPage() {
                   <p className="text-sm font-extrabold">
                     {t.enquirySentMsg} ({confirmedEnquiry.enquiry_code})
                   </p>
-                  <p className="text-[11px] font-semibold text-gray-600 dark:text-gray-300">
+                  <p className="text-xs leading-[1.4] font-semibold text-gray-600 dark:text-gray-300">
                     {confirmedEnquiry.target_name} • “{confirmedEnquiry.message}”
                   </p>
                   <div className="mt-2">
                     <Link
                       href="/orders?tab=enquiries"
-                      className="inline-flex items-center gap-1 rounded-xl bg-[#1B5E20] px-3 py-1.5 text-[11px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                      className="inline-flex items-center gap-1 rounded-xl bg-[#1B5E20] px-3 py-1.5 text-xs leading-[1.4] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
                     >
                       <MessageSquare className="h-3.5 w-3.5" />
                       My Orders (Enquiries) मध्ये पहा →
@@ -1316,18 +1316,18 @@ export default function BookingsPage() {
                         <p className="truncate font-extrabold text-[#142815] dark:text-[#F1F5F2]">
                           {bk.providers?.name || bk.booking_code}
                         </p>
-                        <p className="text-[10.5px] text-gray-500">
+                        <p className="text-xs leading-[1.4] text-gray-500">
                           #{bk.booking_code} • {bk.booking_date}
                         </p>
                       </div>
                       <span
-                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${statusBadgeCls}`}
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] uppercase ${statusBadgeCls}`}
                       >
                         {bk.status}
                       </span>
                     </div>
 
-                    <div className="mt-2 flex items-center justify-between rounded-xl bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-bold dark:bg-[#16221B]">
+                    <div className="mt-2 flex items-center justify-between rounded-xl bg-[#F5F7F5] px-2.5 py-1.5 text-xs leading-[1.4] font-bold dark:bg-[#16221B]">
                       <span>
                         {bk.acres}{" "}
                         {bk.providers?.rate_unit ? formatRateUnit(bk.providers.rate_unit) : ""}
@@ -1341,7 +1341,7 @@ export default function BookingsPage() {
                       {bk.providers?.phone && (
                         <a
                           href={`tel:+91${bk.providers.phone}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#DCE8D8] bg-[#F5F7F5] px-2.5 py-1 text-[10.5px] font-bold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#DCE8D8] bg-[#F5F7F5] px-2.5 py-1 text-xs leading-[1.4] font-bold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
                         >
                           <Phone className="h-3 w-3" />
                           {t.callNowBtn}
@@ -1351,7 +1351,7 @@ export default function BookingsPage() {
                         href={buildBookingWhatsAppUrl(bk)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#25D366] px-2.5 py-1 text-[10.5px] font-bold text-white"
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#25D366] px-2.5 py-1 text-xs leading-[1.4] font-bold text-white"
                       >
                         <MessageCircle className="h-3 w-3" />
                         WhatsApp
@@ -1359,7 +1359,7 @@ export default function BookingsPage() {
                       {bk.status === "pending" && isProviderOwner && (
                         <button
                           onClick={() => handleBookingStatus(bk.id, "accepted")}
-                          className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[10.5px] font-bold text-white"
+                          className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs leading-[1.4] font-bold text-white"
                         >
                           {t.acceptBtn}
                         </button>
@@ -1367,7 +1367,7 @@ export default function BookingsPage() {
                       {bk.status === "accepted" && isProviderOwner && (
                         <button
                           onClick={() => handleBookingStatus(bk.id, "done")}
-                          className="rounded-lg bg-[#1B5E20] px-2.5 py-1 text-[10.5px] font-bold text-white"
+                          className="rounded-lg bg-[#1B5E20] px-2.5 py-1 text-xs leading-[1.4] font-bold text-white"
                         >
                           {t.markDeliveredBtn}
                         </button>
@@ -1375,7 +1375,7 @@ export default function BookingsPage() {
                       {bk.status === "pending" && (
                         <button
                           onClick={() => handleBookingStatus(bk.id, "cancelled")}
-                          className="rounded-lg bg-rose-600 px-2.5 py-1 text-[10.5px] font-bold text-white"
+                          className="rounded-lg bg-rose-600 px-2.5 py-1 text-xs leading-[1.4] font-bold text-white"
                         >
                           {t.cancelBtn}
                         </button>
@@ -1402,12 +1402,12 @@ export default function BookingsPage() {
                 <p className="truncate font-extrabold text-[#14532D] dark:text-[#A5D6A7]">
                   {t.medOrdersHeading} ({myOrders.length}) — {t.myOrdersLabel}
                 </p>
-                <p className="truncate text-[10.5px] font-semibold text-gray-600 dark:text-gray-300">
+                <p className="truncate text-xs leading-[1.4] font-semibold text-gray-600 dark:text-gray-300">
                   {t.latestOrderPrefix}: {myOrders[0].order_code} • ₹{myOrders[0].total_amount} • {t.liveTrackOrdersBanner}
                 </p>
               </div>
             </div>
-            <span className="shrink-0 rounded-xl bg-[#1B5E20] px-3 py-1.5 text-[11px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
+            <span className="shrink-0 rounded-xl bg-[#1B5E20] px-3 py-1.5 text-xs leading-[1.4] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
               {t.viewOrdersBtn}
             </span>
           </Link>
@@ -1423,7 +1423,7 @@ export default function BookingsPage() {
             placeholder={t.searchBookings}
             className="w-full bg-transparent text-xs font-medium focus:outline-none"
           />
-          <label className="flex shrink-0 items-center gap-1 text-[10.5px] font-bold">
+          <label className="flex shrink-0 items-center gap-1 text-xs leading-[1.4] font-bold">
             <input
               type="checkbox"
               checked={availableOnly}
@@ -1453,7 +1453,7 @@ export default function BookingsPage() {
         </div>
 
         {sourceInfo && (
-          <p className="text-[10.5px] font-semibold text-gray-500">
+          <p className="text-xs leading-[1.4] font-semibold text-gray-500">
             {t.sourceLabel}: {sourceInfo}
           </p>
         )}
@@ -1481,7 +1481,7 @@ export default function BookingsPage() {
               <div className="rounded-[22px] border border-[#CBE0C4] bg-[#F8FCF6] p-3.5 shadow-sm dark:border-[#26382E] dark:bg-[#131F18]">
                 <div className="mb-2.5 flex items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-xs font-extrabold text-[#14532D] dark:text-[#8BC34A]">
+                    <h2 className="ios-section-heading text-[#14532D] dark:text-[#8BC34A]">
                       🛒 {selectedCat === "fertilizer"
                         ? "🧪 खते (Fertilizers)"
                         : selectedCat === "seed"
@@ -1492,11 +1492,11 @@ export default function BookingsPage() {
                         ? "🪴 रोपवाटिका / नर्सरी रोपे (Nursery Saplings)"
                         : "खते, बियाणे, पंप, औषधे व रोपे (ऑनलाइन ऑर्डर)"}
                     </h2>
-                    <p className="text-[10px] font-semibold text-gray-500 dark:text-gray-400">
+                    <p className="text-xs leading-[1.4] font-semibold text-gray-500 dark:text-gray-400">
                       हव्या असलेल्या संख्येनुसार (Quantity) ऑर्डर करा — जवळच्या डिलिव्हरी पार्टनरमार्फत घरपोच डिलिव्हरी
                     </p>
                   </div>
-                  <span className="shrink-0 rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[10px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                  <span className="shrink-0 rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
                     {filteredMarketplaceProducts.length} Items
                   </span>
                 </div>
@@ -1520,13 +1520,13 @@ export default function BookingsPage() {
                           </div>
                         )}
                         <div className="min-w-0 flex-1">
-                          <span className="inline-block rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[9.5px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                          <span className="inline-block rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
                             {getCategoryLabel(category, language)}
                           </span>
                           <p className="mt-1 line-clamp-1 font-extrabold text-[#142815] dark:text-[#F1F5F2]">
                             {prod.name}
                           </p>
-                          <p className="truncate text-[10px] text-gray-500">
+                          <p className="truncate text-xs leading-[1.4] text-gray-500">
                             {shop.shop_name}
                             {shop.distanceKm !== null ? ` • ${shop.distanceKm} km` : ""}
                           </p>
@@ -1537,14 +1537,14 @@ export default function BookingsPage() {
                           <p className="text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
                             ₹{prod.price}
                           </p>
-                          <p className="text-[9.5px] font-semibold text-gray-500">
+                          <p className="text-xs leading-[1.4] font-semibold text-gray-500">
                             / {prod.pack_size}
                           </p>
                         </div>
                         <button
                           type="button"
                           onClick={() => openShopCheckoutModal(shop, { [prod.id]: 1 })}
-                          className="inline-flex items-center gap-1 rounded-xl bg-[#1B5E20] px-3 py-1.5 text-[10.5px] font-extrabold text-white shadow-sm transition hover:bg-[#14532D] dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                          className="inline-flex items-center gap-1 rounded-xl bg-[#1B5E20] px-3 py-1.5 text-xs leading-[1.4] font-extrabold text-white shadow-sm transition hover:bg-[#14532D] dark:bg-[#8BC34A] dark:text-[#0B120E]"
                         >
                           <ShoppingBag className="h-3 w-3" />
                           {t.orderOnlineBtn}
@@ -1577,22 +1577,22 @@ export default function BookingsPage() {
                 )}
                 <div className="p-3.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[10px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                    <span className="rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
                       {formatTypeLabel(prov.type)}
                     </span>
                     {prov.verified && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[10px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
                         <BadgeCheck className="h-3 w-3" />
                         {t.verifiedBadge}
                       </span>
                     )}
                   </div>
-                  <h3 className="mt-1.5 text-sm font-extrabold">{prov.name}</h3>
+                  <h3 className="ios-card-title mt-1.5">{prov.name}</h3>
                   <p className="text-xs text-gray-500">
                     {prov.owner_name} • {prov.village}
                     {prov.district ? `, ${prov.district}` : ""}
                   </p>
-                  <div className="mt-2 flex items-center gap-3 text-[11px] font-bold">
+                  <div className="mt-2 flex items-center gap-3 text-xs leading-[1.4] font-bold">
                     {prov.distanceKm !== null && (
                       <span className="inline-flex items-center gap-1 text-[#1B5E20] dark:text-[#8BC34A]">
                         <MapPin className="h-3.5 w-3.5" />
@@ -1621,7 +1621,7 @@ export default function BookingsPage() {
                           village: prov.village,
                         })
                       }
-                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#2E7D32] bg-white py-1.5 text-[11px] font-extrabold text-[#1B5E20] transition hover:bg-[#E8F5E9] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
+                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#2E7D32] bg-white py-1.5 text-xs leading-[1.4] font-extrabold text-[#1B5E20] transition hover:bg-[#E8F5E9] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
                     >
                       <MessageSquare className="h-3.5 w-3.5" />
                       {t.sendEnquiryBtn}
@@ -1632,14 +1632,14 @@ export default function BookingsPage() {
                       )}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#25D366] py-1.5 text-[11px] font-extrabold text-white"
+                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#25D366] py-1.5 text-xs leading-[1.4] font-extrabold text-white"
                     >
                       <MessageCircle className="h-3.5 w-3.5" />
                       WhatsApp
                     </a>
                     <a
                       href={`tel:+91${prov.phone.replace(/\D/g, "").slice(-10)}`}
-                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-extrabold text-[#142815] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#F1F5F2]"
+                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-2.5 py-1.5 text-xs leading-[1.4] font-extrabold text-[#142815] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#F1F5F2]"
                     >
                       <Phone className="h-3.5 w-3.5" />
                       {t.callNowBtn}
@@ -1649,7 +1649,7 @@ export default function BookingsPage() {
 
                 <div className="flex items-center justify-between bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-4 py-2.5 text-white dark:from-[#0F2A1B] dark:to-[#1F5638]">
                   <div>
-                    <span className="text-[10px] text-[#DCEDC8]">{t.rateLabel}</span>
+                    <span className="text-xs leading-[1.4] text-[#DCEDC8]">{t.rateLabel}</span>
                     <p className="text-sm font-extrabold">
                       ₹{prov.rate} / {formatRateUnit(prov.rate_unit)}
                     </p>
@@ -1689,26 +1689,26 @@ export default function BookingsPage() {
                   )}
                   <div className="p-3.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[10px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
                         <Store className="h-3 w-3" />
                         {inferShopType(shop) === "nursery"
                           ? "🪴 रोपवाटिका / नर्सरी"
                           : t.agroShopOption}
                       </span>
                       {shop.verified && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[10px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
                           <BadgeCheck className="h-3 w-3" />
                           {t.verifiedBadge}
                         </span>
                       )}
                     </div>
-                    <h3 className="mt-1.5 text-sm font-extrabold">{shop.shop_name}</h3>
+                    <h3 className="ios-card-title mt-1.5">{shop.shop_name}</h3>
                     <p className="text-xs text-gray-500">
                       {shop.owner_name} • {shop.village}
                       {shop.district ? `, ${shop.district}` : ""}
                     </p>
                     {shop.distanceKm !== null && (
-                      <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-[#1B5E20] dark:text-[#8BC34A]">
+                      <p className="mt-1 inline-flex items-center gap-1 text-xs leading-[1.4] font-bold text-[#1B5E20] dark:text-[#8BC34A]">
                         <MapPin className="h-3.5 w-3.5" />
                         {shop.distanceKm} km
                       </p>
@@ -1735,10 +1735,10 @@ export default function BookingsPage() {
                               </div>
                             )}
                             <div className="min-w-0">
-                              <p className="max-w-[120px] truncate text-[10.5px] font-extrabold text-[#142815] dark:text-[#F1F5F2]">
+                              <p className="max-w-[120px] truncate text-xs leading-[1.4] font-extrabold text-[#142815] dark:text-[#F1F5F2]">
                                 {PRODUCT_CATEGORY_META[inferProductCategory(prod)]?.emoji || "📦"} {prod.name}
                               </p>
-                              <p className="text-[10px] font-bold text-[#1B5E20] dark:text-[#8BC34A]">
+                              <p className="text-xs leading-[1.4] font-bold text-[#1B5E20] dark:text-[#8BC34A]">
                                 ₹{prod.price} / {prod.pack_size}
                               </p>
                             </div>
@@ -1760,7 +1760,7 @@ export default function BookingsPage() {
                             village: shop.village,
                           })
                         }
-                        className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#2E7D32] bg-white py-1.5 text-[11px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
+                        className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#2E7D32] bg-white py-1.5 text-xs leading-[1.4] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
                       >
                         <MessageSquare className="h-3.5 w-3.5" />
                         {t.sendEnquiryBtn}
@@ -1772,7 +1772,7 @@ export default function BookingsPage() {
                           )}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#25D366] py-1.5 text-[11px] font-extrabold text-white"
+                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#25D366] py-1.5 text-xs leading-[1.4] font-extrabold text-white"
                         >
                           <MessageCircle className="h-3.5 w-3.5" />
                           WhatsApp
@@ -1781,7 +1781,7 @@ export default function BookingsPage() {
                       {shop.phone && (
                         <a
                           href={`tel:+91${shop.phone.replace(/\D/g, "").slice(-10)}`}
-                          className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-extrabold dark:border-[#26382E] dark:bg-[#0B120E]"
+                          className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-2.5 py-1.5 text-xs leading-[1.4] font-extrabold dark:border-[#26382E] dark:bg-[#0B120E]"
                         >
                           <Phone className="h-3.5 w-3.5" />
                           {t.callNowBtn}
@@ -1791,7 +1791,7 @@ export default function BookingsPage() {
                         href={mapUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-extrabold dark:bg-[#0B120E]"
+                        className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#F5F7F5] px-2.5 py-1.5 text-xs leading-[1.4] font-extrabold dark:bg-[#0B120E]"
                       >
                         <MapPin className="h-3.5 w-3.5" />
                       </a>
@@ -1800,7 +1800,7 @@ export default function BookingsPage() {
 
                   <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-3.5 py-2.5 text-white dark:from-[#0F2A1B] dark:to-[#1F5638]">
                     <div>
-                      <span className="text-[10px] text-[#DCEDC8]">
+                      <span className="text-xs leading-[1.4] text-[#DCEDC8]">
                         {shop.products?.length || 0} Products
                       </span>
                       <p className="text-xs font-extrabold">{t.shopDeliveryTag || "Online Order"}</p>
@@ -1809,7 +1809,7 @@ export default function BookingsPage() {
                       <button
                         type="button"
                         onClick={() => openProductListModal(shop)}
-                        className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-[11px] font-extrabold text-white backdrop-blur-sm transition hover:bg-white/25"
+                        className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold leading-[1.35] text-white backdrop-blur-sm transition hover:bg-white/25"
                       >
                         <Package className="h-3.5 w-3.5 text-[#FDD835]" />
                         {t.productListBtn}
@@ -1842,7 +1842,7 @@ export default function BookingsPage() {
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <span className="inline-block rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                <span className="inline-block rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
                   {formatTypeLabel(modalProvider.type)}
                 </span>
                 <h3 className="mt-1 text-base font-extrabold">{modalProvider.name}</h3>
@@ -1868,7 +1868,7 @@ export default function BookingsPage() {
                       ? t.numberOfPersonsLabel
                       : t.acresHoursDaysLabel}
                   </p>
-                  <p className="text-[11px] font-semibold text-[#1B5E20] dark:text-[#8BC34A]">
+                  <p className="text-xs leading-[1.4] font-semibold text-[#1B5E20] dark:text-[#8BC34A]">
                     ₹{modalProvider.rate} / {formatRateUnit(modalProvider.rate_unit)}
                   </p>
                 </div>
@@ -1903,7 +1903,7 @@ export default function BookingsPage() {
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="mb-1 block text-[10.5px] font-bold text-gray-600 dark:text-gray-300">
+                  <label className="mb-1 block text-xs leading-[1.4] font-bold text-gray-600 dark:text-gray-300">
                     {t.dateLabel}
                   </label>
                   <input
@@ -1916,7 +1916,7 @@ export default function BookingsPage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[10.5px] font-bold text-gray-600 dark:text-gray-300">
+                  <label className="mb-1 block text-xs leading-[1.4] font-bold text-gray-600 dark:text-gray-300">
                     {t.mobileLabel}
                   </label>
                   <input
@@ -1970,7 +1970,7 @@ export default function BookingsPage() {
               <button
                 type="submit"
                 disabled={bookingBusy}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3.5 text-xs font-extrabold text-white shadow-card transition hover:brightness-105 disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-[12px] bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3.5 text-[15px] sm:text-base font-semibold text-white shadow-card transition hover:brightness-105 disabled:opacity-60 min-h-[48px] leading-[1.2]"
               >
                 {bookingBusy && <Loader2 className="h-4 w-4 animate-spin" />}
                 {bookingBusy ? t.savingLabel : t.confirmBooking}
@@ -1996,7 +1996,7 @@ export default function BookingsPage() {
                     ? t.registerShopTitle
                     : t.listMachineBtn}
                 </h3>
-                <p className="text-[11px] text-gray-500">{t.savedSupabaseNote}</p>
+                <p className="text-xs leading-[1.4] text-gray-500">{t.savedSupabaseNote}</p>
               </div>
               <button
                 type="button"
@@ -2080,7 +2080,7 @@ export default function BookingsPage() {
                   />
 
                   <div className="rounded-xl border border-[#DCE8D8] bg-[#F1F8E9] p-2.5 dark:border-[#26382E] dark:bg-[#0B120E]">
-                    <p className="text-[11px] font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                    <p className="text-xs leading-[1.4] font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
                       {pType === "tractor"
                         ? t.selectImplementsLabel
                         : pType === "drone"
@@ -2103,7 +2103,7 @@ export default function BookingsPage() {
                                   : [...prev, tag]
                               )
                             }
-                            className={`rounded-full px-2.5 py-1 text-[10.5px] font-bold ${
+                            className={`rounded-full px-2.5 py-1 text-[11px] font-medium leading-[1.2] ${
                               active
                                 ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
                                 : "border border-gray-200 bg-white text-gray-700 dark:border-[#26382E] dark:bg-[#16221B] dark:text-gray-300"
@@ -2207,7 +2207,7 @@ export default function BookingsPage() {
                           },
                         ])
                       }
-                      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#1B5E20] px-2.5 py-1 text-[10px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#1B5E20] px-2.5 py-1 text-[11px] font-medium leading-[1.2] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
                     >
                       <Plus className="h-3 w-3" />
                       {t.addRowBtn}
@@ -2221,7 +2221,7 @@ export default function BookingsPage() {
                         className="space-y-1.5 rounded-xl border border-[#DCE8D8] bg-white p-2.5 dark:border-[#26382E] dark:bg-[#16221B]"
                       >
                         <div className="flex items-center justify-between">
-                          <label className="flex items-center gap-1.5 text-[10.5px] font-bold">
+                          <label className="flex items-center gap-1.5 text-xs leading-[1.4] font-bold">
                             <input
                               type="checkbox"
                               checked={row.isCustom}
@@ -2260,7 +2260,7 @@ export default function BookingsPage() {
                                 )
                               )
                             }
-                            className="w-full rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-bold dark:border-[#26382E] dark:bg-[#0B120E]"
+                            className="w-full rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-xs leading-[1.4] font-bold dark:border-[#26382E] dark:bg-[#0B120E]"
                           >
                             <option value="">{t.selectCatalogOpt}</option>
                             {catalog
@@ -2289,7 +2289,7 @@ export default function BookingsPage() {
                                   )
                                 )
                               }
-                              className="w-full rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-bold dark:border-[#26382E] dark:bg-[#0B120E]"
+                              className="w-full rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-xs leading-[1.4] font-bold dark:border-[#26382E] dark:bg-[#0B120E]"
                             >
                               <option value="fertilizer">🧪 खते (Fertilizers)</option>
                               <option value="seed">🌱 बियाणे (Seeds)</option>
@@ -2309,7 +2309,7 @@ export default function BookingsPage() {
                                 )
                               }
                               placeholder={t.itemNameLabel}
-                              className="w-full rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                              className="w-full rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-xs leading-[1.4] font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
                             />
                             <div className="grid grid-cols-2 gap-1.5">
                               <input
@@ -2325,7 +2325,7 @@ export default function BookingsPage() {
                                   )
                                 }
                                 placeholder={t.technicalOrBrandLabel}
-                                className="rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                                className="rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-xs leading-[1.4] font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
                               />
                               <input
                                 type="text"
@@ -2338,7 +2338,7 @@ export default function BookingsPage() {
                                   )
                                 }
                                 placeholder={t.packSizeLabel}
-                                className="rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                                className="rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-xs leading-[1.4] font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
                               />
                             </div>
                           </div>
@@ -2357,9 +2357,9 @@ export default function BookingsPage() {
                               )
                             }
                             placeholder={t.priceInrLabel}
-                            className="rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                            className="rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-xs leading-[1.4] font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
                           />
-                          <label className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-[11px] font-bold dark:border-[#26382E] dark:bg-[#0B120E]">
+                          <label className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-[#F5F7F5] px-2.5 py-1.5 text-xs leading-[1.4] font-bold dark:border-[#26382E] dark:bg-[#0B120E]">
                             <input
                               type="checkbox"
                               checked={row.in_stock}
@@ -2398,13 +2398,13 @@ export default function BookingsPage() {
                                 </button>
                               </div>
                             ) : (
-                              <span className="flex items-center gap-1 text-[10.5px] font-bold text-[#1B5E20] dark:text-[#8BC34A]">
+                              <span className="flex items-center gap-1 text-xs leading-[1.4] font-bold text-[#1B5E20] dark:text-[#8BC34A]">
                                 <Camera className="h-3.5 w-3.5" />
                                 {t.uploadItemPhotoBtn}
                               </span>
                             )}
                           </div>
-                          <label className="cursor-pointer rounded-full bg-[#E8F5E9] px-2.5 py-1 text-[10px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                          <label className="cursor-pointer rounded-full bg-[#E8F5E9] px-2.5 py-1 text-xs font-semibold leading-[1.35] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
                             {t.addPhotoBtn}
                             <input
                               type="file"
@@ -2451,7 +2451,7 @@ export default function BookingsPage() {
                     <option value="per_hour">{t.perHourLabel}</option>
                     <option value="per_person">{t.perPersonLabel}</option>
                   </select>
-                  <label className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-[#F5F7F5] px-2.5 py-2 text-[11px] font-bold dark:border-[#26382E] dark:bg-[#0B120E]">
+                  <label className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-[#F5F7F5] px-2.5 py-2 text-xs leading-[1.4] font-bold dark:border-[#26382E] dark:bg-[#0B120E]">
                     <input
                       type="checkbox"
                       checked={pAvailable}
@@ -2469,7 +2469,7 @@ export default function BookingsPage() {
                     <Camera className="h-4 w-4" />
                     {t.uploadPhotosTitle}
                   </span>
-                  <label className="cursor-pointer rounded-full bg-[#1B5E20] px-3 py-1 text-[10.5px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
+                  <label className="cursor-pointer rounded-full bg-[#1B5E20] px-3 py-1 text-xs font-semibold leading-[1.35] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
                     {pPhotoBusy ? "..." : t.addPhotoBtn}
                     <input
                       type="file"
@@ -2548,7 +2548,7 @@ export default function BookingsPage() {
                       setPLng(pos.coords.longitude.toFixed(6));
                     })
                   }
-                  className="flex items-center justify-center gap-1 rounded-xl bg-[#E8F5E9] text-[11px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]"
+                  className="flex items-center justify-center gap-1 rounded-xl bg-[#E8F5E9] text-xs leading-[1.4] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]"
                 >
                   <Navigation className="h-3.5 w-3.5" />
                   {t.gpsBtn}
@@ -2560,7 +2560,7 @@ export default function BookingsPage() {
               <button
                 type="submit"
                 disabled={listBusy}
-                className="w-full rounded-2xl bg-[#1B5E20] py-3 text-xs font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                className="w-full rounded-[12px] bg-[#1B5E20] py-3 text-[15px] sm:text-base font-semibold text-white dark:bg-[#8BC34A] dark:text-[#0B120E] min-h-[48px] leading-[1.2]"
               >
                 {listBusy ? t.savingLabel : t.submitListingBtn}
               </button>
@@ -2578,7 +2578,7 @@ export default function BookingsPage() {
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <span className="inline-block rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                <span className="inline-block rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
                   {enquiryTarget.type === "shop" ? t.agroShopOption : "Service Enquiry"}
                 </span>
                 <h3 className="mt-1 text-base font-extrabold">{t.enquiryModalTitle}</h3>
@@ -2648,7 +2648,7 @@ export default function BookingsPage() {
               <button
                 type="submit"
                 disabled={enqBusy}
-                className="w-full rounded-2xl bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 text-xs font-extrabold text-white shadow-card disabled:opacity-60"
+                className="w-full rounded-[12px] bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 text-[15px] sm:text-base font-semibold text-white shadow-card disabled:opacity-60 min-h-[48px] leading-[1.2]"
               >
                 {enqBusy ? t.savingLabel : t.submitEnquiryBtn}
               </button>
@@ -2658,7 +2658,7 @@ export default function BookingsPage() {
                   {enquiryTarget.phone && (
                     <a
                       href={`tel:+91${enquiryTarget.phone.replace(/\D/g, "").slice(-10)}`}
-                      className="flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#DCE8D8] py-2 text-[11px] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:text-[#8BC34A]"
+                      className="flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#DCE8D8] py-2 text-xs leading-[1.4] font-extrabold text-[#1B5E20] dark:border-[#26382E] dark:text-[#8BC34A]"
                     >
                       <Phone className="h-3.5 w-3.5" />
                       {t.callNowBtn}
@@ -2673,7 +2673,7 @@ export default function BookingsPage() {
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#25D366] py-2 text-[11px] font-extrabold text-white"
+                    className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#25D366] py-2 text-xs leading-[1.4] font-extrabold text-white"
                   >
                     <MessageCircle className="h-3.5 w-3.5" />
                     WhatsApp
@@ -2691,7 +2691,7 @@ export default function BookingsPage() {
           <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-white p-5 text-[#142815] shadow-2xl dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] sm:rounded-[28px]">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
                   <Package className="h-3 w-3" />
                   {t.productListBtn}
                 </span>
@@ -2742,12 +2742,12 @@ export default function BookingsPage() {
                           </div>
                         )}
                         <div className="min-w-0">
-                          <span className="inline-block rounded-full bg-[#E8F5E9] px-1.5 py-0.5 text-[9px] font-extrabold text-[#1B5E20] dark:bg-[#16221B] dark:text-[#8BC34A]">
+                          <span className="inline-block rounded-full bg-[#E8F5E9] px-1.5 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#16221B] dark:text-[#8BC34A]">
                             {getCategoryLabel(inferProductCategory(prod), language)}
                           </span>
                           <p className="mt-0.5 truncate text-xs font-extrabold">{prod.name}</p>
                           {prod.technical_name && (
-                            <p className="truncate text-[10.5px] font-semibold text-gray-500">
+                            <p className="truncate text-xs leading-[1.4] font-semibold text-gray-500">
                               {prod.technical_name}
                             </p>
                           )}
@@ -2756,7 +2756,7 @@ export default function BookingsPage() {
                               ₹{prod.price} / {prod.pack_size}
                             </span>
                             <span
-                              className={`rounded-full px-2 py-0.5 text-[9.5px] font-extrabold ${
+                              className={`rounded-full px-2 py-0.5 text-[11px] font-medium leading-[1.2] ${
                                 prod.in_stock
                                   ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
                                   : "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
@@ -2832,7 +2832,7 @@ export default function BookingsPage() {
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <span className="inline-block rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                <span className="inline-block rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
                   {t.agroShopOption}
                 </span>
                 <h3 className="mt-1 text-base font-extrabold">{orderShop.shop_name}</h3>
@@ -2853,7 +2853,7 @@ export default function BookingsPage() {
               {/* Seller Product Catalog List with Images & Prices */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <p className="flex items-center gap-1.5 text-[11px] font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                  <p className="flex items-center gap-1.5 text-xs leading-[1.4] font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
                     <Package className="h-3.5 w-3.5" />
                     {t.selectItemsToOrderHint}
                   </p>
@@ -2887,12 +2887,12 @@ export default function BookingsPage() {
                               </div>
                             )}
                             <div className="min-w-0">
-                              <span className="inline-block rounded-full bg-[#E8F5E9] px-1.5 py-0.5 text-[9px] font-extrabold text-[#1B5E20] dark:bg-[#16221B] dark:text-[#8BC34A]">
+                              <span className="inline-block rounded-full bg-[#E8F5E9] px-1.5 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#16221B] dark:text-[#8BC34A]">
                                 {getCategoryLabel(inferProductCategory(prod), language)}
                               </span>
                               <p className="mt-0.5 truncate font-extrabold">{prod.name}</p>
                               {prod.technical_name && (
-                                <p className="truncate text-[10px] font-semibold text-gray-500">
+                                <p className="truncate text-xs leading-[1.4] font-semibold text-gray-500">
                                   {prod.technical_name}
                                 </p>
                               )}
@@ -2901,7 +2901,7 @@ export default function BookingsPage() {
                                   ₹{prod.price} / {prod.pack_size}
                                 </span>
                                 {!prod.in_stock && (
-                                  <span className="rounded-full bg-rose-100 px-1.5 py-0.5 text-[9px] font-extrabold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
+                                  <span className="rounded-full bg-rose-100 px-1.5 py-0.5 text-[11px] font-medium leading-[1.2] text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
                                     {t.outOfStockBadge}
                                   </span>
                                 )}
@@ -2942,7 +2942,7 @@ export default function BookingsPage() {
                     })}
                   </div>
                 ) : !shopCatalogLoading ? (
-                  <p className="rounded-xl border border-dashed border-[#CBE0C4] bg-[#F8FCF6] p-3 text-[11px] font-semibold text-gray-500 dark:border-[#26382E] dark:bg-[#0B120E]">
+                  <p className="rounded-xl border border-dashed border-[#CBE0C4] bg-[#F8FCF6] p-3 text-xs leading-[1.4] font-semibold text-gray-500 dark:border-[#26382E] dark:bg-[#0B120E]">
                     {t.noCatalogProductsMsg}
                   </p>
                 ) : null}
@@ -3048,7 +3048,7 @@ export default function BookingsPage() {
                 <button
                   type="submit"
                   disabled={orderBusy}
-                  className="w-full rounded-2xl bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 text-xs font-extrabold text-white shadow-card transition active:scale-[0.99] disabled:opacity-60"
+                  className="w-full rounded-[12px] bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 text-[15px] sm:text-base font-semibold text-white shadow-card transition active:scale-[0.99] disabled:opacity-60 min-h-[48px] leading-[1.2]"
                 >
                   {orderBusy ? t.savingLabel : t.placeShopOrderBtn}
                 </button>
@@ -3056,7 +3056,7 @@ export default function BookingsPage() {
 
               {checkoutStep === "payment_choice" && (
                 <div className="space-y-2 rounded-2xl border border-[#8BC34A] bg-[#F8FCF6] p-3 dark:border-[#2E7D32] dark:bg-[#0B120E]">
-                  <p className="text-[11px] font-extrabold text-[#14532D] dark:text-[#A5D6A7]">
+                  <p className="text-xs leading-[1.4] font-extrabold text-[#14532D] dark:text-[#A5D6A7]">
                     {t.choosePaymentPrompt} (₹{getCheckoutAmounts().grandTotal}):
                   </p>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -3082,7 +3082,7 @@ export default function BookingsPage() {
                   <button
                     type="button"
                     onClick={() => setCheckoutStep("details")}
-                    className="w-full pt-1 text-center text-[10.5px] font-bold text-gray-500 hover:underline"
+                    className="w-full pt-1 text-center text-xs leading-[1.4] font-bold text-gray-500 hover:underline"
                   >
                     {t.changeOrderDetailsBtn}
                   </button>
@@ -3103,14 +3103,14 @@ export default function BookingsPage() {
                       />
                     </div>
                   )}
-                  <p className="text-[10px] font-semibold text-gray-500">
+                  <p className="text-xs leading-[1.4] font-semibold text-gray-500">
                     {t.scanPayQrInstruction}
                   </p>
                   <button
                     type="button"
                     disabled={orderBusy}
                     onClick={() => void submitOrderWithPayment("upi_qr", true)}
-                    className="w-full rounded-xl bg-emerald-700 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-emerald-800 disabled:opacity-60"
+                    className="w-full rounded-[12px] bg-emerald-700 py-3.5 text-[15px] sm:text-base font-semibold text-white shadow-sm transition hover:bg-emerald-800 disabled:opacity-60 min-h-[48px] leading-[1.2]"
                   >
                     {orderBusy ? t.savingLabel : t.paymentSuccessPlaceBtn}
                   </button>
@@ -3118,7 +3118,7 @@ export default function BookingsPage() {
                     type="button"
                     disabled={orderBusy}
                     onClick={() => setCheckoutStep("payment_choice")}
-                    className="w-full text-[10.5px] font-bold text-gray-500 hover:underline"
+                    className="w-full text-xs leading-[1.4] font-bold text-gray-500 hover:underline"
                   >
                     {t.changePaymentMethodBtn}
                   </button>

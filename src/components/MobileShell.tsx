@@ -111,15 +111,15 @@ export default function MobileShell({ children }: { children: React.ReactNode })
               glow={false}
             />
             <div className="flex min-w-0 items-center leading-none">
-              <span className="truncate text-[15px] font-extrabold tracking-tight text-white sm:text-[17px]">
+              <span className="truncate text-[17px] font-bold leading-[1.3] tracking-tight text-white sm:text-[18px]">
                 MeKisan OS
               </span>
               {isSellerMode ? (
-                <span className="ml-1.5 shrink-0 rounded-full bg-[#FDD835] px-2 py-0.5 text-[9.5px] font-extrabold text-[#142815]">
+                <span className="ml-1.5 shrink-0 rounded-full bg-[#FDD835] px-2 py-0.5 text-[10px] font-medium leading-[1.2] text-[#142815]">
                   SELLER
                 </span>
               ) : (
-                <span className="ml-1.5 hidden shrink-0 rounded-full bg-white/15 px-2 py-0.5 text-[9.5px] font-bold text-[#DCEDC8] sm:inline-block">
+                <span className="ml-1.5 hidden shrink-0 rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-medium leading-[1.2] text-[#DCEDC8] sm:inline-block">
                   AI
                 </span>
               )}
@@ -179,10 +179,10 @@ export default function MobileShell({ children }: { children: React.ReactNode })
               }}
               className="min-w-0 flex-1"
             >
-              <p className="truncate text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+              <p className="truncate text-base font-semibold leading-[1.4] text-[#1B5E20] dark:text-[#8BC34A]">
                 {toastAlert.title}
               </p>
-              <p className="line-clamp-2 text-[11px] font-semibold text-gray-600 dark:text-gray-300">
+              <p className="line-clamp-2 text-xs font-medium leading-[1.4] text-gray-600 dark:text-gray-300">
                 {toastAlert.body}
               </p>
             </Link>

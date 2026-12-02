@@ -73,7 +73,7 @@ export default function LaunchSplash() {
         </div>
 
         <div className="mt-5 h-1 w-24 overflow-hidden rounded-full bg-[#DCE8D8] dark:bg-[#1E3326]">
-          <div className="h-full w-full origin-left animate-kisan-bar rounded-full bg-gradient-to-r from-[#4F9A36] via-[#226E2F] to-[#FBBF24] dark:from-[#8BC34A] dark:to-[#FBBF24]" />
+          <div className="h-full w-full origin-left animate-kisan-bar rounded-[12px] bg-gradient-to-r from-[#4F9A36] via-[#226E2F] to-[#FBBF24] dark:from-[#8BC34A] dark:to-[#FBBF24] min-h-[48px] leading-[1.2]" />
         </div>
       </div>
     </div>

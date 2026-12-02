@@ -108,8 +108,8 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
               <Bell className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold">{t.alertsTitle}</h3>
-              <p className="text-xs text-gray-500 dark:text-gray-400">{t.alertsSub}</p>
+              <h3 className="ios-card-title">{t.alertsTitle}</h3>
+              <p className="text-xs font-normal leading-[1.4] text-gray-500 dark:text-gray-400">{t.alertsSub}</p>
             </div>
           </div>
           <button
@@ -127,12 +127,12 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
             <div className="flex items-center gap-2">
               <BellRing className="h-4 w-4 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
               <div>
-                <p className="font-extrabold">
+                <p className="text-base font-semibold leading-[1.4]">
                   {notificationPermission === "granted"
                     ? "Live Alerts Enabled"
                     : "Enable Seller Hub & Buyer Alerts"}
                 </p>
-                <p className="text-[10.5px] text-gray-500">
+                <p className="text-xs font-normal leading-[1.4] text-gray-500">
                   {notificationPermission === "granted"
                     ? "नवीन ऑर्डर, बुकिंग, चौकशी आणि अपडेट्स एकाच ठिकाणी तात्काळ मिळतील."
                     : notificationPermission === "denied"
@@ -142,7 +142,7 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
               </div>
             </div>
             {notificationPermission === "granted" ? (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-extrabold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-medium leading-[1.2] text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
                 <CheckCircle2 className="h-3 w-3" />
                 ON
               </span>
@@ -150,7 +150,7 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
               <button
                 type="button"
                 onClick={requestNotificationPermission}
-                className="shrink-0 rounded-full bg-[#1B5E20] px-3 py-1.5 text-[11px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                className="shrink-0 rounded-[12px] bg-[#1B5E20] px-3.5 py-2 text-xs font-semibold leading-[1.2] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
               >
                 Allow
               </button>
@@ -181,7 +181,7 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-1.5">
                       <span
-                        className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-extrabold ${
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium leading-[1.2] ${
                           isSellerAlert
                             ? "bg-[#FDD835] text-[#142815]"
                             : "bg-emerald-700 text-white dark:bg-emerald-500 dark:text-[#0B120E]"
@@ -189,18 +189,18 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
                       >
                         {isSellerAlert ? "Seller Hub" : "Order/Booking"}
                       </span>
-                      <p className="truncate text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                      <p className="truncate text-base font-semibold leading-[1.4] text-[#1B5E20] dark:text-[#8BC34A]">
                         {item.title}
                       </p>
                     </div>
-                    <span className="shrink-0 text-[10px] text-gray-500">
+                    <span className="shrink-0 text-xs font-normal leading-[1.4] text-gray-500">
                       {new Date(item.createdAt).toLocaleTimeString([], {
                         hour: "2-digit",
                         minute: "2-digit",
                       })}
                     </span>
                   </div>
-                  <p className="mt-0.5 line-clamp-2 text-xs font-medium text-[#142815] dark:text-gray-200">
+                  <p className="mt-0.5 line-clamp-2 text-[15px] font-normal leading-[1.55] text-[#142815] dark:text-gray-200">
                     {item.body}
                   </p>
                 </div>
@@ -209,7 +209,7 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
           })}
 
           {staticAlerts.length === 0 && liveNotifications.length === 0 ? (
-            <div className="rounded-2xl bg-[#F5F7F5] p-5 text-center text-xs font-semibold text-gray-500 dark:bg-[#0B120E] dark:text-gray-400">
+            <div className="rounded-2xl bg-[#F5F7F5] p-5 text-center text-[15px] font-normal leading-[1.55] text-gray-500 dark:bg-[#0B120E] dark:text-gray-400">
               {t.noDataYet}
             </div>
           ) : (
@@ -227,12 +227,12 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
                   </div>
                   <div className="flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-bold">{item.title}</p>
-                      <span className="text-[10px] font-medium text-gray-400">
+                      <p className="ios-card-title">{item.title}</p>
+                      <span className="text-xs font-medium leading-[1.4] text-gray-400">
                         {item.time}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-xs leading-relaxed text-gray-600 dark:text-gray-300">
+                    <p className="mt-0.5 text-[15px] font-normal leading-[1.55] text-gray-600 dark:text-gray-300">
                       {item.body}
                     </p>
                   </div>

@@ -17,9 +17,9 @@ export default function TermsPage() {
         subtitle={isMr ? "MeKisan OS वापर अटी व जबाबदारी" : "MeKisan OS Terms of Service & Disclaimers"}
       />
 
-      <div className="space-y-4 px-4 pt-4 text-xs leading-relaxed text-[#142815] dark:text-gray-200 lg:px-0">
+      <div className="ios-body space-y-4 px-4 pt-4 text-[#142815] dark:text-gray-200 lg:px-0">
         <div className="rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] p-4 dark:border-[#26382E] dark:bg-[#16221B]">
-          <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+          <h2 className="ios-section-heading flex items-center gap-1.5 text-[#1B5E20] dark:text-[#8BC34A]">
             <FileText className="h-4 w-4" />
             {isMr ? "१. AI सल्ला आणि मर्यादा (AI Advisory Disclaimer)" : "1. Scope of AI Advisories"}
           </h2>
@@ -31,7 +31,7 @@ export default function TermsPage() {
         </div>
 
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
-          <h2 className="flex items-center gap-1.5 text-sm font-extrabold">
+          <h2 className="ios-section-heading flex items-center gap-1.5">
             <AlertTriangle className="h-4 w-4" />
             {isMr ? "२. कीटकनाशक सुरक्षितता आणि लेबल नियम" : "2. Pesticide Label & Safety Compliance"}
           </h2>
@@ -43,7 +43,7 @@ export default function TermsPage() {
         </div>
 
         <div className="rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] p-4 dark:border-[#26382E] dark:bg-[#16221B]">
-          <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+          <h2 className="ios-section-heading flex items-center gap-1.5 text-[#1B5E20] dark:text-[#8BC34A]">
             <CheckCircle2 className="h-4 w-4" />
             {isMr ? "३. कृषी सेवा केंद्र आणि अवजारे बुकिंग" : "3. Local Shops & Service Providers"}
           </h2>
@@ -55,7 +55,7 @@ export default function TermsPage() {
         </div>
 
         <div className="rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] p-4 dark:border-[#26382E] dark:bg-[#16221B]">
-          <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+          <h2 className="ios-section-heading flex items-center gap-1.5 text-[#1B5E20] dark:text-[#8BC34A]">
             <Scale className="h-4 w-4" />
             {isMr ? "४. कायदेशीर अधिकारक्षेत्र" : "4. Governing Law"}
           </h2>
@@ -67,13 +67,13 @@ export default function TermsPage() {
           <div className="mt-3 flex gap-2">
             <Link
               href="/privacy-policy"
-              className="rounded-xl bg-[#1B5E20] px-3 py-2 text-[11px] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+              className="ios-btn-primary bg-[#1B5E20] px-4 text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
             >
               {t.privacyPolicyTitle}
             </Link>
             <Link
               href="/profile"
-              className="rounded-xl border border-gray-300 px-3 py-2 text-[11px] font-extrabold dark:border-[#26382E]"
+              className="ios-btn-primary border border-gray-300 px-4 dark:border-[#26382E]"
             >
               {t.profileTitle}
             </Link>

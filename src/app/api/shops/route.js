@@ -8,6 +8,13 @@ import {
   checkSellerListingQuota,
 } from "@/lib/listingPhotos";
 import {
+  CATALOG_PRESETS,
+  inferProductCategory,
+  inferShopType,
+  normalizeCategoryId,
+  PRODUCT_CATEGORY_META,
+} from "@/lib/productCategories";
+import {
   getAuthUserFromRequest,
   getSupabaseAdminClient,
   missingSupabaseResponse,
@@ -118,30 +125,43 @@ export async function GET(request) {
   if (!supabase) {
     supabaseMissing = true;
   } else {
-    let query = supabase
-      .from("agro_shops")
-      .select(
+    const buildQuery = (withExtendedCols) => {
+      const shopCols = withExtendedCols
+        ? `id, owner_user_id, shop_type, shop_name, owner_name, phone, whatsapp, address, village, taluka, district, lat, lng, license_no, verified, created_at`
+        : `id, owner_user_id, shop_name, owner_name, phone, whatsapp, address, village, taluka, district, lat, lng, license_no, verified, created_at`;
+      const prodCols = withExtendedCols
+        ? `id, name, technical_name, type, category, pack_size, banned`
+        : `id, name, technical_name, type, pack_size, banned`;
+      let q = supabase
+        .from("agro_shops")
+        .select(
+          `
+          ${shopCols},
+          shop_products (
+            id, price, in_stock, updated_at,
+            products ( ${prodCols} )
+          ),
+          shop_reviews ( rating )
         `
-        id, owner_user_id, shop_name, owner_name, phone, whatsapp,
-        address, village, taluka, district, lat, lng, license_no, verified, created_at,
-        shop_products (
-          id, price, in_stock, updated_at,
-          products ( id, name, technical_name, type, pack_size, banned )
-        ),
-        shop_reviews ( rating )
-      `
-      )
-      .order("created_at", { ascending: false })
-      .limit(100);
+        )
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (ownerOnly && user) {
+        q = q.eq("owner_user_id", user.id);
+      }
+      return q;
+    };
 
-    if (ownerOnly && user) {
-      query = query.eq("owner_user_id", user.id);
-    }
-
-    const [{ data, error }, photoMap] = await Promise.all([
-      query,
+    const [firstAttempt, photoMap] = await Promise.all([
+      buildQuery(true),
       loadAllEntityPhotos(supabase),
     ]);
+    let { data, error } = firstAttempt;
+    if (error && /shop_type|category/i.test(error.message || "")) {
+      const fallback = await buildQuery(false);
+      data = fallback.data;
+      error = fallback.error;
+    }
     if (error) {
       return NextResponse.json(
         { error: "Failed to load shops from Supabase", code: "DB_ERROR", details: error.message },
@@ -185,6 +205,7 @@ export async function GET(request) {
               name: sp.products.name,
               technical_name: sp.products.technical_name,
               type: sp.products.type,
+              category: inferProductCategory(sp.products),
               pack_size: sp.products.pack_size,
               price: Number(sp.price),
               in_stock: Boolean(sp.in_stock),
@@ -194,9 +215,12 @@ export async function GET(request) {
             };
           });
 
+        const resolvedShopType = inferShopType({ ...shop, products: shopProducts });
+
         return {
           id: shop.id,
           owner_user_id: shop.owner_user_id,
+          shop_type: resolvedShopType,
           shop_name: shop.shop_name,
           owner_name: shop.owner_name,
           phone: shop.phone,
@@ -268,6 +292,7 @@ export async function POST(request) {
 
   try {
     const body = await request.json();
+    const shop_type = body?.shop_type === "nursery" ? "nursery" : "agro_shop";
     const shop_name = String(body?.shop_name || "").trim();
     const owner_name = String(body?.owner_name || "").trim();
     const phone = normalizeIndianPhone(body?.phone);
@@ -278,12 +303,17 @@ export async function POST(request) {
     const district = String(body?.district || "").trim();
     const lat = Number(body?.lat);
     const lng = Number(body?.lng);
-    const license_no = String(body?.license_no || "").trim();
+    const rawLicense = String(body?.license_no || "").trim();
+    const license_no =
+      rawLicense || (shop_type === "nursery" ? `NURSERY-${Date.now().toString(36).toUpperCase().slice(-5)}` : "");
 
     if (!shop_name || !owner_name || !phone || !village || !license_no) {
       return NextResponse.json(
         {
-          error: "shop_name, owner_name, valid 10-digit phone, village, and license_no are required.",
+          error:
+            shop_type === "nursery"
+              ? "shop_name, owner_name, valid 10-digit phone, and village are required."
+              : "shop_name, owner_name, valid 10-digit phone, village, and license_no are required.",
           code: "VALIDATION_ERROR",
         },
         { status: 400 }
@@ -320,25 +350,39 @@ export async function POST(request) {
       }
     }
 
-    const { data, error } = await supabase
+    const insertShopPayload = {
+      owner_user_id: user?.id || null,
+      shop_type,
+      shop_name,
+      owner_name,
+      phone,
+      whatsapp,
+      address: address || village,
+      village,
+      taluka,
+      district: district || village,
+      lat,
+      lng,
+      license_no,
+      verified: false,
+    };
+
+    let { data, error } = await supabase
       .from("agro_shops")
-      .insert({
-        owner_user_id: user?.id || null,
-        shop_name,
-        owner_name,
-        phone,
-        whatsapp,
-        address: address || village,
-        village,
-        taluka,
-        district: district || village,
-        lat,
-        lng,
-        license_no,
-        verified: false,
-      })
+      .insert(insertShopPayload)
       .select()
       .single();
+
+    if (error && /shop_type/i.test(error.message || "")) {
+      const { shop_type: _ignored, ...fallbackPayload } = insertShopPayload;
+      const retry = await supabase
+        .from("agro_shops")
+        .insert(fallbackPayload)
+        .select()
+        .single();
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
       return NextResponse.json(
@@ -353,23 +397,73 @@ export async function POST(request) {
       if (!Number.isFinite(price) || price <= 0) continue;
 
       let productId = String(item?.product_id || "").trim();
-      if (!productId) {
-        const pname = String(item?.name || "").trim();
-        const tech = String(item?.technical_name || "").trim();
-        const ptype = item?.type === "organic" ? "organic" : "chemical";
-        const pack = String(item?.pack_size || "1 Pack").trim();
-        if (!pname || !tech) continue;
-
-        const { data: prodRow } = await supabase
+      if (productId.startsWith("preset:")) {
+        const preset = CATALOG_PRESETS.find((p) => p.id === productId);
+        if (!preset) continue;
+        let up = await supabase
           .from("products")
           .upsert(
-            { name: pname, technical_name: tech, type: ptype, pack_size: pack, banned: false },
+            {
+              name: preset.name,
+              technical_name: preset.technical_name,
+              type: preset.type,
+              category: preset.category,
+              pack_size: preset.pack_size,
+              banned: false,
+            },
             { onConflict: "technical_name" }
           )
           .select()
           .single();
-        if (!prodRow?.id) continue;
-        productId = prodRow.id;
+        if (up.error && /category/i.test(up.error.message || "")) {
+          up = await supabase
+            .from("products")
+            .upsert(
+              {
+                name: preset.name,
+                technical_name: preset.technical_name,
+                type: preset.type,
+                pack_size: preset.pack_size,
+                banned: false,
+              },
+              { onConflict: "technical_name" }
+            )
+            .select()
+            .single();
+        }
+        if (!up.data?.id) continue;
+        productId = up.data.id;
+      } else if (!productId) {
+        const pname = String(item?.name || "").trim();
+        const tech = String(item?.technical_name || "").trim();
+        const pcat = normalizeCategoryId(item?.category || item?.type || (shop_type === "nursery" ? "nursery" : "medicine"));
+        const ptype =
+          item?.type === "organic" || PRODUCT_CATEGORY_META[pcat]?.dbType === "organic"
+            ? "organic"
+            : "chemical";
+        const pack = String(item?.pack_size || "1 Pack").trim();
+        if (!pname || !tech) continue;
+
+        let up = await supabase
+          .from("products")
+          .upsert(
+            { name: pname, technical_name: tech, type: ptype, category: pcat, pack_size: pack, banned: false },
+            { onConflict: "technical_name" }
+          )
+          .select()
+          .single();
+        if (up.error && /category/i.test(up.error.message || "")) {
+          up = await supabase
+            .from("products")
+            .upsert(
+              { name: pname, technical_name: tech, type: ptype, pack_size: pack, banned: false },
+              { onConflict: "technical_name" }
+            )
+            .select()
+            .single();
+        }
+        if (!up.data?.id) continue;
+        productId = up.data.id;
       }
 
       const { data: spRow } = await supabase
@@ -397,7 +491,13 @@ export async function POST(request) {
           );
           itemPhoto = uploaded[0] || "";
         }
-        savedProducts.push({ ...spRow, photo: itemPhoto });
+        savedProducts.push({
+          ...spRow,
+          products: spRow.products
+            ? { ...spRow.products, category: inferProductCategory(spRow.products) }
+            : spRow.products,
+          photo: itemPhoto,
+        });
       }
     }
 
@@ -414,6 +514,7 @@ export async function POST(request) {
         updated_at: data.created_at,
         shop: {
           ...data,
+          shop_type: inferShopType({ ...data, shop_type }),
           avgRating: null,
           reviewCount: 0,
           products: savedProducts,
@@ -471,6 +572,7 @@ export async function PATCH(request) {
     }
 
     const updates = {};
+    if (body?.shop_type === "nursery" || body?.shop_type === "agro_shop") updates.shop_type = body.shop_type;
     if (typeof body?.shop_name === "string" && body.shop_name.trim()) updates.shop_name = body.shop_name.trim();
     if (typeof body?.owner_name === "string" && body.owner_name.trim()) updates.owner_name = body.owner_name.trim();
     if (body?.phone) {
@@ -494,12 +596,28 @@ export async function PATCH(request) {
 
     let updatedShop = existing;
     if (Object.keys(updates).length > 0) {
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from("agro_shops")
         .update(updates)
         .eq("id", id)
         .select()
         .single();
+      if (error && /shop_type/i.test(error.message || "")) {
+        const { shop_type: _ignored, ...fallbackUpdates } = updates;
+        if (Object.keys(fallbackUpdates).length > 0) {
+          const retry = await supabase
+            .from("agro_shops")
+            .update(fallbackUpdates)
+            .eq("id", id)
+            .select()
+            .single();
+          data = retry.data;
+          error = retry.error;
+        } else {
+          data = existing;
+          error = null;
+        }
+      }
       if (error) {
         return NextResponse.json(
           { error: "Failed to update shop", code: "DB_ERROR", details: error.message },
@@ -519,7 +637,11 @@ export async function PATCH(request) {
 
     return NextResponse.json({
       ok: true,
-      shop: { ...updatedShop, photos: savedPhotos },
+      shop: {
+        ...updatedShop,
+        shop_type: inferShopType(updatedShop),
+        photos: savedPhotos,
+      },
     });
   } catch (err) {
     return NextResponse.json(

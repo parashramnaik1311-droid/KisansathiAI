@@ -1,0 +1,396 @@
+/**
+ * Canonical product categories, shop types (Krushi Seva Kendra + Ropvatika/Nursery),
+ * and starter catalog presets for Seeds, Fertilizers, Spray Pumps & Tools, Medicines,
+ * Organic inputs, and Nursery Plants.
+ */
+
+export type ProductCategoryId =
+  | "seed"
+  | "fertilizer"
+  | "pump"
+  | "medicine"
+  | "organic"
+  | "nursery";
+
+export type ShopTypeId = "agro_shop" | "nursery";
+
+export interface CatalogPresetItem {
+  id: string;
+  name: string;
+  technical_name: string;
+  category: ProductCategoryId;
+  type: "organic" | "chemical";
+  pack_size: string;
+}
+
+export const PRODUCT_CATEGORY_META: Record<
+  ProductCategoryId,
+  {
+    emoji: string;
+    labels: { mr: string; en: string; hi: string };
+    dbType: "organic" | "chemical";
+  }
+> = {
+  seed: {
+    emoji: "🌱",
+    labels: { mr: "बियाणे", en: "Seeds", hi: "बीज" },
+    dbType: "organic",
+  },
+  fertilizer: {
+    emoji: "🧪",
+    labels: { mr: "खते", en: "Fertilizers", hi: "खाद / उर्वरक" },
+    dbType: "chemical",
+  },
+  pump: {
+    emoji: "🎒",
+    labels: { mr: "फवारणी पंप व अवजारे", en: "Spray Pumps & Tools", hi: "स्प्रे पंप व उपकरण" },
+    dbType: "chemical",
+  },
+  nursery: {
+    emoji: "🪴",
+    labels: { mr: "रोपवाटिका / रोपे", en: "Nursery Saplings", hi: "नर्सरी पौधे" },
+    dbType: "organic",
+  },
+  medicine: {
+    emoji: "💊",
+    labels: { mr: "औषधे (रसायन)", en: "Crop Medicines", hi: "फसल दवाइयाँ" },
+    dbType: "chemical",
+  },
+  organic: {
+    emoji: "🌿",
+    labels: { mr: "सेंद्रिय / जैविक", en: "Organic / Bio", hi: "जैविक उत्पाद" },
+    dbType: "organic",
+  },
+};
+
+export const CATALOG_PRESETS: CatalogPresetItem[] = [
+  // Seeds (बियाणे)
+  {
+    id: "preset:seed-soybean",
+    name: "Soybean Certified Seeds (JS-335 / KDS-726)",
+    technical_name: "Glycine max Certified Seed",
+    category: "seed",
+    type: "organic",
+    pack_size: "30 kg Bag",
+  },
+  {
+    id: "preset:seed-onion",
+    name: "Onion Red Seeds (कांदा बियाणे N-53 / Bhima)",
+    technical_name: "Allium cepa Hybrid Onion Seed",
+    category: "seed",
+    type: "organic",
+    pack_size: "500 g",
+  },
+  {
+    id: "preset:seed-tomato",
+    name: "Hybrid F1 Tomato Seeds (टोमॅटो संकरित बियाणे)",
+    technical_name: "Solanum lycopersicum F1 Hybrid Seed",
+    category: "seed",
+    type: "organic",
+    pack_size: "10 g",
+  },
+  {
+    id: "preset:seed-cotton",
+    name: "Bt Cotton Hybrid Seeds (कापूस बियाणे)",
+    technical_name: "Gossypium hirsutum BG-II Seed",
+    category: "seed",
+    type: "organic",
+    pack_size: "475 g Packet",
+  },
+  {
+    id: "preset:seed-maize",
+    name: "Hybrid Maize Seeds (मका संकरित बियाणे)",
+    technical_name: "Zea mays F1 Hybrid Seed",
+    category: "seed",
+    type: "organic",
+    pack_size: "5 kg",
+  },
+  {
+    id: "preset:seed-marigold",
+    name: "Marigold Orange F1 Seeds (झेंडू बियाणे)",
+    technical_name: "Tagetes erecta F1 Hybrid Seed",
+    category: "seed",
+    type: "organic",
+    pack_size: "10 g",
+  },
+
+  // Fertilizers (खते)
+  {
+    id: "preset:fert-urea",
+    name: "Neem Coated Urea 46% N (युरिया खत)",
+    technical_name: "Nitrogen 46% Urea Granular",
+    category: "fertilizer",
+    type: "chemical",
+    pack_size: "45 kg Bag",
+  },
+  {
+    id: "preset:fert-dap",
+    name: "DAP 18:46:0 Fertilizer (डीएपी खत)",
+    technical_name: "Di-Ammonium Phosphate 18-46-0",
+    category: "fertilizer",
+    type: "chemical",
+    pack_size: "50 kg Bag",
+  },
+  {
+    id: "preset:fert-npk-19",
+    name: "NPK 19:19:19 Water Soluble (विद्राव्य खत)",
+    technical_name: "NPK 19-19-19 + TE Water Soluble",
+    category: "fertilizer",
+    type: "chemical",
+    pack_size: "1 kg",
+  },
+  {
+    id: "preset:fert-mop",
+    name: "Potash MOP 0:0:60 (पोटॅश खत)",
+    technical_name: "Muriate of Potash 60% K2O",
+    category: "fertilizer",
+    type: "chemical",
+    pack_size: "50 kg Bag",
+  },
+  {
+    id: "preset:fert-nano-urea",
+    name: "Nano Urea Liquid Fertilizer (नॅनो युरिया)",
+    technical_name: "Nano Nitrogen Liquid 4% N",
+    category: "fertilizer",
+    type: "chemical",
+    pack_size: "500 ml",
+  },
+  {
+    id: "preset:fert-vermi",
+    name: "Organic Vermicompost (सेंद्रिय गांडूळ खत)",
+    technical_name: "Enriched Vermicompost Organic Manure",
+    category: "fertilizer",
+    type: "organic",
+    pack_size: "25 kg Bag",
+  },
+  {
+    id: "preset:fert-micro",
+    name: "Chelated Micronutrient Mix (सूक्ष्म अन्नद्रव्ये)",
+    technical_name: "EDTA Zn-Fe-Mn-Cu-B Micronutrient Mix",
+    category: "fertilizer",
+    type: "chemical",
+    pack_size: "1 kg",
+  },
+
+  // Spray Pumps & Farm Tools (फवारणी पंप व अवजारे)
+  {
+    id: "preset:pump-battery-16",
+    name: "Battery Knapsack Spray Pump 16L (बॅटरी फवारणी पंप)",
+    technical_name: "12V 12Ah Double-Motor Battery Sprayer 16L",
+    category: "pump",
+    type: "chemical",
+    pack_size: "16 L Unit",
+  },
+  {
+    id: "preset:pump-manual-16",
+    name: "Manual Knapsack Hand Spray Pump 16L (हात फवारणी पंप)",
+    technical_name: "HDPE Tank Manual Piston Sprayer 16L",
+    category: "pump",
+    type: "chemical",
+    pack_size: "16 L Unit",
+  },
+  {
+    id: "preset:pump-power-20",
+    name: "4-Stroke Petrol Power Spray Pump 20L (पॉवर स्प्रेअर)",
+    technical_name: "25cc/35cc Engine Power Sprayer 20L",
+    category: "pump",
+    type: "chemical",
+    pack_size: "20 L Unit",
+  },
+  {
+    id: "preset:pump-nozzle",
+    name: "Brass Hollow Cone Spray Nozzle & Lance Kit",
+    technical_name: "High-Pressure Brass Nozzle + Gun Kit",
+    category: "pump",
+    type: "chemical",
+    pack_size: "1 Set",
+  },
+  {
+    id: "preset:pump-drip-filter",
+    name: "Drip Irrigation Screen Filter & Fittings Kit",
+    technical_name: "2-Inch 120 Mesh Drip Screen Filter Kit",
+    category: "pump",
+    type: "chemical",
+    pack_size: "1 Set",
+  },
+
+  // Nursery / Ropvatika Saplings (रोपवाटिका / नर्सरी रोपे)
+  {
+    id: "preset:nursery-tomato",
+    name: "Tomato F1 Cocopeat Seedlings (टोमॅटो रोपे ट्रे)",
+    technical_name: "Solanum lycopersicum Nursery Tray (104 Plants)",
+    category: "nursery",
+    type: "organic",
+    pack_size: "1 Tray (104 Plants)",
+  },
+  {
+    id: "preset:nursery-chilli",
+    name: "Chilli Hybrid Nursery Seedlings (मिरची रोपे ट्रे)",
+    technical_name: "Capsicum annuum Nursery Tray (104 Plants)",
+    category: "nursery",
+    type: "organic",
+    pack_size: "1 Tray (104 Plants)",
+  },
+  {
+    id: "preset:nursery-onion",
+    name: "Onion Transplanting Seedlings (कांदा रोपे पेंडी)",
+    technical_name: "Allium cepa Healthy Nursery Saplings",
+    category: "nursery",
+    type: "organic",
+    pack_size: "1 Bundle",
+  },
+  {
+    id: "preset:nursery-marigold",
+    name: "Marigold / झेंडू Nursery Seedlings",
+    technical_name: "Tagetes erecta Cocopeat Tray (104 Plants)",
+    category: "nursery",
+    type: "organic",
+    pack_size: "1 Tray (104 Plants)",
+  },
+  {
+    id: "preset:nursery-papaya",
+    name: "Red Lady Papaya Saplings (पपई रोपे)",
+    technical_name: "Carica papaya Red Lady-786 Bag Plants",
+    category: "nursery",
+    type: "organic",
+    pack_size: "10 Plants",
+  },
+  {
+    id: "preset:nursery-pomegranate",
+    name: "Bhagwa Pomegranate Tissue/Air-Layer Plants (डाळिंब कलम)",
+    technical_name: "Punica granatum Bhagwa Healthy Sapling",
+    category: "nursery",
+    type: "organic",
+    pack_size: "1 Plant",
+  },
+  {
+    id: "preset:nursery-mango",
+    name: "Kesar / Alphonso Mango Grafted Sapling (आंबा कलम)",
+    technical_name: "Mangifera indica Grafted Nursery Plant",
+    category: "nursery",
+    type: "organic",
+    pack_size: "1 Plant",
+  },
+];
+
+export function normalizeCategoryId(raw?: string | null): ProductCategoryId {
+  const val = String(raw || "").trim().toLowerCase();
+  if (val === "seed" || val === "seeds") return "seed";
+  if (val === "fertilizer" || val === "fertilizers") return "fertilizer";
+  if (val === "pump" || val === "tool" || val === "tools" || val === "sprayer") return "pump";
+  if (val === "nursery" || val === "ropvatika" || val === "sapling") return "nursery";
+  if (val === "organic") return "organic";
+  return "medicine";
+}
+
+export function inferProductCategory(product?: {
+  category?: string | null;
+  name?: string | null;
+  technical_name?: string | null;
+  type?: string | null;
+} | null): ProductCategoryId {
+  if (!product) return "medicine";
+  if (product.category && String(product.category).trim()) {
+    const explicit = String(product.category).trim().toLowerCase();
+    if (["seed", "fertilizer", "pump", "tool", "nursery", "organic", "medicine"].includes(explicit)) {
+      return normalizeCategoryId(explicit);
+    }
+  }
+
+  const hay = `${product.name || ""} ${product.technical_name || ""}`.toLowerCase();
+  if (
+    hay.includes("[nursery]") ||
+    hay.includes("[रोपवाटिका]") ||
+    hay.includes("nursery") ||
+    hay.includes("seedling") ||
+    hay.includes("sapling") ||
+    hay.includes("cocopeat") ||
+    hay.includes("104 plants") ||
+    hay.includes("रोपे") ||
+    hay.includes("कलम") ||
+    hay.includes("रोपवाटिका")
+  ) {
+    return "nursery";
+  }
+  if (
+    hay.includes("[pump]") ||
+    hay.includes("[tool]") ||
+    hay.includes("[अवजारे") ||
+    hay.includes("spray pump") ||
+    hay.includes("sprayer") ||
+    hay.includes("knapsack") ||
+    hay.includes("nozzle") ||
+    hay.includes("drip") ||
+    hay.includes("secateur") ||
+    hay.includes("फवारणी पंप") ||
+    hay.includes("पंप") ||
+    hay.includes("पॉवर स्प्रेअर")
+  ) {
+    return "pump";
+  }
+  if (
+    hay.includes("[seed]") ||
+    hay.includes("[बियाणे]") ||
+    hay.includes("seed") ||
+    hay.includes("bija") ||
+    hay.includes("biyane") ||
+    hay.includes("बियाणे") ||
+    hay.includes("बीज")
+  ) {
+    return "seed";
+  }
+  if (
+    hay.includes("[fertilizer]") ||
+    hay.includes("[खते") ||
+    hay.includes("urea") ||
+    hay.includes("dap") ||
+    hay.includes("npk") ||
+    hay.includes("potash") ||
+    hay.includes("vermicompost") ||
+    hay.includes("micronutrient") ||
+    hay.includes("humic") ||
+    hay.includes("manure") ||
+    hay.includes("fertilizer") ||
+    hay.includes("खत") ||
+    hay.includes("खाद")
+  ) {
+    return "fertilizer";
+  }
+  if (product.type === "organic") return "organic";
+  return "medicine";
+}
+
+export function inferShopType(shop?: {
+  shop_type?: string | null;
+  shop_name?: string | null;
+  license_no?: string | null;
+  products?: Array<{ category?: string | null; name?: string | null; technical_name?: string | null }>;
+} | null): ShopTypeId {
+  if (!shop) return "agro_shop";
+  if (String(shop.shop_type || "").toLowerCase() === "nursery") return "nursery";
+  if (String(shop.license_no || "").toUpperCase().startsWith("NURSERY")) return "nursery";
+  const nameLower = String(shop.shop_name || "").toLowerCase();
+  if (
+    nameLower.includes("nursery") ||
+    nameLower.includes("ropvatika") ||
+    nameLower.includes("ropwatika") ||
+    nameLower.includes("रोपवाटिका") ||
+    nameLower.includes("नर्सरी")
+  ) {
+    return "nursery";
+  }
+  if (
+    Array.isArray(shop.products) &&
+    shop.products.length > 0 &&
+    shop.products.every((p) => inferProductCategory(p) === "nursery")
+  ) {
+    return "nursery";
+  }
+  return "agro_shop";
+}
+
+export function getCategoryLabel(cat: ProductCategoryId, lang: string): string {
+  const meta = PRODUCT_CATEGORY_META[cat] || PRODUCT_CATEGORY_META.medicine;
+  const l = lang === "mr" || lang === "hi" ? lang : "en";
+  return `${meta.emoji} ${meta.labels[l]}`;
+}

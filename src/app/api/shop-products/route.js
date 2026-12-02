@@ -3,12 +3,50 @@ import { checkRateLimit } from "@/lib/rateLimit";
 import { isBannedPesticide } from "@/lib/pesticideSafety";
 import { loadAllEntityPhotos, uploadAndSaveEntityPhotos } from "@/lib/listingPhotos";
 import {
+  CATALOG_PRESETS,
+  inferProductCategory,
+  normalizeCategoryId,
+  PRODUCT_CATEGORY_META,
+} from "@/lib/productCategories";
+import {
   getAuthUserFromRequest,
   getSupabaseAdminClient,
   missingSupabaseResponse,
 } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
+
+async function upsertProductWithCategoryFallback(
+  supabase,
+  { name, technical_name, category, type, pack_size }
+) {
+  const catId = normalizeCategoryId(category || (type === "organic" ? "organic" : "medicine"));
+  const dbType =
+    type === "organic" || PRODUCT_CATEGORY_META[catId]?.dbType === "organic"
+      ? "organic"
+      : "chemical";
+
+  let res = await supabase
+    .from("products")
+    .upsert(
+      { name, technical_name, type: dbType, category: catId, pack_size, banned: false },
+      { onConflict: "technical_name" }
+    )
+    .select()
+    .single();
+
+  if (res.error && String(res.error.message || "").toLowerCase().includes("category")) {
+    res = await supabase
+      .from("products")
+      .upsert(
+        { name, technical_name, type: dbType, pack_size, banned: false },
+        { onConflict: "technical_name" }
+      )
+      .select()
+      .single();
+  }
+  return res;
+}
 
 export async function GET(request) {
   const limit = checkRateLimit(request, { keyPrefix: "shop-products-get", max: 30 });
@@ -33,6 +71,21 @@ export async function GET(request) {
     );
   }
 
+  const dbCatalog = (catalog || [])
+    .filter((p) => !isBannedPesticide(p.technical_name))
+    .map((p) => ({
+      ...p,
+      category: inferProductCategory(p),
+    }));
+
+  const seenTech = new Set(
+    dbCatalog.map((p) => String(p.technical_name || "").trim().toLowerCase())
+  );
+  const missingPresets = CATALOG_PRESETS.filter(
+    (preset) => !seenTech.has(preset.technical_name.trim().toLowerCase())
+  );
+  const fullCatalog = [...dbCatalog, ...missingPresets];
+
   let shopProducts = [];
   if (shopId) {
     const [{ data, error }, photoMap] = await Promise.all([
@@ -55,6 +108,10 @@ export async function GET(request) {
       )
       .map((item) => ({
         ...item,
+        products: {
+          ...item.products,
+          category: inferProductCategory(item.products),
+        },
         photo: photoMap[`shop-product:${item.id}`]?.[0] || "",
       }));
   }
@@ -62,7 +119,7 @@ export async function GET(request) {
   return NextResponse.json({
     source: "Supabase Products & Shop Inventory",
     updated_at: new Date().toISOString(),
-    catalog: (catalog || []).filter((p) => !isBannedPesticide(p.technical_name)),
+    catalog: fullCatalog,
     shopProducts,
   });
 }
@@ -110,10 +167,33 @@ export async function POST(request) {
       );
     }
 
-    if (!product_id) {
+    if (product_id.startsWith("preset:")) {
+      const preset = CATALOG_PRESETS.find((p) => p.id === product_id);
+      if (!preset) {
+        return NextResponse.json(
+          { error: "Invalid preset product selection.", code: "VALIDATION_ERROR" },
+          { status: 400 }
+        );
+      }
+      const { data: createdProd, error: prodErr } = await upsertProductWithCategoryFallback(
+        supabase,
+        preset
+      );
+      if (prodErr || !createdProd?.id) {
+        return NextResponse.json(
+          { error: "Failed to save preset product", code: "DB_ERROR", details: prodErr?.message },
+          { status: 500 }
+        );
+      }
+      product_id = createdProd.id;
+    } else if (!product_id) {
       const name = String(body?.name || "").trim();
       const technical_name = String(body?.technical_name || "").trim();
-      const type = body?.type === "organic" ? "organic" : "chemical";
+      const category = normalizeCategoryId(body?.category || body?.type);
+      const type =
+        body?.type === "organic" || PRODUCT_CATEGORY_META[category]?.dbType === "organic"
+          ? "organic"
+          : "chemical";
       const pack_size = String(body?.pack_size || "").trim();
 
       if (!name || !technical_name || !pack_size) {
@@ -130,18 +210,14 @@ export async function POST(request) {
         );
       }
 
-      const { data: createdProd, error: prodErr } = await supabase
-        .from("products")
-        .upsert(
-          { name, technical_name, type, pack_size, banned: false },
-          { onConflict: "technical_name" }
-        )
-        .select()
-        .single();
+      const { data: createdProd, error: prodErr } = await upsertProductWithCategoryFallback(
+        supabase,
+        { name, technical_name, category, type, pack_size }
+      );
 
-      if (prodErr) {
+      if (prodErr || !createdProd?.id) {
         return NextResponse.json(
-          { error: "Failed to save product", code: "DB_ERROR", details: prodErr.message },
+          { error: "Failed to save product", code: "DB_ERROR", details: prodErr?.message },
           { status: 500 }
         );
       }
@@ -196,7 +272,13 @@ export async function POST(request) {
       ok: true,
       source: "Supabase Shop Inventory",
       updated_at: data.updated_at,
-      item: { ...data, photo: itemPhoto },
+      item: {
+        ...data,
+        products: data.products
+          ? { ...data.products, category: inferProductCategory(data.products) }
+          : data.products,
+        photo: itemPhoto,
+      },
     });
   } catch (err) {
     return NextResponse.json(

@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useKisan } from "@/context/KisanContext";
 import SupabaseAuthBox from "@/components/SupabaseAuthBox";
+import { inferProductCategory, PRODUCT_CATEGORY_META } from "@/lib/productCategories";
 
 function formatDaysAgo(isoDate, t) {
   if (!isoDate) return "";
@@ -694,7 +695,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
                           key={prod.id}
                           className="rounded-lg border border-[#DCE8D8] bg-white px-2 py-0.5 text-[10px] font-bold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
                         >
-                          💊 {prod.name} • ₹{prod.price}/{prod.pack_size}
+                          {PRODUCT_CATEGORY_META[inferProductCategory(prod)]?.emoji || "📦"} {prod.name} • ₹{prod.price}/{prod.pack_size}
                         </span>
                       ))}
                     </div>

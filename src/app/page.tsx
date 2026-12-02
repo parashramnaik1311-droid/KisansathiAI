@@ -463,6 +463,26 @@ export default function HomePage() {
             );
           })}
         </div>
+
+        {/* Agri Inputs & Ropvatika Quick Storefront Strip */}
+        <div className="no-scrollbar mt-3.5 flex gap-2 overflow-x-auto pb-1">
+          {[
+            { href: "/bookings?cat=fertilizer", emoji: "🧪", label: language === "en" ? "Fertilizers" : language === "hi" ? "खाद / उर्वरक" : "खते ऑर्डर करा" },
+            { href: "/bookings?cat=seed", emoji: "🌱", label: language === "en" ? "Seeds" : language === "hi" ? "बीज" : "बियाणे" },
+            { href: "/bookings?cat=pump", emoji: "🎒", label: language === "en" ? "Spray Pumps" : language === "hi" ? "स्प्रे पंप" : "फवारणी पंप" },
+            { href: "/bookings?cat=nursery", emoji: "🪴", label: language === "en" ? "Plant Nursery" : language === "hi" ? "नर्सरी पौधे" : "रोपवाटिका / नर्सरी" },
+            { href: "/bookings?cat=agro", emoji: "🏪", label: t.agroShopOption },
+          ].map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#CBE0C4] bg-[#F1F8E9] px-3 py-1.5 text-[11px] font-extrabold text-[#14532D] shadow-sm transition hover:bg-[#E8F5E9] dark:border-[#26382E] dark:bg-[#16241C] dark:text-[#8BC34A]"
+            >
+              <span>{item.emoji}</span>
+              <span>{item.label}</span>
+            </Link>
+          ))}
+        </div>
       </section>
 
       {/* Featured Crop Advisory (NO hardcoded prices!) */}

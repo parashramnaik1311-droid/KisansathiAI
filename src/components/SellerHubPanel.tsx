@@ -32,6 +32,13 @@ import {
 } from "lucide-react";
 import { useKisan } from "@/context/KisanContext";
 import { compressImageFile } from "@/lib/compressImage";
+import {
+  getCategoryLabel,
+  inferProductCategory,
+  PRODUCT_CATEGORY_META,
+  type ProductCategoryId,
+  type ShopTypeId,
+} from "@/lib/productCategories";
 
 interface SellerBooking {
   id: string;
@@ -135,6 +142,8 @@ interface OwnedShopProduct {
   id: string;
   product_id: string;
   name: string;
+  technical_name?: string;
+  category?: ProductCategoryId;
   pack_size: string;
   price: number;
   in_stock: boolean;
@@ -143,6 +152,7 @@ interface OwnedShopProduct {
 
 interface OwnedShop {
   id: string;
+  shop_type?: ShopTypeId;
   shop_name: string;
   owner_name: string;
   phone: string;
@@ -188,7 +198,7 @@ export default function SellerHubPanel({
   compact?: boolean;
   listingsOnly?: boolean;
 }) {
-  const { accessToken, supabaseUser, triggerNotificationSync, t } = useKisan();
+  const { accessToken, supabaseUser, triggerNotificationSync, t, language } = useKisan();
   const sellerCancelReasons: string[] = Array.isArray(t.sellerCancelReasons)
     ? t.sellerCancelReasons
     : [];
@@ -207,6 +217,7 @@ export default function SellerHubPanel({
   // Edit Shop modal state
   const [editingShop, setEditingShop] = useState<OwnedShop | null>(null);
   const [shopForm, setShopForm] = useState({
+    shop_type: "agro_shop" as ShopTypeId,
     shop_name: "",
     owner_name: "",
     phone: "",
@@ -253,13 +264,22 @@ export default function SellerHubPanel({
   const [addProdShop, setAddProdShop] = useState<OwnedShop | null>(null);
   const [editingProdProductId, setEditingProdProductId] = useState<string | null>(null);
   const [prodCatalog, setProdCatalog] = useState<
-    Array<{ id: string; name: string; technical_name: string; type: string; pack_size: string }>
+    Array<{
+      id: string;
+      name: string;
+      technical_name: string;
+      type: string;
+      category?: ProductCategoryId;
+      pack_size: string;
+    }>
   >([]);
-  const [prodMode, setProdMode] = useState<"custom" | "catalog">("custom");
+  const [catalogCatFilter, setCatalogCatFilter] = useState<ProductCategoryId | "all">("all");
+  const [prodMode, setProdMode] = useState<"custom" | "catalog">("catalog");
   const [selectedCatalogId, setSelectedCatalogId] = useState("");
   const [prodForm, setProdForm] = useState({
     name: "",
     technical_name: "",
+    category: "fertilizer" as ProductCategoryId,
     type: "chemical" as "chemical" | "organic",
     pack_size: "",
     price: "",
@@ -465,12 +485,19 @@ export default function SellerHubPanel({
   const openAddProductModal = async (shop: OwnedShop, existingProd?: OwnedShopProduct) => {
     setAddProdShop(shop);
     setEditingProdProductId(existingProd ? existingProd.product_id : null);
-    setProdMode(existingProd ? "catalog" : "custom");
+    setProdMode("catalog");
     setSelectedCatalogId(existingProd ? existingProd.product_id : "");
+    const defaultCat: ProductCategoryId =
+      shop.shop_type === "nursery" ? "nursery" : "fertilizer";
+    setCatalogCatFilter(shop.shop_type === "nursery" ? "nursery" : "all");
     setProdForm({
       name: existingProd?.name || "",
-      technical_name: "",
-      type: "chemical",
+      technical_name: existingProd?.technical_name || "",
+      category: existingProd ? inferProductCategory(existingProd) : defaultCat,
+      type:
+        existingProd && inferProductCategory(existingProd) === "organic"
+          ? "organic"
+          : "chemical",
       pack_size: existingProd?.pack_size || "",
       price: existingProd ? String(existingProd.price) : "",
       in_stock: existingProd ? existingProd.in_stock : true,
@@ -591,7 +618,8 @@ export default function SellerHubPanel({
               shop_id: addProdShop.id,
               name: prodForm.name.trim(),
               technical_name: prodForm.technical_name.trim(),
-              type: prodForm.type,
+              category: prodForm.category,
+              type: PRODUCT_CATEGORY_META[prodForm.category]?.dbType || prodForm.type,
               pack_size: prodForm.pack_size.trim(),
               price: priceNum,
               in_stock: prodForm.in_stock,
@@ -704,6 +732,7 @@ export default function SellerHubPanel({
   const openEditShop = (shop: OwnedShop) => {
     setEditErr(null);
     setShopForm({
+      shop_type: shop.shop_type === "nursery" ? "nursery" : "agro_shop",
       shop_name: shop.shop_name || "",
       owner_name: shop.owner_name || "",
       phone: shop.phone || "",
@@ -734,6 +763,7 @@ export default function SellerHubPanel({
         },
         body: JSON.stringify({
           id: editingShop.id,
+          shop_type: shopForm.shop_type,
           shop_name: shopForm.shop_name,
           owner_name: shopForm.owner_name,
           phone: shopForm.phone,
@@ -1624,7 +1654,9 @@ export default function SellerHubPanel({
                             <div className="min-w-0">
                               <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase text-[#1B5E20] dark:text-[#8BC34A]">
                                 <Store className="h-3 w-3" />
-                                {t.sellerCatalogTitle}
+                                {shop.shop_type === "nursery"
+                                  ? "🪴 रोपवाटिका / नर्सरी"
+                                  : t.sellerCatalogTitle}
                               </span>
                               <h4 className="truncate text-sm font-extrabold">{shop.shop_name}</h4>
                               <p className="text-[11px] text-gray-500">
@@ -1683,8 +1715,11 @@ export default function SellerHubPanel({
                                     )}
                                     <div className="min-w-0">
                                       <p className="truncate font-bold">{prod.name}</p>
-                                      <p className="text-[10.5px] font-semibold text-gray-500">
-                                        ₹{prod.price} / {prod.pack_size}
+                                      <p className="flex flex-wrap items-center gap-1 text-[10.5px] font-semibold text-gray-500">
+                                        <span>₹{prod.price} / {prod.pack_size}</span>
+                                        <span className="rounded-full bg-[#E8F5E9] px-1.5 py-0.5 text-[9.5px] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                                          {getCategoryLabel(inferProductCategory(prod), language)}
+                                        </span>
                                       </p>
                                     </div>
                                   </div>
@@ -1758,6 +1793,19 @@ export default function SellerHubPanel({
             </div>
 
             <div className="mt-3 space-y-2.5 text-xs">
+              <select
+                value={shopForm.shop_type}
+                onChange={(e) =>
+                  setShopForm((p) => ({
+                    ...p,
+                    shop_type: e.target.value === "nursery" ? "nursery" : "agro_shop",
+                  }))
+                }
+                className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-bold dark:border-[#26382E] dark:bg-[#0B120E]"
+              >
+                <option value="agro_shop">🏪 {t.agroShopOption}</option>
+                <option value="nursery">🪴 रोपवाटिका / नर्सरी (Ropvatika / Nursery)</option>
+              </select>
               <input
                 type="text"
                 required
@@ -1777,10 +1825,14 @@ export default function SellerHubPanel({
                 />
                 <input
                   type="text"
-                  required
+                  required={shopForm.shop_type !== "nursery"}
                   value={shopForm.license_no}
                   onChange={(e) => setShopForm((p) => ({ ...p, license_no: e.target.value }))}
-                  placeholder={t.licenseNoLabel}
+                  placeholder={
+                    shopForm.shop_type === "nursery"
+                      ? "नोंदणी क्र. (ऐच्छिक)"
+                      : t.licenseNoLabel
+                  }
                   className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
                 />
               </div>
@@ -2228,21 +2280,69 @@ export default function SellerHubPanel({
             <div className="mt-3 space-y-2.5 text-xs">
               {!editingProdProductId &&
                 (prodMode === "catalog" ? (
-                  <select
-                    required
-                    value={selectedCatalogId}
-                    onChange={(e) => setSelectedCatalogId(e.target.value)}
-                    className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
-                  >
-                    <option value="">{t.selectCatalogPlaceholder}</option>
-                    {prodCatalog.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} ({c.pack_size}) • {c.technical_name}
-                      </option>
-                    ))}
-                  </select>
+                  <>
+                    <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
+                      {(["all", "fertilizer", "seed", "pump", "nursery", "medicine", "organic"] as const).map(
+                        (cid) => (
+                          <button
+                            key={cid}
+                            type="button"
+                            onClick={() => {
+                              setCatalogCatFilter(cid);
+                              setSelectedCatalogId("");
+                            }}
+                            className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold ${
+                              catalogCatFilter === cid
+                                ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                                : "border border-[#DCE8D8] bg-[#F5F7F5] text-gray-700 dark:border-[#26382E] dark:bg-[#0B120E] dark:text-gray-200"
+                            }`}
+                          >
+                            {cid === "all" ? "सर्व" : getCategoryLabel(cid, language)}
+                          </button>
+                        )
+                      )}
+                    </div>
+                    <select
+                      required
+                      value={selectedCatalogId}
+                      onChange={(e) => setSelectedCatalogId(e.target.value)}
+                      className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                    >
+                      <option value="">{t.selectCatalogPlaceholder}</option>
+                      {prodCatalog
+                        .filter(
+                          (c) =>
+                            catalogCatFilter === "all" ||
+                            inferProductCategory(c) === catalogCatFilter
+                        )
+                        .map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {PRODUCT_CATEGORY_META[inferProductCategory(c)]?.emoji || "📦"} {c.name} ({c.pack_size}) • {c.technical_name}
+                          </option>
+                        ))}
+                    </select>
+                  </>
                 ) : (
                   <>
+                    <select
+                      value={prodForm.category}
+                      onChange={(e) => {
+                        const cat = e.target.value as ProductCategoryId;
+                        setProdForm((p) => ({
+                          ...p,
+                          category: cat,
+                          type: PRODUCT_CATEGORY_META[cat]?.dbType || "chemical",
+                        }));
+                      }}
+                      className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-bold dark:border-[#26382E] dark:bg-[#0B120E]"
+                    >
+                      <option value="fertilizer">🧪 खते (Fertilizer)</option>
+                      <option value="seed">🌱 बियाणे (Seeds)</option>
+                      <option value="pump">🎒 फवारणी पंप / अवजारे (Spray Pump / Tool)</option>
+                      <option value="nursery">🪴 रोपवाटिका / नर्सरी रोपे (Nursery Saplings)</option>
+                      <option value="medicine">💊 औषधे / कीटकनाशक (Crop Medicine)</option>
+                      <option value="organic">🌿 सेंद्रिय / जैविक (Organic / Bio)</option>
+                    </select>
                     <input
                       type="text"
                       required

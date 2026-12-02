@@ -447,16 +447,17 @@ export async function POST(request) {
       commission_percentage: billing.commission_percentage,
       commission_amount: billing.commission_amount,
       seller_payout: billing.seller_net_payout,
-      order_status: "placed",
-      status_timestamps: { placed: nowIso },
+      order_status: "accepted",
+      status_timestamps: { placed: nowIso, accepted: nowIso },
       total_amount,
       delivery_mode,
-      status: "pending",
+      status: "accepted",
       payment_method: paymentMethod,
       payment_collected: paymentCollected,
       ...(paymentCollected ? { payment_collected_at: nowIso, payment_reference: paymentReference } : {}),
       ...(isDelivery
         ? {
+            delivery_status: "ready_for_pickup",
             delivery_fee,
             partner_earning: partnerEarning,
             company_fee: companyFee,
@@ -489,9 +490,10 @@ export async function POST(request) {
           items,
           total_amount,
           delivery_mode,
-          status: "pending",
+          status: "accepted",
           ...(isDelivery
             ? {
+                delivery_status: "ready_for_pickup",
                 delivery_fee,
                 delivery_otp: insertPayload.delivery_otp,
                 pickup_otp: insertPayload.pickup_otp,
@@ -533,8 +535,10 @@ export async function POST(request) {
       try {
         await supabase.from("order_tracking_events").insert({
           order_id: data.id,
-          status: "placed",
-          note: "Order placed by Farmer",
+          status: isDelivery ? "ready_for_pickup" : "accepted",
+          note: isDelivery
+            ? "Order placed & auto-confirmed — live on nearby Delivery Partner radar"
+            : "Order placed & auto-confirmed at Agro Shop",
         });
       } catch {}
     }

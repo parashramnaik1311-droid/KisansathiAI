@@ -816,7 +816,14 @@ export default function SellerHubPanel({
   };
 
   const pendingBookings = bookings.filter((b) => b.status === "pending").length;
-  const pendingOrders = orders.filter((o) => o.status === "pending").length;
+  const pendingOrders = orders.filter(
+    (o) =>
+      o.status === "pending" ||
+      (o.status === "accepted" &&
+        o.order_status !== "packed" &&
+        !o.delivery_partner_id &&
+        o.delivery_status !== "delivered")
+  ).length;
   const pendingEnquiries = enquiries.filter((e) => e.status === "pending").length;
   const totalPending = pendingBookings + pendingOrders + pendingEnquiries;
   const totalListings = providers.length + shops.length;

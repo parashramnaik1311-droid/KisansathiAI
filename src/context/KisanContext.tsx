@@ -879,9 +879,14 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
           }
         }
         for (const ord of sellerOrd) {
-          if (ord.status === "pending" || ord.status === "cancelled") {
+          const isNewAutoOrder =
+            ord.status === "pending" ||
+            (ord.status === "accepted" &&
+              !ord.delivery_partner_id &&
+              (!ord.delivery_status || ord.delivery_status === "ready_for_pickup"));
+          if (isNewAutoOrder || ord.status === "cancelled") {
             candidates.push({
-              id: `so:${ord.id}:${ord.status}`,
+              id: `so:${ord.id}:${ord.status === "cancelled" ? "cancelled" : "new"}`,
               kind: "order",
               title:
                 ord.status === "cancelled"

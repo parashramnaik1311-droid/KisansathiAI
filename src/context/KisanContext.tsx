@@ -343,6 +343,8 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
       const metaPhone =
         typeof meta.farmer_phone === "string"
           ? meta.farmer_phone
+          : typeof meta.phone === "string"
+          ? meta.phone
           : user.phone || "";
       const metaVillage =
         typeof meta.farmer_village === "string" ? meta.farmer_village : "";

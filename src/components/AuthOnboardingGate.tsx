@@ -77,11 +77,17 @@ export default function AuthOnboardingGate({
         : typeof meta.name === "string"
         ? meta.name
         : "";
+    const gPhone =
+      typeof meta.farmer_phone === "string"
+        ? meta.farmer_phone
+        : typeof meta.phone === "string"
+        ? meta.phone
+        : supabaseUser?.phone || "";
     if (!nameInput && (customFarmerName || gName)) {
       setNameInput(customFarmerName || gName);
     }
-    if (!phoneInput && farmerPhone) {
-      setPhoneInput(farmerPhone);
+    if (!phoneInput && (farmerPhone || gPhone)) {
+      setPhoneInput((farmerPhone || gPhone).replace(/\D/g, "").slice(-10));
     }
   }, [supabaseUser, customFarmerName, farmerPhone, nameInput, phoneInput]);
 

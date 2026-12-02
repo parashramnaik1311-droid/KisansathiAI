@@ -10,6 +10,7 @@ import {
   KeyRound,
   Mail,
   Lock,
+  User,
 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { useKisan } from "@/context/KisanContext";
@@ -19,6 +20,8 @@ export default function SupabaseAuthBox({ compact = false }: { compact?: boolean
 
   const [authTab, setAuthTab] = useState<"email" | "phone">("email");
   const [isSignUp, setIsSignUp] = useState(false);
+  const [fullName, setFullName] = useState("");
+  const [signupPhone, setSignupPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
@@ -73,12 +76,32 @@ export default function SupabaseAuthBox({ compact = false }: { compact?: boolean
     setMsg(null);
     try {
       if (isSignUp) {
+        const cleanName = fullName.trim();
+        const phoneDigits = signupPhone.replace(/\D/g, "");
+        if (cleanName.length < 2) {
+          setErr(t.onboardingNameReq);
+          setBusy(false);
+          return;
+        }
+        if (phoneDigits.length < 10) {
+          setErr(t.invalidMobileMsg);
+          setBusy(false);
+          return;
+        }
+        const cleanPhone10 = phoneDigits.slice(-10);
         const { data, error } = await sb.auth.signUp({
           email: email.trim(),
           password,
           options: {
             emailRedirectTo: `${window.location.origin}/auth/callback?app=buyer_seller`,
-            data: { app_name: "kisan_os", app_role: "buyer_seller" },
+            data: {
+              app_name: "kisan_os",
+              app_role: "buyer_seller",
+              full_name: cleanName,
+              name: cleanName,
+              farmer_phone: cleanPhone10,
+              phone: cleanPhone10,
+            },
           },
         });
         if (error) throw error;
@@ -205,6 +228,35 @@ export default function SupabaseAuthBox({ compact = false }: { compact?: boolean
 
       {authTab === "email" ? (
         <form onSubmit={handleEmailAuth} className="mt-2.5 space-y-2">
+          {isSignUp && (
+            <>
+              <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-2.5 py-2 dark:border-[#26382E] dark:bg-[#0B120E]">
+                <User className="h-3.5 w-3.5 text-gray-500" />
+                <input
+                  type="text"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder={t.farmerNamePlaceholder}
+                  className="w-full bg-transparent text-xs font-semibold focus:outline-none"
+                />
+              </div>
+              <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-2.5 py-2 dark:border-[#26382E] dark:bg-[#0B120E]">
+                <Phone className="h-3.5 w-3.5 text-gray-500" />
+                <input
+                  type="tel"
+                  required
+                  maxLength={10}
+                  value={signupPhone}
+                  onChange={(e) =>
+                    setSignupPhone(e.target.value.replace(/\D/g, "").slice(0, 10))
+                  }
+                  placeholder={`${t.mobileLabel} (10)`}
+                  className="w-full bg-transparent text-xs font-semibold focus:outline-none"
+                />
+              </div>
+            </>
+          )}
           <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-2.5 py-2 dark:border-[#26382E] dark:bg-[#0B120E]">
             <Mail className="h-3.5 w-3.5 text-gray-500" />
             <input
@@ -320,17 +372,19 @@ export default function SupabaseAuthBox({ compact = false }: { compact?: boolean
         </p>
       )}
 
-      <p className="mt-2.5 text-[10px] text-gray-500 dark:text-gray-400">
-        {t.privacyConsentPrefix}{" "}
-        <Link href="/privacy-policy" className="font-bold underline">
-          {t.privacyPolicyTitle}
-        </Link>{" "}
-        &{" "}
-        <Link href="/terms" className="font-bold underline">
-          {t.termsTitle}
-        </Link>
-        .
-      </p>
+      {!compact && (
+        <p className="mt-2.5 text-[10px] text-gray-500 dark:text-gray-400">
+          {t.privacyConsentPrefix}{" "}
+          <Link href="/privacy-policy" className="font-bold underline">
+            {t.privacyPolicyTitle}
+          </Link>{" "}
+          &{" "}
+          <Link href="/terms" className="font-bold underline">
+            {t.termsTitle}
+          </Link>
+          .
+        </p>
+      )}
     </div>
   );
 }

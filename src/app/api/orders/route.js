@@ -45,8 +45,8 @@ function calcDistanceKm(lat1, lng1, lat2, lng2) {
 function computeDeliveryFee(distanceKm, deliveryMode) {
   if (deliveryMode !== "delivery") return 0;
   const km = typeof distanceKm === "number" && Number.isFinite(distanceKm) && distanceKm > 0 ? distanceKm : 1;
-  if (km <= 1) return 20;
-  return Math.max(20, Math.round(km * 20));
+  if (km <= 1) return 25;
+  return Math.max(25, Math.round(km * 25));
 }
 
 function computeCommissionSplit(deliveryFee) {
@@ -160,7 +160,7 @@ async function attachDeliveryPartners(supabase, rows) {
   }
 
   return list.map((r) => {
-    const fee = Number(r.delivery_fee ?? (r.delivery_mode === "delivery" ? 20 : 0));
+    const fee = Number(r.delivery_fee ?? (r.delivery_mode === "delivery" ? 25 : 0));
     const { companyFee, partnerEarning } = computeCommissionSplit(fee);
     const memCancel = memCancelMap.get(r.id);
     const dbBilling = billingMap.get(r.id);

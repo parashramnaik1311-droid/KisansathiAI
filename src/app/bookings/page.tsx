@@ -155,6 +155,8 @@ interface OrderRow {
   status: string;
   delivery_partner_id?: string | null;
   delivery_status?: string | null;
+  item_total?: number | null;
+  platform_fee?: number | null;
   delivery_fee?: number | null;
   delivery_otp?: string | null;
   partner_lat?: number | null;
@@ -1217,6 +1219,19 @@ export default function BookingsPage() {
                     {confirmedOrder.total_amount}
                     {confirmedOrder.payment_collected ? " • PAID (UPI QR) ✓" : " • Cash on Delivery"}
                   </p>
+                  {(() => {
+                    const ordFee = Number(confirmedOrder.delivery_fee ?? 0);
+                    const ordPlat = Number(confirmedOrder.platform_fee ?? 0);
+                    const ordItems =
+                      typeof confirmedOrder.item_total === "number" && confirmedOrder.item_total > 0
+                        ? confirmedOrder.item_total
+                        : Math.max(0, Number(confirmedOrder.total_amount || 0) - ordFee - ordPlat);
+                    return (
+                      <p className="mt-0.5 text-xs font-medium text-gray-500 dark:text-gray-400">
+                        {t.itemsSubtotalLabel}: ₹{ordItems} + {t.deliveryFeeLabel}: ₹{ordFee} + Platform Fee: ₹{ordPlat} = ₹{confirmedOrder.total_amount}
+                      </p>
+                    );
+                  })()}
                   {confirmedOrder.delivery_mode === "delivery" && confirmedOrder.delivery_otp && (
                     <p className="mt-1 inline-flex items-center gap-1 rounded-lg bg-[#E8F5E9] px-2 py-0.5 text-xs leading-[1.4] font-extrabold text-[#14532D] dark:bg-[#0B120E] dark:text-[#A5D6A7]">
                       <KeyRound className="h-3 w-3" />

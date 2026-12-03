@@ -410,10 +410,13 @@ export default function MyOrdersPage() {
                         {ord.order_code} • {ord.agro_shops?.shop_name || "Krushi Seva Kendra"}
                       </p>
                       <p className="mt-0.5 text-xs font-medium leading-[1.4] text-gray-500">
-                        ₹{ord.total_amount} ({`Items ₹${itemTotal}`}
-                        {fee > 0 ? ` + Del ₹${fee}` : ""}
-                        {platformFee > 0 ? ` + Fee ₹${platformFee}` : ""}) •{" "}
-                        {ord.payment_collected ? t.paidOnlineUpiLabel : t.codLabel}
+                        {`${t.itemsSubtotalLabel || "Items"} ₹${itemTotal}`} +{" "}
+                        {`${t.deliveryFeeLabel || "Delivery"} ₹${fee}`} +{" "}
+                        {`Platform Fee ₹${platformFee}`} ={" "}
+                        <strong className="text-[#142815] dark:text-[#F1F5F2]">
+                          ₹{ord.total_amount}
+                        </strong>{" "}
+                        • {ord.payment_collected ? t.paidOnlineUpiLabel : t.codLabel}
                       </p>
                     </div>
                     <span

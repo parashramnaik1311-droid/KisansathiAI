@@ -47,7 +47,7 @@ export default function CheckoutBillSummaryCard({
         <span>
           {deliveryLabel}{" "}
           <span className="text-xs font-normal leading-[1.4] text-gray-500">
-            ({deliveryMode === "delivery" ? `~${distanceKm ?? 1} km` : selfPickupFreeLabel})
+            ({deliveryMode === "delivery" ? `~${distanceKm ?? 1} km • ₹25/km` : selfPickupFreeLabel})
           </span>
         </span>
         <span className="font-semibold text-[#1B5E20] dark:text-[#8BC34A]">

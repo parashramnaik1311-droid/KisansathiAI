@@ -10,8 +10,8 @@ export interface PlatformBillingConfig {
 export const DEFAULT_PLATFORM_CONFIG: PlatformBillingConfig = {
   platform_fee: 5,
   default_commission_percentage: 5,
-  base_delivery_fee: 20,
-  per_km_delivery_fee: 20,
+  base_delivery_fee: 25,
+  per_km_delivery_fee: 25,
   partner_delivery_share_pct: 75,
   company_delivery_share_pct: 25,
 };

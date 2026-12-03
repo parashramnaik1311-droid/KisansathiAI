@@ -3808,6 +3808,8 @@ const ECOM_CART_KEYS = {
     openUpiAppBtn: "GPay / PhonePe / Paytm उघडा",
     editCartBtn: "← कार्ट बदला",
     searchShopProductsPlaceholder: "या दुकानातील खते, बियाणे, पंप किंवा औषधे शोधा...",
+    orderAgainBtn: "पुन्हा ऑर्डर करा",
+    reorderUnavailableMsg: "मागील ऑर्डरमधील काही वस्तू सध्या स्टॉकमध्ये नाहीत; उर्वरित वस्तू कार्टमध्ये जोडल्या आहेत.",
   },
   en: {
     addToCartBtn: "Add to Cart",
@@ -3822,6 +3824,8 @@ const ECOM_CART_KEYS = {
     openUpiAppBtn: "Open GPay / PhonePe / Paytm",
     editCartBtn: "← Edit Cart",
     searchShopProductsPlaceholder: "Search seeds, fertilizers, pumps, medicines...",
+    orderAgainBtn: "Order Again",
+    reorderUnavailableMsg: "Some items from your previous order are currently unavailable; remaining items were added to cart.",
   },
   hi: {
     addToCartBtn: "कार्ट में जोड़ें",
@@ -3836,6 +3840,8 @@ const ECOM_CART_KEYS = {
     openUpiAppBtn: "GPay / PhonePe / Paytm खोलें",
     editCartBtn: "← कार्ट बदलें",
     searchShopProductsPlaceholder: "बीज, खाद, पंप या दवाई खोजें...",
+    orderAgainBtn: "फिर से ऑर्डर करें",
+    reorderUnavailableMsg: "पिछले ऑर्डर की कुछ वस्तुएं अभी उपलब्ध नहीं हैं; बाकी वस्तुएं कार्ट में जोड़ दी गई हैं।",
   },
   kn: {
     addToCartBtn: "ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಿ",
@@ -3850,6 +3856,8 @@ const ECOM_CART_KEYS = {
     openUpiAppBtn: "GPay / PhonePe / Paytm ತೆರೆಯಿರಿ",
     editCartBtn: "← ಕಾರ್ಟ್ ಬದಲಿಸಿ",
     searchShopProductsPlaceholder: "ಬೀಜ, ಗೊಬ್ಬರ, ಪಂಪ್ ಅಥವಾ ಔಷಧಿ ಹುಡುಕಿ...",
+    orderAgainBtn: "ಮತ್ತೆ ಆರ್ಡರ್ ಮಾಡಿ",
+    reorderUnavailableMsg: "ಹಿಂದಿನ ಆರ್ಡರ್‌ನ ಕೆಲವು ವಸ್ತುಗಳು ಈಗ ಲಭ್ಯವಿಲ್ಲ; ಉಳಿದ ವಸ್ತುಗಳನ್ನು ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಲಾಗಿದೆ.",
   },
   bn: {
     addToCartBtn: "কার্টে যোগ করুন",
@@ -3864,6 +3872,8 @@ const ECOM_CART_KEYS = {
     openUpiAppBtn: "GPay / PhonePe / Paytm খুলুন",
     editCartBtn: "← কার্ট সম্পাদনা করুন",
     searchShopProductsPlaceholder: "বীজ, সার, পাম্প বা ওষুধ খুঁজুন...",
+    orderAgainBtn: "আবার অর্ডার করুন",
+    reorderUnavailableMsg: "পূর্বের অর্ডারের কিছু পণ্য এখন উপলব্ধ নেই; বাকি পণ্য কার্টে যোগ করা হয়েছে।",
   },
   te: {
     addToCartBtn: "కార్ట్‌కు జోడించు",
@@ -3878,6 +3888,8 @@ const ECOM_CART_KEYS = {
     openUpiAppBtn: "GPay / PhonePe / Paytm తెరవండి",
     editCartBtn: "← కార్ట్ మార్చండి",
     searchShopProductsPlaceholder: "విత్తనాలు, ఎరువులు, పంపులు వెతకండి...",
+    orderAgainBtn: "మళ్ళీ ఆర్డర్ చేయండి",
+    reorderUnavailableMsg: "మునుపటి ఆర్డర్‌లోని కొన్ని వస్తువులు ప్రస్తుతం అందుబాటులో లేవు; మిగిలినవి కార్ట్‌లో చేర్చాము.",
   },
   ta: {
     addToCartBtn: "கார்ட்டில் சேர்",
@@ -3892,6 +3904,8 @@ const ECOM_CART_KEYS = {
     openUpiAppBtn: "GPay / PhonePe / Paytm திறக்கவும்",
     editCartBtn: "← கார்ட்டை மாற்று",
     searchShopProductsPlaceholder: "விதை, உரம், பம்ப், மருந்து தேடுங்கள்...",
+    orderAgainBtn: "மீண்டும் ஆர்டர் செய்",
+    reorderUnavailableMsg: "முந்தைய ஆர்டரின் சில பொருட்கள் தற்போது இல்லை; மீதமுள்ளவை கார்ட்டில் சேர்க்கப்பட்டன.",
   },
   gu: {
     addToCartBtn: "કાર્ટમાં ઉમેરો",
@@ -3906,6 +3920,8 @@ const ECOM_CART_KEYS = {
     openUpiAppBtn: "GPay / PhonePe / Paytm ખોલો",
     editCartBtn: "← કાર્ટ બદલો",
     searchShopProductsPlaceholder: "બિયારણ, ખાતર, પંપ કે દવા શોધો...",
+    orderAgainBtn: "ફરીથી ઓર્ડર કરો",
+    reorderUnavailableMsg: "અગાઉના ઓર્ડરની કેટલીક વસ્તુઓ હાલમાં ઉપલબ્ધ નથી; બાકીની વસ્તુઓ કાર્ટમાં ઉમેરી છે.",
   },
 };
 

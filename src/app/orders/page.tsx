@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
   KeyRound,
@@ -14,6 +15,7 @@ import {
   Phone,
   Radio,
   RefreshCw,
+  RotateCcw,
   ShoppingBag,
   Truck,
   X,
@@ -26,7 +28,9 @@ import LiveOrderTrackingSheet, {
 import { useKisan } from "@/context/KisanContext";
 
 interface OrderItemRow {
+  id?: string;
   name?: string;
+  technical_name?: string;
   quantity?: number;
   price?: number;
   pack_size?: string;
@@ -79,6 +83,7 @@ function formatEnquiryBadgeCls(status: string): string {
 }
 
 export default function MyOrdersPage() {
+  const router = useRouter();
   const { accessToken, isSeller, appMode, triggerNotificationSync, t } = useKisan();
   const isSellerMode = isSeller && appMode === "seller";
   const buyerCancelReasons: string[] = Array.isArray(t.buyerCancelReasons)
@@ -237,6 +242,37 @@ export default function MyOrdersPage() {
     } finally {
       setEnqBusyId(null);
     }
+  };
+
+  const handleOrderAgain = (ord: BuyerOrderRow) => {
+    const shopId = ord.shop_id || ord.agro_shops?.id;
+    if (!shopId || !Array.isArray(ord.items) || ord.items.length === 0) return;
+    try {
+      localStorage.setItem(
+        "kisan_reorder_draft_v1",
+        JSON.stringify({
+          shopId,
+          shopName: ord.agro_shops?.shop_name || "Krushi Seva Kendra",
+          phone: ord.agro_shops?.phone || "",
+          village: ord.agro_shops?.village || ord.village || "",
+          lat: ord.agro_shops?.lat ?? null,
+          lng: ord.agro_shops?.lng ?? null,
+          deliveryMode: ord.delivery_mode === "pickup" ? "pickup" : "delivery",
+          farmerName: ord.farmer_name || "",
+          mobile: ord.mobile || "",
+          items: ord.items.map((it) => ({
+            id: it.id || "",
+            name: String(it.name || ""),
+            technical_name: String(it.technical_name || ""),
+            pack_size: String(it.pack_size || ""),
+            quantity: Math.max(1, Number(it.quantity || 1)),
+            price: Number(it.price || 0),
+          })),
+          createdAt: Date.now(),
+        })
+      );
+    } catch {}
+    router.push(`/bookings?reorder=1&shopId=${encodeURIComponent(shopId)}`);
   };
 
   const handleConfirmBuyerCancel = async (e: React.FormEvent) => {
@@ -563,8 +599,8 @@ export default function MyOrdersPage() {
                     </div>
                   )}
 
-                  {/* Footer Actions: Buyer Cancel strictly before Out for Delivery */}
-                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-gray-100 pt-2.5 dark:border-[#26382E]">
+                  {/* Footer Actions: Buyer Cancel strictly before Out for Delivery + Order Again */}
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-2.5 dark:border-[#26382E]">
                     <span className="text-xs font-normal leading-[1.4] text-gray-500">
                       {new Date(ord.created_at).toLocaleString("en-IN", {
                         day: "2-digit",
@@ -573,30 +609,46 @@ export default function MyOrdersPage() {
                         minute: "2-digit",
                       })}
                     </span>
-                    {canBuyerCancel ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedReason(buyerCancelReasons[0]);
-                          setCustomReason("");
-                          setCancelErr(null);
-                          setCancelTarget(ord);
-                        }}
-                        className="inline-flex min-h-[40px] items-center gap-1 rounded-[12px] border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-semibold leading-[1.2] text-rose-700 hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300"
-                      >
-                        <XCircle className="h-3.5 w-3.5" />
-                        {t.cancelOrderBtn}
-                      </button>
-                    ) : !isTerminalFail && ds === "out_for_delivery" ? (
-                      <span className="text-xs font-medium leading-[1.4] text-amber-700 dark:text-amber-300">
-                        {t.outForDeliveryCancelLocked}
-                      </span>
-                    ) : stepIdx === 5 ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold leading-[1.4] text-emerald-700 dark:text-emerald-300">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        {t.stepDelivered}
-                      </span>
-                    ) : null}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {canBuyerCancel ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedReason(buyerCancelReasons[0]);
+                            setCustomReason("");
+                            setCancelErr(null);
+                            setCancelTarget(ord);
+                          }}
+                          className="inline-flex min-h-[40px] items-center gap-1 rounded-[12px] border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-semibold leading-[1.2] text-rose-700 hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300"
+                        >
+                          <XCircle className="h-3.5 w-3.5" />
+                          {t.cancelOrderBtn}
+                        </button>
+                      ) : !isTerminalFail && ds === "out_for_delivery" ? (
+                        <span className="text-xs font-medium leading-[1.4] text-amber-700 dark:text-amber-300">
+                          {t.outForDeliveryCancelLocked}
+                        </span>
+                      ) : stepIdx === 5 ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold leading-[1.4] text-emerald-700 dark:text-emerald-300">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          {t.stepDelivered}
+                        </span>
+                      ) : null}
+
+                      {!isSellerMode &&
+                        Boolean(ord.shop_id || ord.agro_shops?.id) &&
+                        Array.isArray(ord.items) &&
+                        ord.items.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => handleOrderAgain(ord)}
+                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[12px] bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-3.5 py-1.5 text-xs font-bold leading-[1.2] text-white shadow-sm transition hover:opacity-95 active:scale-[0.98]"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                            <span>{t.orderAgainBtn}</span>
+                          </button>
+                        )}
+                    </div>
                   </div>
                 </div>
               );

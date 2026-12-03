@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
 import {
@@ -275,6 +275,7 @@ export default function BookingsPage() {
   const [orderBusy, setOrderBusy] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<OrderRow | null>(null);
+  const reorderAppliedRef = useRef(false);
   const [checkoutStep, setCheckoutStep] = useState<"details" | "payment_choice" | "upi_qr">("details");
   const [upiQrDataUrl, setUpiQrDataUrl] = useState<string>("");
   const [upiDeepLink, setUpiDeepLink] = useState<string>("");
@@ -534,6 +535,165 @@ export default function BookingsPage() {
     loadMyRecords();
   }, [loadMyRecords]);
 
+  // Handle "Order Again" deep link from /orders
+  useEffect(() => {
+    if (typeof window === "undefined" || reorderAppliedRef.current) return;
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get("reorder") !== "1") return;
+    const qShopId = sp.get("shopId") || "";
+    let rawDraft: string | null = null;
+    try {
+      rawDraft = localStorage.getItem("kisan_reorder_draft_v1");
+    } catch {}
+    if (!rawDraft) return;
+    try {
+      const draft = JSON.parse(rawDraft) as {
+        shopId?: string;
+        shopName?: string;
+        phone?: string;
+        village?: string;
+        lat?: number | null;
+        lng?: number | null;
+        deliveryMode?: "delivery" | "pickup";
+        farmerName?: string;
+        mobile?: string;
+        items?: Array<{
+          id?: string;
+          name?: string;
+          technical_name?: string;
+          pack_size?: string;
+          quantity?: number;
+          price?: number;
+        }>;
+      };
+      if (!draft?.shopId || (qShopId && draft.shopId !== qShopId)) return;
+      reorderAppliedRef.current = true;
+      try {
+        localStorage.removeItem("kisan_reorder_draft_v1");
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.delete("reorder");
+        nextUrl.searchParams.delete("shopId");
+        window.history.replaceState({}, "", nextUrl.pathname + nextUrl.search);
+      } catch {}
+
+      const draftItems = Array.isArray(draft.items) ? draft.items : [];
+      const customNotes = draftItems
+        .filter((it) => Number(it.price || 0) <= 0 || it.technical_name === "Custom Request")
+        .map((it) =>
+          `${it.name || ""}${Number(it.quantity || 1) > 1 ? ` × ${it.quantity}` : ""}`.trim()
+        )
+        .filter(Boolean);
+      const catalogDraftItems = draftItems.filter(
+        (it) => Number(it.price || 0) > 0 && it.technical_name !== "Custom Request"
+      );
+
+      let approxKm = 1;
+      if (
+        typeof location?.lat === "number" &&
+        typeof location?.lon === "number" &&
+        typeof draft.lat === "number" &&
+        typeof draft.lng === "number" &&
+        draft.lat !== 0 &&
+        draft.lng !== 0
+      ) {
+        const R = 6371;
+        const dLat = ((draft.lat - location.lat) * Math.PI) / 180;
+        const dLon = ((draft.lng - location.lon) * Math.PI) / 180;
+        const a =
+          Math.sin(dLat / 2) ** 2 +
+          Math.cos((location.lat * Math.PI) / 180) *
+            Math.cos((draft.lat * Math.PI) / 180) *
+            Math.sin(dLon / 2) ** 2;
+        approxKm = Math.max(0.5, Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 10) / 10);
+      }
+
+      const fallbackShop: AgroShopRow = {
+        id: draft.shopId,
+        shop_name: draft.shopName || "Krushi Seva Kendra",
+        owner_name: "",
+        phone: draft.phone || "",
+        village: draft.village || "",
+        district: "",
+        lat: Number(draft.lat || 0),
+        lng: Number(draft.lng || 0),
+        distanceKm: approxKm,
+        verified: true,
+        products: catalogDraftItems
+          .filter((it) => Boolean(it.id))
+          .map((it) => ({
+            id: String(it.id),
+            name: String(it.name || "Product"),
+            technical_name: String(it.technical_name || ""),
+            type: "chemical",
+            pack_size: String(it.pack_size || "1 Pack"),
+            price: Number(it.price || 0),
+            in_stock: true,
+          })),
+      };
+
+      const initialQty: Record<string, number> = {};
+      for (const it of catalogDraftItems) {
+        if (it.id) {
+          initialQty[String(it.id)] =
+            (initialQty[String(it.id)] || 0) + Math.max(1, Number(it.quantity || 1));
+        }
+      }
+
+      openShopCheckoutModal(fallbackShop, initialQty, {
+        deliveryMode: draft.deliveryMode === "pickup" ? "pickup" : "delivery",
+        customNote: customNotes.join(", "),
+        farmerName: draft.farmerName || farmerName || "",
+        phone: draft.mobile || farmerPhone || "",
+        village: draft.village || location?.name || "",
+        onProductsLoaded: (liveProducts) => {
+          const matchedQty: Record<string, number> = {};
+          let missingCount = 0;
+          for (const it of catalogDraftItems) {
+            const byId = it.id
+              ? liveProducts.find((p) => p.id === it.id && p.in_stock)
+              : undefined;
+            const normName = String(it.name || "").trim().toLowerCase();
+            const byName =
+              !byId && normName
+                ? liveProducts.find(
+                    (p) => p.name.trim().toLowerCase() === normName && p.in_stock
+                  )
+                : undefined;
+            const matched = byId || byName;
+            if (matched) {
+              matchedQty[matched.id] =
+                (matchedQty[matched.id] || 0) + Math.max(1, Number(it.quantity || 1));
+            } else {
+              missingCount += 1;
+            }
+          }
+          setShopCartQty(matchedQty);
+          if (missingCount > 0) {
+            setOrderError(t.reorderUnavailableMsg);
+          }
+        },
+      });
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Keep checkout shop distanceKm & metadata synced once live shops list arrives
+  useEffect(() => {
+    if (!orderShop?.id) return;
+    const live = shops.find((s) => s.id === orderShop.id);
+    if (!live) return;
+    setOrderShop((prev) => {
+      if (!prev || prev.id !== live.id) return prev;
+      if (prev.distanceKm === live.distanceKm && prev.owner_name === live.owner_name) {
+        return prev;
+      }
+      return {
+        ...live,
+        products: prev.products?.length ? prev.products : live.products,
+      };
+    });
+  }, [shops, orderShop?.id]);
+
   useEffect(() => {
     const onLiveSync = () => {
       void loadMyRecords();
@@ -688,7 +848,8 @@ export default function BookingsPage() {
 
   const refreshShopCatalogProducts = async (
     shop: AgroShopRow,
-    target: "checkout" | "catalog"
+    target: "checkout" | "catalog",
+    onProductsLoaded?: (products: ShopProductRow[]) => void
   ) => {
     if (!shop?.id || shop.id.startsWith("osm-")) return;
     setShopCatalogLoading(true);
@@ -736,6 +897,7 @@ export default function BookingsPage() {
             prev && prev.id === shop.id ? { ...prev, products: mapped } : prev
           );
         }
+        onProductsLoaded?.(mapped);
       }
     } finally {
       setShopCatalogLoading(false);
@@ -756,14 +918,22 @@ export default function BookingsPage() {
 
   const openShopCheckoutModal = (
     shop: AgroShopRow,
-    prefilledQty?: Record<string, number>
+    prefilledQty?: Record<string, number>,
+    options?: {
+      deliveryMode?: "delivery" | "pickup";
+      customNote?: string;
+      farmerName?: string;
+      phone?: string;
+      village?: string;
+      onProductsLoaded?: (products: ShopProductRow[]) => void;
+    }
   ) => {
     setCartShopId(shop.id);
-    setOrderName(farmerName || "");
-    setOrderPhone((prev) => prev || farmerPhone || "");
-    setOrderVillage(location?.name || "");
-    setCustomOrderNote("");
-    setOrderDeliveryMode("delivery");
+    setOrderName(options?.farmerName || farmerName || "");
+    setOrderPhone((prev) => options?.phone || prev || farmerPhone || "");
+    setOrderVillage(options?.village || location?.name || "");
+    setCustomOrderNote(options?.customNote || "");
+    setOrderDeliveryMode(options?.deliveryMode || "delivery");
     setOrderError(null);
     setCheckoutStep("details");
     setUpiQrDataUrl("");
@@ -779,7 +949,7 @@ export default function BookingsPage() {
     }
     setCatalogModalShop(null);
     setOrderShop(shop);
-    void refreshShopCatalogProducts(shop, "checkout");
+    void refreshShopCatalogProducts(shop, "checkout", options?.onProductsLoaded);
   };
 
   const getCheckoutAmounts = () => {

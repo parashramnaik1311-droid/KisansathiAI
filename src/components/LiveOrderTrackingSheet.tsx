@@ -20,6 +20,7 @@ import { fetchRoadRoutePolyline, type LatLngPoint } from "@/lib/trackingUtils";
 export interface TrackableOrderData {
   id: string;
   order_code: string;
+  shop_id?: string;
   farmer_name: string;
   village: string;
   total_amount: number;
@@ -38,6 +39,7 @@ export interface TrackableOrderData {
   buyer_lng?: number | null;
   created_at: string;
   agro_shops?: {
+    id?: string;
     shop_name?: string;
     phone?: string;
     village?: string;

@@ -31,6 +31,7 @@ import {
   Star,
   ChevronRight,
   ArrowLeft,
+  Wallet,
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import CheckoutBillSummaryCard from "@/components/CheckoutBillSummaryCard";
@@ -161,6 +162,7 @@ interface OrderRow {
   delivery_otp?: string | null;
   partner_lat?: number | null;
   partner_lng?: number | null;
+  payment_method?: string | null;
   payment_collected?: boolean;
   delivery_partner?: {
     id: string;
@@ -276,6 +278,7 @@ export default function BookingsPage() {
   const [checkoutStep, setCheckoutStep] = useState<"details" | "payment_choice" | "upi_qr">("details");
   const [upiQrDataUrl, setUpiQrDataUrl] = useState<string>("");
   const [upiDeepLink, setUpiDeepLink] = useState<string>("");
+  const [buyerWalletBalance, setBuyerWalletBalance] = useState<number>(0);
   const [catalogModalShop, setCatalogModalShop] = useState<AgroShopRow | null>(null);
   const [cartShopId, setCartShopId] = useState<string | null>(null);
   const [shopSearchQuery, setShopSearchQuery] = useState("");
@@ -444,6 +447,28 @@ export default function BookingsPage() {
       })
       .catch(() => {});
   }, []);
+
+  const refreshBuyerWallet = useCallback(() => {
+    if (!accessToken) {
+      setBuyerWalletBalance(0);
+      return;
+    }
+    fetch("/api/wallet", {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && typeof d.balance === "number") {
+          setBuyerWalletBalance(d.balance);
+        }
+      })
+      .catch(() => {});
+  }, [accessToken]);
+
+  useEffect(() => {
+    refreshBuyerWallet();
+  }, [refreshBuyerWallet]);
 
   const loadMyRecords = useCallback(async () => {
     try {
@@ -791,7 +816,7 @@ export default function BookingsPage() {
   };
 
   const submitOrderWithPayment = async (
-    paymentMethod: "cod" | "upi_qr",
+    paymentMethod: "cod" | "upi_qr" | "wallet",
     paymentCollected: boolean
   ) => {
     if (!orderShop) return;
@@ -860,6 +885,7 @@ export default function BookingsPage() {
       setUpiQrDataUrl("");
       setUpiDeepLink("");
       setConfirmedOrder(json.order);
+      refreshBuyerWallet();
       void triggerNotificationSync();
     } catch (err) {
       setOrderError(err instanceof Error ? err.message : "Failed to place order");
@@ -1217,7 +1243,11 @@ export default function BookingsPage() {
                   <p className="text-xs leading-[1.4] font-semibold text-gray-600 dark:text-gray-300">
                     {confirmedOrder.agro_shops?.shop_name} • {confirmedOrder.delivery_mode} • ₹
                     {confirmedOrder.total_amount}
-                    {confirmedOrder.payment_collected ? " • PAID (UPI QR) ✓" : " • Cash on Delivery"}
+                    {confirmedOrder.payment_method === "wallet"
+                      ? ` • ${t.paidViaWalletLabel}`
+                      : confirmedOrder.payment_collected
+                      ? " • PAID (UPI QR) ✓"
+                      : " • Cash on Delivery"}
                   </p>
                   {(() => {
                     const ordFee = Number(confirmedOrder.delivery_fee ?? 0);
@@ -3567,11 +3597,38 @@ export default function BookingsPage() {
                         </p>
                       )}
 
-                      {/* Payment Options: Continue to UPI or Cash on Delivery */}
+                      {/* Payment Options: Wallet Suggestion (if balance >= order total) + Continue to UPI / Cash on Delivery */}
                       <div className="space-y-3 rounded-2xl border border-[#8BC34A] bg-white p-4 shadow-sm dark:border-[#2E7D32] dark:bg-[#16221B]">
                         <p className="text-sm font-extrabold text-[#14532D] dark:text-[#A5D6A7]">
                           {t.choosePaymentPrompt} (₹{grandTotal})
                         </p>
+
+                        {buyerWalletBalance >= grandTotal ? (
+                          <div className="rounded-2xl border-2 border-[#2E7D32] bg-[#F1F8E9] p-3 space-y-2 dark:border-[#8BC34A] dark:bg-[#102016]">
+                            <div className="flex items-center justify-between text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                              <span>{t.walletSuggestedBadge}</span>
+                              <span>
+                                {t.walletBalanceLabel}: ₹{buyerWalletBalance}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={orderBusy}
+                              onClick={() => void submitOrderWithPayment("wallet", true)}
+                              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[12px] bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-4 py-3 text-[15px] font-semibold leading-[1.2] text-white shadow-sm transition active:scale-[0.99] disabled:opacity-60"
+                            >
+                              <Wallet className="h-5 w-5 shrink-0 text-[#FDD835]" />
+                              <span>
+                                {orderBusy ? t.savingLabel : `${t.useWalletToPayBtn} (₹${grandTotal})`}
+                              </span>
+                            </button>
+                          </div>
+                        ) : buyerWalletBalance > 0 ? (
+                          <p className="rounded-xl bg-[#F8FCF6] px-3 py-2 text-xs font-semibold text-gray-600 dark:bg-[#0B120E] dark:text-gray-300">
+                            {t.walletBalanceLabel}: ₹{buyerWalletBalance}
+                          </p>
+                        ) : null}
+
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <button
                             type="button"

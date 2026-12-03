@@ -29,6 +29,7 @@ import {
   Radio,
   Trash2,
   Share2,
+  Wallet,
 } from "lucide-react";
 import { useKisan } from "@/context/KisanContext";
 import { compressImageFile } from "@/lib/compressImage";
@@ -964,6 +965,15 @@ export default function SellerHubPanel({
               >
                 {t.openFullSellerHubBtn}
                 <ChevronRight className="h-3.5 w-3.5" />
+              </Link>
+            )}
+            {!listingsOnly && !enquiriesOnly && (
+              <Link
+                href="/profile?panel=seller_wallet"
+                className="inline-flex items-center gap-1 rounded-full bg-[#FDD835] px-3 py-1.5 text-xs font-semibold leading-[1.35] text-[#142815] shadow-sm"
+              >
+                <Wallet className="h-3.5 w-3.5" />
+                <span>{t.sellerWalletTitle}</span>
               </Link>
             )}
           </div>

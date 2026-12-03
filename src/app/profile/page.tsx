@@ -23,6 +23,10 @@ import {
   Store,
   Trash2,
   UserCog,
+  Wallet,
+  IndianRupee,
+  ArrowDownLeft,
+  ArrowUpRight,
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import SafePhoto from "@/components/SafePhoto";
@@ -31,6 +35,7 @@ import LocationModal from "@/components/LocationModal";
 import SupabaseAuthBox from "@/components/SupabaseAuthBox";
 import KisanLogo from "@/components/KisanLogo";
 import SellerHubPanel from "@/components/SellerHubPanel";
+import SellerWalletPanel from "@/components/SellerWalletPanel";
 
 const FARMER_PHOTO =
   "https://images.unsplash.com/photo-1673538064334-72dcb3cbf181?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=NHwxMjA3fDA&ixlib=rb-4.1.0&q=80&w=800";
@@ -46,11 +51,22 @@ type ActivePanel =
   | null
   | "edit"
   | "seller_listings"
+  | "seller_wallet"
+  | "buyer_wallet"
   | "activity"
   | "notifications"
   | "refer"
   | "help"
   | "legal";
+
+interface BuyerWalletTx {
+  id: string;
+  order_id: string | null;
+  tx_type: "refund_credit" | "order_debit";
+  amount: number;
+  note: string | null;
+  created_at: string;
+}
 
 export default function ProfilePage() {
   const {
@@ -85,8 +101,53 @@ export default function ProfilePage() {
     null
   );
   const [installedMsg, setInstalledMsg] = useState(false);
+  const [buyerWalletBalance, setBuyerWalletBalance] = useState<number>(0);
+  const [buyerWalletTxs, setBuyerWalletTxs] = useState<BuyerWalletTx[]>([]);
+  const [sellerWalletBal, setSellerWalletBal] = useState<number | null>(null);
 
   const isSellerView = Boolean(isSeller && appMode === "seller");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const panelParam = sp.get("panel");
+    if (panelParam === "seller_wallet" && isSeller) {
+      setAppMode("seller");
+      setActivePanel("seller_wallet");
+    } else if (panelParam === "buyer_wallet") {
+      setActivePanel("buyer_wallet");
+    }
+  }, [isSeller, setAppMode]);
+
+  useEffect(() => {
+    if (!accessToken) return;
+    fetch("/api/wallet", {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && typeof d.balance === "number") {
+          setBuyerWalletBalance(d.balance);
+          setBuyerWalletTxs(Array.isArray(d.transactions) ? d.transactions : []);
+        }
+      })
+      .catch(() => {});
+
+    if (isSeller) {
+      fetch("/api/seller-wallet", {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        cache: "no-store",
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d && typeof d.availableBalance === "number") {
+            setSellerWalletBal(d.availableBalance);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [accessToken, isSeller, activePanel]);
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -241,26 +302,72 @@ export default function ProfilePage() {
                 <ChevronRight className="h-4 w-4 shrink-0 text-gray-400" />
               </button>
 
-              {/* 2A. SELLER-ONLY ROW: My Shop & Catalog Listings */}
+              {/* 2A. SELLER-ONLY ROWS: Seller Wallet & My Shop Listings */}
               {isSellerView ? (
-                <button
-                  type="button"
-                  onClick={() => setActivePanel("seller_listings")}
-                  className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-[#F5FAF5] dark:hover:bg-[#1D2D23]"
-                >
-                  <span className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E8F5E9] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
-                      <Store className="h-4 w-4" />
-                    </span>
-                    <span className="truncate text-[15px] font-semibold leading-[1.4]">
-                      {t.sellerListingsLabel}
-                    </span>
-                  </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-gray-400" />
-                </button>
-              ) : (
-                /* 2B. BUYER-ONLY ROWS: My Orders & Scans/Certificates */
                 <>
+                  <button
+                    type="button"
+                    onClick={() => setActivePanel("seller_wallet")}
+                    className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-[#F5FAF5] dark:hover:bg-[#1D2D23]"
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-[#FDD835]">
+                        <Wallet className="h-4 w-4" />
+                      </span>
+                      <span className="truncate text-[15px] font-semibold leading-[1.4]">
+                        {t.sellerWalletMenuTitle}
+                      </span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      {sellerWalletBal !== null && (
+                        <span className="rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                          ₹{sellerWalletBal}
+                        </span>
+                      )}
+                      <ChevronRight className="h-4 w-4 shrink-0 text-gray-400" />
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActivePanel("seller_listings")}
+                    className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-[#F5FAF5] dark:hover:bg-[#1D2D23]"
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E8F5E9] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                        <Store className="h-4 w-4" />
+                      </span>
+                      <span className="truncate text-[15px] font-semibold leading-[1.4]">
+                        {t.sellerListingsLabel}
+                      </span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-gray-400" />
+                  </button>
+                </>
+              ) : (
+                /* 2B. BUYER-ONLY ROWS: My Wallet & Refunds, My Orders, Scans/Certificates */
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setActivePanel("buyer_wallet")}
+                    className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-[#F5FAF5] dark:hover:bg-[#1D2D23]"
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-[#FDD835]">
+                        <Wallet className="h-4 w-4" />
+                      </span>
+                      <span className="truncate text-[15px] font-semibold leading-[1.4]">
+                        {t.buyerWalletMenuTitle}
+                      </span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <span className="rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                        ₹{buyerWalletBalance}
+                      </span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-gray-400" />
+                    </span>
+                  </button>
+
                   <Link
                     href="/orders"
                     className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-[#F5FAF5] dark:hover:bg-[#1D2D23]"
@@ -460,9 +567,96 @@ export default function ProfilePage() {
           </div>
         )}
 
-        {/* PANEL 2A (SELLER ONLY): MY SHOP & CATALOG LISTINGS */}
+        {/* PANEL 2A (SELLER ONLY): SELLER WALLET & ENCRYPTED BANK PAYOUT */}
+        {activePanel === "seller_wallet" && isSellerView && <SellerWalletPanel />}
+
+        {/* PANEL 2A-2 (SELLER ONLY): MY SHOP & CATALOG LISTINGS */}
         {activePanel === "seller_listings" && isSellerView && (
           <SellerHubPanel listingsOnly />
+        )}
+
+        {/* PANEL 2B-1 (BUYER ONLY): NON-WITHDRAWABLE REFUND & ORDER WALLET */}
+        {activePanel === "buyer_wallet" && !isSellerView && (
+          <div className="space-y-4">
+            <div className="rounded-[24px] bg-gradient-to-br from-[#14532D] via-[#226E2F] to-[#4F9A36] p-5 text-white shadow-card">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-bold text-[#DCEDC8]">
+                    {t.buyerWalletTitle} • {t.availableWalletBalanceLabel}
+                  </p>
+                  <p className="mt-1 flex items-center text-3xl font-black">
+                    <IndianRupee className="mr-0.5 h-6 w-6 text-[#FDD835]" />
+                    {buyerWalletBalance}
+                  </p>
+                </div>
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15">
+                  <Wallet className="h-6 w-6 text-[#FDD835]" />
+                </div>
+              </div>
+              <p className="mt-3 rounded-xl bg-black/20 px-3 py-2 text-xs leading-relaxed text-[#E8F5E9]">
+                {t.buyerWalletNoWithdrawNote}
+              </p>
+            </div>
+
+            <div className="space-y-2.5 rounded-[24px] border border-[#DCE8D8] bg-white p-4 shadow-card dark:border-[#26382E] dark:bg-[#16241C]">
+              <h3 className="text-sm font-extrabold">{t.buyerWalletMenuTitle}</h3>
+              {buyerWalletTxs.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-[#CBE0C4] bg-[#F8FCF6] p-4 text-center text-xs font-semibold text-gray-500 dark:border-[#26382E] dark:bg-[#0B120E]">
+                  {t.noWalletTxMsg}
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {buyerWalletTxs.map((tx) => {
+                    const isCredit = tx.tx_type === "refund_credit";
+                    return (
+                      <div
+                        key={tx.id}
+                        className="flex items-center justify-between gap-2 rounded-2xl border border-[#DCE8D8] bg-[#F8FCF6] p-3 text-xs dark:border-[#26382E] dark:bg-[#0B120E]"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <div
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                              isCredit
+                                ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                            }`}
+                          >
+                            {isCredit ? (
+                              <ArrowDownLeft className="h-4 w-4" />
+                            ) : (
+                              <ArrowUpRight className="h-4 w-4" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate font-extrabold">
+                              {tx.note || (isCredit ? "Order Refund" : "Order Payment")}
+                            </p>
+                            <p className="text-[11px] text-gray-400">
+                              {new Date(tx.created_at).toLocaleString("en-IN", {
+                                day: "2-digit",
+                                month: "short",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </p>
+                          </div>
+                        </div>
+                        <span
+                          className={`shrink-0 text-sm font-black ${
+                            isCredit
+                              ? "text-emerald-700 dark:text-emerald-300"
+                              : "text-rose-700 dark:text-rose-400"
+                          }`}
+                        >
+                          {isCredit ? `+₹${tx.amount}` : `-₹${tx.amount}`}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
         )}
 
         {/* PANEL 2B (BUYER ONLY): SCANS & CERTIFICATES */}

@@ -416,7 +416,12 @@ export default function MyOrdersPage() {
                         <strong className="text-[#142815] dark:text-[#F1F5F2]">
                           ₹{ord.total_amount}
                         </strong>{" "}
-                        • {ord.payment_collected ? t.paidOnlineUpiLabel : t.codLabel}
+                        •{" "}
+                        {ord.payment_method === "wallet"
+                          ? t.paidViaWalletLabel
+                          : ord.payment_collected
+                          ? t.paidOnlineUpiLabel
+                          : t.codLabel}
                       </p>
                     </div>
                     <span

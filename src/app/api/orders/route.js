@@ -4,6 +4,11 @@ import { computeOrderBilling, DEFAULT_PLATFORM_CONFIG } from "@/lib/billing";
 import { normalizeIndianPhone } from "@/lib/geo";
 import { isBannedPesticide } from "@/lib/pesticideSafety";
 import {
+  creditBuyerWalletRefund,
+  debitBuyerWalletForOrder,
+  getBuyerWalletState,
+} from "@/lib/walletStore";
+import {
   getAuthUserFromRequest,
   getSupabaseAdminClient,
   missingSupabaseResponse,
@@ -426,10 +431,43 @@ export async function POST(request) {
     const partnerEarning = billing.partner_earning;
     const companyFee = billing.company_delivery_share;
     const total_amount = billing.grand_total;
-    const paymentMethod = body?.payment_method === "upi_qr" ? "upi_qr" : "cod";
-    const paymentCollected = paymentMethod === "upi_qr" && Boolean(body?.payment_collected);
+    const requestedMethod = String(body?.payment_method || "cod");
+    const paymentMethod =
+      requestedMethod === "upi_qr"
+        ? "upi_qr"
+        : requestedMethod === "wallet"
+        ? "wallet"
+        : "cod";
+
+    if (paymentMethod === "wallet") {
+      if (!user) {
+        return NextResponse.json(
+          { error: "Sign in required to pay using Buyer Wallet.", code: "UNAUTHORIZED" },
+          { status: 401 }
+        );
+      }
+      const walletState = await getBuyerWalletState(supabase, user.id);
+      if (walletState.balance < total_amount) {
+        return NextResponse.json(
+          {
+            error: `Wallet balance (₹${walletState.balance}) is less than order total (₹${total_amount}).`,
+            code: "INSUFFICIENT_WALLET",
+          },
+          { status: 400 }
+        );
+      }
+    }
+
+    const paymentCollected =
+      (paymentMethod === "upi_qr" && Boolean(body?.payment_collected)) ||
+      paymentMethod === "wallet";
     const paymentReference = paymentCollected
-      ? String(body?.payment_reference || `PREPAID-${Date.now().toString(36).toUpperCase()}`)
+      ? String(
+          body?.payment_reference ||
+            `${paymentMethod === "wallet" ? "WALLET" : "PREPAID"}-${Date.now()
+              .toString(36)
+              .toUpperCase()}`
+        )
       : null;
 
     const order_code = `ORD-${Date.now().toString(36).toUpperCase().slice(-6)}`;
@@ -514,6 +552,15 @@ export async function POST(request) {
     }
 
     if (data?.id) {
+      if (paymentMethod === "wallet" && user) {
+        await debitBuyerWalletForOrder(supabase, {
+          userId: user.id,
+          orderId: data.id,
+          amount: total_amount,
+          note: `Wallet payment for order #${order_code}`,
+        });
+      }
+
       try {
         await supabase.from("order_billing_breakdown").upsert(
           {
@@ -744,9 +791,35 @@ export async function PATCH(request) {
       });
     } catch {}
 
+    let refundCredited = false;
+    let refundAmount = 0;
+    if (
+      (canonicalStatus === "cancelled" || canonicalStatus === "rejected") &&
+      existing.farmer_user_id &&
+      (Boolean(existing.payment_collected) ||
+        existing.payment_method === "upi_qr" ||
+        existing.payment_method === "wallet")
+    ) {
+      refundAmount = Number(existing.total_amount || 0);
+      if (refundAmount > 0) {
+        const credited = await creditBuyerWalletRefund(supabase, {
+          userId: existing.farmer_user_id,
+          orderId: existing.id,
+          amount: refundAmount,
+          note: `Refund for cancelled order #${existing.order_code || existing.id.slice(0, 6)}`,
+        });
+        refundCredited = Boolean(credited);
+      }
+    }
+
     const [enriched] = await attachDeliveryPartners(supabase, [data]);
 
-    return NextResponse.json({ ok: true, order: enriched || data });
+    return NextResponse.json({
+      ok: true,
+      order: enriched || data,
+      refundCreditedToWallet: refundCredited,
+      refundAmount,
+    });
   } catch (err) {
     return NextResponse.json(
       { error: "Invalid update payload", code: "BAD_REQUEST", details: String(err) },

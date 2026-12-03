@@ -119,6 +119,8 @@ interface KisanContextValue {
   setAppMode: (mode: "buyer" | "seller") => void;
   refreshSellerStatus: (autoSwitchToSeller?: boolean) => Promise<boolean>;
   notificationPermission: NotificationPermission | "unsupported";
+  notificationsEnabled: boolean;
+  toggleNotificationsEnabled: () => Promise<void>;
   requestNotificationPermission: () => Promise<NotificationPermission | "unsupported">;
   triggerNotificationSync: () => Promise<void>;
   liveNotifications: LiveNotificationItem[];
@@ -158,6 +160,7 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
   const [notificationPermission, setNotificationPermission] = useState<
     NotificationPermission | "unsupported"
   >("default");
+  const [notificationsEnabled, setNotificationsEnabled] = useState<boolean>(true);
   const [liveNotifications, setLiveNotifications] = useState<LiveNotificationItem[]>([]);
   const [toastAlert, setToastAlert] = useState<{
     id: string;
@@ -292,6 +295,9 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
 
       const savedAlerts = localStorage.getItem("kisan_live_notifs_v1");
       if (savedAlerts) setLiveNotifications(JSON.parse(savedAlerts));
+
+      const savedNotifPref = localStorage.getItem("kisan_notif_enabled");
+      if (savedNotifPref === "0") setNotificationsEnabled(false);
     } catch {}
 
     if (typeof window !== "undefined") {
@@ -763,6 +769,7 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
 
   const fireBrowserNotification = useCallback(
     async (title: string, body: string, url = "/seller", tag?: string): Promise<boolean> => {
+      if (!notificationsEnabled) return false;
       if (typeof window === "undefined" || !("Notification" in window)) return false;
       if (window.Notification.permission !== "granted") return false;
 
@@ -803,8 +810,29 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
 
       return delivered;
     },
-    []
+    [notificationsEnabled]
   );
+
+  const toggleNotificationsEnabled = useCallback(async () => {
+    setNotificationsEnabled((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("kisan_notif_enabled", next ? "1" : "0");
+      } catch {}
+      return next;
+    });
+    if (
+      !notificationsEnabled &&
+      typeof window !== "undefined" &&
+      "Notification" in window &&
+      window.Notification.permission === "default"
+    ) {
+      try {
+        const res = await window.Notification.requestPermission();
+        setNotificationPermission(res);
+      } catch {}
+    }
+  }, [notificationsEnabled]);
 
   const markAllNotificationsRead = useCallback(() => {
     setLiveNotifications((prev) => {
@@ -1295,6 +1323,8 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
         setAppMode,
         refreshSellerStatus,
         notificationPermission,
+        notificationsEnabled,
+        toggleNotificationsEnabled,
         requestNotificationPermission,
         triggerNotificationSync,
         liveNotifications,

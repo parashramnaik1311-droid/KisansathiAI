@@ -51,6 +51,8 @@ interface SellerWalletSummary {
   bankSummary: SellerBankSummary | null;
   hasShopProfile: boolean;
   withdrawals: SellerWithdrawalItem[];
+  razorpayConfigured?: boolean;
+  razorpayPayoutReady?: boolean;
 }
 
 export default function SellerWalletPanel() {
@@ -228,7 +230,7 @@ export default function SellerWalletPanel() {
           </div>
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
             <ShieldCheck className="h-3 w-3" />
-            {t.bankEncryptedBadge}
+            {summary?.razorpayConfigured ? "Razorpay + AES-256 ✓" : t.bankEncryptedBadge}
           </span>
         </div>
 

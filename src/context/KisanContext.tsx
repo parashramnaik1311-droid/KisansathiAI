@@ -328,12 +328,14 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
         setIsSeller(false);
         setAppModeState("buyer");
         setLiveNotifications([]);
+        setLocationState(null);
         try {
           localStorage.removeItem("kisan_onboarding_done");
           localStorage.removeItem("kisan_farmer_phone");
           localStorage.removeItem("kisan_farmer_name");
           localStorage.removeItem("kisan_is_seller");
           localStorage.removeItem("kisan_app_mode");
+          localStorage.removeItem("kisan_location_v2");
           localStorage.removeItem("kisan_live_notifs_v1");
           localStorage.removeItem("kisan_seen_notif_ids_v1");
           localStorage.removeItem("kisan_os_pushed_ids_v1");
@@ -387,7 +389,8 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
         try {
           alreadyHasLoc = Boolean(localStorage.getItem("kisan_location_v2"));
         } catch {}
-        if (!alreadyHasLoc) {
+        const metaLocSource = meta.farmer_location_source === "gps" ? "gps" : "geocoding";
+        if (!alreadyHasLoc && metaLocSource === "gps") {
           setLocation({
             id: "profile",
             name: metaVillage,
@@ -687,6 +690,7 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
               farmer_state: loc.state || "",
               farmer_lat: loc.lat,
               farmer_lon: loc.lon,
+              farmer_location_source: loc.source,
               onboarding_done: true,
               app_name: "kisan_os",
             },

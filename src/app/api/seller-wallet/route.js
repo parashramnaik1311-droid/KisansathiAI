@@ -8,11 +8,13 @@ import {
 } from "@/lib/supabase";
 import {
   getSellerBankDetails,
+  getSellerBankPlainForPayout,
   getSellerRejectionPenalties,
   insertSellerWithdrawal,
   listSellerWithdrawals,
   saveSellerBankDetails,
 } from "@/lib/walletStore";
+import { getRazorpayConfig, initiateRazorpayXPayout } from "@/lib/razorpay";
 
 export const dynamic = "force-dynamic";
 
@@ -84,6 +86,7 @@ async function computeSellerWalletSummary(supabase, userId) {
     const isPrepaidOnline =
       Boolean(ord.payment_collected) ||
       ord.payment_method === "upi_qr" ||
+      ord.payment_method === "razorpay" ||
       ord.payment_method === "wallet";
 
     if (isPrepaidOnline) {
@@ -120,6 +123,8 @@ async function computeSellerWalletSummary(supabase, userId) {
     (s) => Boolean(s.owner_name?.trim()) && Boolean(s.phone?.trim()) && Boolean(s.village?.trim())
   );
 
+  const rzpCfg = getRazorpayConfig();
+
   return {
     availableBalance,
     onlineEarnings,
@@ -132,6 +137,8 @@ async function computeSellerWalletSummary(supabase, userId) {
     bankSummary,
     hasShopProfile,
     withdrawals,
+    razorpayConfigured: rzpCfg.configured,
+    razorpayPayoutReady: rzpCfg.payoutsConfigured,
   };
 }
 
@@ -241,17 +248,35 @@ export async function POST(request) {
     }
 
     const refId = `MK-SEL-${Date.now().toString(36).toUpperCase()}`;
+    let payoutResult = { mode: "queued_pre_live", payoutId: null, status: "queued" };
+    try {
+      const plainBank = await getSellerBankPlainForPayout(supabase, user.id);
+      if (plainBank) {
+        payoutResult = await initiateRazorpayXPayout({
+          accountHolder: plainBank.account_holder,
+          accountNumber: plainBank.account_number,
+          ifsc: plainBank.ifsc,
+          amountInr: amount,
+          referenceId: refId,
+          purpose: "vendor bill",
+        });
+      }
+    } catch {}
+
     const withdrawal = await insertSellerWithdrawal(supabase, user.id, {
       amount,
       bank_account_holder: summary.bankSummary.account_holder,
       bank_account_number_masked: summary.bankSummary.account_number_masked,
       bank_ifsc_masked: summary.bankSummary.ifsc_masked,
       bank_name: summary.bankSummary.bank_name,
-      reference_id: refId,
+      reference_id: payoutResult.payoutId || refId,
     });
 
     const updated = await computeSellerWalletSummary(supabase, user.id);
-    return NextResponse.json({ ok: true, withdrawal, ...updated }, { status: 201 });
+    return NextResponse.json(
+      { ok: true, withdrawal, razorpayPayout: payoutResult, ...updated },
+      { status: 201 }
+    );
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to process withdrawal" },

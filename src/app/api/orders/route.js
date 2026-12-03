@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { computeOrderBilling, DEFAULT_PLATFORM_CONFIG } from "@/lib/billing";
-import { normalizeIndianPhone } from "@/lib/geo";
+import { isValidCoords, normalizeIndianPhone } from "@/lib/geo";
 import { isBannedPesticide } from "@/lib/pesticideSafety";
+import { getRazorpayConfig, verifyRazorpaySignature } from "@/lib/razorpay";
 import {
   creditBuyerWalletRefund,
   debitBuyerWalletForOrder,
@@ -460,6 +461,17 @@ export async function POST(request) {
 
     const buyerLat = typeof body?.buyer_lat === "number" && Number.isFinite(body.buyer_lat) ? body.buyer_lat : null;
     const buyerLng = typeof body?.buyer_lng === "number" && Number.isFinite(body.buyer_lng) ? body.buyer_lng : null;
+    const buyerGpsSource = String(body?.buyer_gps_source || "").trim().toLowerCase();
+    if (!isValidCoords(buyerLat, buyerLng) || buyerGpsSource !== "gps") {
+      return NextResponse.json(
+        {
+          error:
+            "Compulsory Live GPS Location required: Please capture your current GPS location before placing an order.",
+          code: "GPS_LOCATION_REQUIRED",
+        },
+        { status: 400 }
+      );
+    }
     const clientDistKm = typeof body?.distance_km === "number" && Number.isFinite(body.distance_km) ? body.distance_km : null;
     const computedDistKm = calcDistanceKm(shop.lat, shop.lng, buyerLat, buyerLng) ?? clientDistKm ?? 1;
     const isDelivery = delivery_mode === "delivery";
@@ -481,7 +493,32 @@ export async function POST(request) {
         ? "upi_qr"
         : requestedMethod === "wallet"
         ? "wallet"
+        : requestedMethod === "razorpay"
+        ? "razorpay"
         : "cod";
+
+    const rzpOrderId = body?.razorpay_order_id ? String(body.razorpay_order_id).trim() : null;
+    const rzpPaymentId = body?.razorpay_payment_id ? String(body.razorpay_payment_id).trim() : null;
+    const rzpSignature = body?.razorpay_signature ? String(body.razorpay_signature).trim() : null;
+
+    if (paymentMethod === "razorpay") {
+      const rzpCfg = getRazorpayConfig();
+      if (!rzpCfg.configured) {
+        return NextResponse.json(
+          {
+            error: "Razorpay keys are not configured yet on this server.",
+            code: "RAZORPAY_NOT_CONFIGURED",
+          },
+          { status: 503 }
+        );
+      }
+      if (!verifyRazorpaySignature({ orderId: rzpOrderId || "", paymentId: rzpPaymentId || "", signature: rzpSignature || "" })) {
+        return NextResponse.json(
+          { error: "Invalid Razorpay payment signature.", code: "RAZORPAY_SIGNATURE_INVALID" },
+          { status: 400 }
+        );
+      }
+    }
 
     if (paymentMethod === "wallet") {
       if (!user) {
@@ -504,11 +541,13 @@ export async function POST(request) {
 
     const paymentCollected =
       (paymentMethod === "upi_qr" && Boolean(body?.payment_collected)) ||
+      paymentMethod === "razorpay" ||
       paymentMethod === "wallet";
     const paymentReference = paymentCollected
       ? String(
-          body?.payment_reference ||
-            `${paymentMethod === "wallet" ? "WALLET" : "PREPAID"}-${Date.now()
+          rzpPaymentId ||
+            body?.payment_reference ||
+            `${paymentMethod === "wallet" ? "WALLET" : paymentMethod === "razorpay" ? "RZP" : "PREPAID"}-${Date.now()
               .toString(36)
               .toUpperCase()}`
         )
@@ -539,6 +578,10 @@ export async function POST(request) {
       rider_delivery_payout: isDelivery ? partnerEarning : 0,
       payment_method: paymentMethod,
       payment_collected: paymentCollected,
+      ...(rzpOrderId ? { razorpay_order_id: rzpOrderId } : {}),
+      ...(rzpPaymentId ? { razorpay_payment_id: rzpPaymentId } : {}),
+      ...(rzpSignature ? { razorpay_signature: rzpSignature } : {}),
+      ...(paymentMethod === "razorpay" ? { payment_gateway: "razorpay" } : {}),
       ...(paymentCollected ? { payment_collected_at: nowIso, payment_reference: paymentReference } : {}),
       ...(isDelivery
         ? {
@@ -980,6 +1023,7 @@ export async function PATCH(request) {
         Boolean(existing.payment_collected) ||
         existing.payment_method === "wallet" ||
         existing.payment_method === "upi_qr" ||
+        existing.payment_method === "razorpay" ||
         existing.order_status === "accepted" ||
         existing.order_status === "packed" ||
         existing.status === "accepted";
@@ -1012,6 +1056,7 @@ export async function PATCH(request) {
       existing.farmer_user_id &&
       (Boolean(existing.payment_collected) ||
         existing.payment_method === "upi_qr" ||
+        existing.payment_method === "razorpay" ||
         existing.payment_method === "wallet")
     ) {
       refundAmount = Math.max(

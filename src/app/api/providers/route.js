@@ -67,7 +67,12 @@ export async function GET(request) {
         photos: storedPhotos,
       };
     })
-    .filter((p) => (user && p.user_id === user.id) || p.distanceKm === null || p.distanceKm <= maxDistKm)
+    .filter(
+      (p) =>
+        (ownerOnly && user && p.user_id === user.id) ||
+        (isValidCoords(Number(p.lat), Number(p.lng)) &&
+          (p.distanceKm === null || p.distanceKm <= maxDistKm))
+    )
     .sort((a, b) => {
       if (a.distanceKm === null && b.distanceKm === null) return 0;
       if (a.distanceKm === null) return 1;
@@ -91,18 +96,22 @@ export async function POST(request) {
   if (!supabase) return missingSupabaseResponse("Provider registration");
 
   const { user } = await getAuthUserFromRequest(request);
+  if (!user) {
+    return NextResponse.json(
+      { error: "Login with live GPS verification is required before listing a service.", code: "UNAUTHORIZED" },
+      { status: 401 }
+    );
+  }
 
-  if (user) {
-    const quota = await checkSellerListingQuota(supabase, user.id, 2);
-    if (!quota.allowed) {
-      return NextResponse.json(
-        {
-          error: "Maximum 2 entities (Shops + Machinery/Services combined) allowed per user.",
-          code: "LIMIT_REACHED",
-        },
-        { status: 400 }
-      );
-    }
+  const quota = await checkSellerListingQuota(supabase, user.id, 2);
+  if (!quota.allowed) {
+    return NextResponse.json(
+      {
+        error: "Maximum 2 entities (Shops + Machinery/Services combined) allowed per user.",
+        code: "LIMIT_REACHED",
+      },
+      { status: 400 }
+    );
   }
 
   try {
@@ -148,9 +157,9 @@ export async function POST(request) {
       );
     }
 
-    if (!isValidCoords(lat, lng)) {
+    if (!isValidCoords(lat, lng) || body?.gps_captured !== true) {
       return NextResponse.json(
-        { error: "Valid GPS latitude and longitude are required.", code: "INVALID_COORDS" },
+        { error: "Compulsory Live GPS Location required before listing.", code: "GPS_LOCATION_REQUIRED" },
         { status: 400 }
       );
     }

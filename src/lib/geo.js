@@ -4,6 +4,7 @@ export function isValidCoords(lat, lng) {
     typeof lng === "number" &&
     Number.isFinite(lat) &&
     Number.isFinite(lng) &&
+    !(lat === 0 && lng === 0) &&
     lat >= -90 &&
     lat <= 90 &&
     lng >= -180 &&

@@ -290,6 +290,66 @@ export async function debitBuyerWalletForOrder(
   return { ok: false, balanceAfter: state.balance, error: error.message };
 }
 
+export async function creditBuyerWalletTopup(
+  supabase: SupabaseClient,
+  params: { userId: string; amount: number; paymentId: string; orderId?: string }
+): Promise<BuyerWalletTransaction | null> {
+  const amt = Math.round(Number(params.amount || 0) * 100) / 100;
+  const pid = String(params.paymentId || "").trim();
+  if (!params.userId || !pid || !Number.isFinite(amt) || amt <= 0) return null;
+
+  const note = `Razorpay Wallet Top-up • ${pid}`;
+  const state = await getBuyerWalletState(supabase, params.userId);
+  if (state.transactions.some((t) => t.note?.includes(pid))) {
+    return null;
+  }
+
+  const nowIso = new Date().toISOString();
+  const { data, error } = await supabase
+    .from("buyer_wallet_transactions")
+    .insert({
+      user_id: params.userId,
+      order_id: null,
+      tx_type: "refund_credit",
+      amount: amt,
+      note,
+      created_at: nowIso,
+    })
+    .select("id, order_id, tx_type, amount, note, created_at")
+    .single();
+
+  if (!error && data) {
+    return {
+      id: String(data.id),
+      order_id: null,
+      tx_type: "refund_credit",
+      amount: Number(data.amount),
+      note: data.note || note,
+      created_at: String(data.created_at),
+    };
+  }
+
+  if (isMissingTableErr(error)) {
+    const meta = await getAdminAppMeta(supabase, params.userId);
+    const prev = decodeEncryptedJson<BuyerWalletTransaction[]>(meta.buyer_wallet_enc, []);
+    if (prev.some((t) => t.note?.includes(pid))) return null;
+    const tx: BuyerWalletTransaction = {
+      id: `bw-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      order_id: null,
+      tx_type: "refund_credit",
+      amount: amt,
+      note,
+      created_at: nowIso,
+    };
+    await patchAdminAppMeta(supabase, params.userId, {
+      buyer_wallet_enc: encodeEncryptedJson([tx, ...prev].slice(0, 60)),
+    });
+    return tx;
+  }
+
+  return null;
+}
+
 export async function getSellerBankDetails(
   supabase: SupabaseClient,
   userId: string
@@ -338,6 +398,36 @@ export async function getSellerBankDetails(
       bank_name: bankName || null,
     },
   };
+}
+
+export async function getSellerBankPlainForPayout(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<{
+  account_holder: string;
+  account_number: string;
+  ifsc: string;
+} | null> {
+  let rec: SellerBankEncryptedRecord | null = null;
+  const { data, error } = await supabase
+    .from("seller_bank_accounts")
+    .select("account_holder_enc, account_number_enc, ifsc_enc, bank_name_enc, updated_at")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (error && isMissingTableErr(error)) {
+    const meta = await getAdminAppMeta(supabase, userId);
+    rec = decodeEncryptedJson<SellerBankEncryptedRecord | null>(meta.seller_bank_enc, null);
+  } else if (!error && data) {
+    rec = data as SellerBankEncryptedRecord;
+  }
+
+  if (!rec) return null;
+  const account_holder = decryptSensitiveValue(rec.account_holder_enc);
+  const account_number = decryptSensitiveValue(rec.account_number_enc).replace(/\D/g, "");
+  const ifsc = decryptSensitiveValue(rec.ifsc_enc).trim().toUpperCase();
+  if (!account_holder || account_number.length < 6 || ifsc.length < 6) return null;
+  return { account_holder, account_number, ifsc };
 }
 
 export async function saveSellerBankDetails(

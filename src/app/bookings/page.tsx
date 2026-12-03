@@ -32,6 +32,7 @@ import {
   ChevronRight,
   ArrowLeft,
   Wallet,
+  CreditCard,
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import CheckoutBillSummaryCard from "@/components/CheckoutBillSummaryCard";
@@ -40,6 +41,7 @@ import { BOOKING_CATEGORIES } from "@/data/bookings";
 import { useKisan } from "@/context/KisanContext";
 import { compressImageFile } from "@/lib/compressImage";
 import { getDeviceFingerprintId } from "@/lib/deviceFingerprint";
+import { openRazorpayCheckout } from "@/lib/razorpayClient";
 import {
   computeOrderBilling,
   DEFAULT_PLATFORM_CONFIG,
@@ -220,6 +222,9 @@ function emptyShopItemRow(): RegItemRow {
 export default function BookingsPage() {
   const {
     location,
+    detectGpsLocation,
+    gpsLoading,
+    gpsError,
     farmerName,
     farmerPhone,
     supabaseUser,
@@ -229,6 +234,16 @@ export default function BookingsPage() {
     t,
     language,
   } = useKisan();
+
+  const hasVerifiedGps = Boolean(
+    location &&
+      location.source === "gps" &&
+      typeof location.lat === "number" &&
+      typeof location.lon === "number" &&
+      Number.isFinite(location.lat) &&
+      Number.isFinite(location.lon) &&
+      !(location.lat === 0 && location.lon === 0)
+  );
 
   const [selectedCat, setSelectedCat] = useState("all");
   const [availableOnly, setAvailableOnly] = useState(true);
@@ -316,8 +331,21 @@ export default function BookingsPage() {
     "per_acre" | "per_day" | "per_hour" | "per_person"
   >("per_acre");
   const [pAvailable, setPAvailable] = useState(true);
-  const [pLat, setPLat] = useState(location?.lat ? String(location.lat) : "");
-  const [pLng, setPLng] = useState(location?.lon ? String(location.lon) : "");
+  const [pLat, setPLat] = useState(
+    location?.source === "gps" && location?.lat ? String(location.lat) : ""
+  );
+  const [pLng, setPLng] = useState(
+    location?.source === "gps" && location?.lon ? String(location.lon) : ""
+  );
+  const [listingGpsCaptured, setListingGpsCaptured] = useState(
+    Boolean(
+      location?.source === "gps" &&
+        location?.lat &&
+        location?.lon &&
+        !(location.lat === 0 && location.lon === 0)
+    )
+  );
+  const [listingGpsBusy, setListingGpsBusy] = useState(false);
   const [pPhotos, setPPhotos] = useState<string[]>([]);
   const [pPhotoBusy, setPPhotoBusy] = useState(false);
   const [listingSuccessBanner, setListingSuccessBanner] = useState<string | null>(null);
@@ -527,8 +555,11 @@ export default function BookingsPage() {
         setPPhone((prev) => prev || farmerPhone || "");
         setPVillage((prev) => prev || location?.name || "");
         setPDistrict((prev) => prev || location?.district || location?.name || "");
-        setPLat((prev) => prev || (location?.lat ? String(location.lat) : ""));
-        setPLng((prev) => prev || (location?.lon ? String(location.lon) : ""));
+      if (location?.source === "gps" && location.lat && location.lon && !(location.lat === 0 && location.lon === 0)) {
+        setPLat((prev) => prev || String(location.lat));
+        setPLng((prev) => prev || String(location.lon));
+        setListingGpsCaptured(true);
+      }
         setListModalOpen(true);
       }
     }
@@ -993,10 +1024,21 @@ export default function BookingsPage() {
   };
 
   const submitOrderWithPayment = async (
-    paymentMethod: "cod" | "upi_qr" | "wallet",
-    paymentCollected: boolean
+    paymentMethod: "cod" | "upi_qr" | "wallet" | "razorpay",
+    paymentCollected: boolean,
+    razorpayProof?: {
+      razorpay_order_id: string;
+      razorpay_payment_id: string;
+      razorpay_signature: string;
+    }
   ) => {
     if (!orderShop) return;
+    if (!hasVerifiedGps || !location) {
+      setOrderError(
+        "Compulsory Live GPS Location required: Capture your live GPS location before placing an order."
+      );
+      return;
+    }
     const cleanPhone = orderPhone.replace(/\D/g, "");
     const chosenItems = (orderShop.products || [])
       .filter((p) => (shopCartQty[p.id] || 0) > 0)
@@ -1040,11 +1082,13 @@ export default function BookingsPage() {
           shop_id: orderShop.id,
           delivery_mode: orderDeliveryMode,
           items: finalItems,
-          buyer_lat: location?.lat ?? undefined,
-          buyer_lng: location?.lon ?? undefined,
+          buyer_lat: location.lat,
+          buyer_lng: location.lon,
+          buyer_gps_source: location.source,
           distance_km: orderShop.distanceKm ?? 1,
           payment_method: paymentMethod,
           payment_collected: paymentCollected,
+          ...(razorpayProof || {}),
           device_fingerprint_id: deviceId,
           buyer_email: supabaseUser?.email || undefined,
         }),
@@ -1078,6 +1122,12 @@ export default function BookingsPage() {
   const handleConfirmShopOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!orderShop) return;
+    if (!hasVerifiedGps) {
+      setOrderError(
+        "Compulsory Live GPS Location required: Tap 'Detect GPS' above before placing an order."
+      );
+      return;
+    }
     const cleanPhone = orderPhone.replace(/\D/g, "");
     if (cleanPhone.length < 10) {
       setOrderError(t.invalidMobileMsg);
@@ -1094,6 +1144,73 @@ export default function BookingsPage() {
     }
     setOrderError(null);
     setCheckoutStep("payment_choice");
+  };
+
+  const handleSelectPayWithRazorpay = async () => {
+    if (!orderShop) return;
+    if (!hasVerifiedGps || !location) {
+      setOrderError("Compulsory Live GPS Location required before placing an order.");
+      return;
+    }
+    const { grandTotal } = getCheckoutAmounts();
+    const payable = Math.max(1, grandTotal);
+    setOrderBusy(true);
+    setOrderError(null);
+    try {
+      const res = await fetch("/api/razorpay/create-order", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
+        body: JSON.stringify({
+          amount: payable,
+          purpose: "buyer_order",
+          shopId: orderShop.id,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || "Failed to initialize Razorpay");
+
+      if (!json.configured || !json.keyId) {
+        setOrderError(
+          "Razorpay Live Setup Ready! Launch वेळी Live Keys जोडल्यानंतर UPI/Cards/NetBanking थेट सुरू होईल. सध्या खालील UPI QR किंवा Cash on Delivery वापरा."
+        );
+        return;
+      }
+
+      const rzpResp = await openRazorpayCheckout({
+        keyId: json.keyId,
+        orderId: json.order.id,
+        amountPaise: json.order.amount,
+        description: `MeKisan Order • ${orderShop.shop_name}`,
+        prefill: {
+          name: orderName.trim() || farmerName,
+          email: supabaseUser?.email || undefined,
+          contact: orderPhone.replace(/\D/g, "").slice(-10),
+        },
+        notes: { shop_id: orderShop.id },
+      });
+
+      const verifyRes = await fetch("/api/razorpay/verify", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
+        body: JSON.stringify(rzpResp),
+      });
+      const verifyJson = await verifyRes.json();
+      if (!verifyRes.ok || !verifyJson.verified) {
+        throw new Error(verifyJson?.error || "Razorpay signature verification failed");
+      }
+
+      await submitOrderWithPayment("razorpay", true, rzpResp);
+    } catch (err) {
+      setOrderError(err instanceof Error ? err.message : "Razorpay payment failed");
+    } finally {
+      setOrderBusy(false);
+    }
   };
 
   const handleSelectPayNowQr = async () => {
@@ -1174,8 +1291,18 @@ export default function BookingsPage() {
     setListBusy(true);
     setListError(null);
     try {
-      const latNum = Number(pLat || location?.lat);
-      const lngNum = Number(pLng || location?.lon);
+      const latNum = Number(pLat);
+      const lngNum = Number(pLng);
+      if (
+        !listingGpsCaptured ||
+        !Number.isFinite(latNum) ||
+        !Number.isFinite(lngNum) ||
+        (latNum === 0 && lngNum === 0)
+      ) {
+        throw new Error(
+          "Compulsory Live GPS Location required: Tap the GPS button below to capture your live shop/service coordinates before listing."
+        );
+      }
 
       if (pType === "agro" || pType === "nursery") {
         const isNursery = pType === "nursery";
@@ -1249,6 +1376,7 @@ export default function BookingsPage() {
             allow_self_delivery: shopAllowSelfDelivery,
             accepted_merchant_terms: acceptedMerchantTerms,
             device_fingerprint_id: deviceId,
+            gps_captured: listingGpsCaptured,
             products: preparedProducts,
             photos: pPhotos,
           }),
@@ -1280,6 +1408,7 @@ export default function BookingsPage() {
             rate: Number(pRate),
             rate_unit: pUnit,
             available: pAvailable,
+            gps_captured: listingGpsCaptured,
             photos: pPhotos,
           }),
         });
@@ -2992,38 +3121,71 @@ export default function BookingsPage() {
                 )}
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
-                <input
-                  type="number"
-                  step="any"
-                  required
-                  value={pLat}
-                  onChange={(e) => setPLat(e.target.value)}
-                  placeholder="GPS Lat"
-                  className="rounded-xl border border-gray-200 bg-[#F5F7F5] px-2.5 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
-                />
-                <input
-                  type="number"
-                  step="any"
-                  required
-                  value={pLng}
-                  onChange={(e) => setPLng(e.target.value)}
-                  placeholder="GPS Lng"
-                  className="rounded-xl border border-gray-200 bg-[#F5F7F5] px-2.5 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    navigator.geolocation?.getCurrentPosition((pos) => {
-                      setPLat(pos.coords.latitude.toFixed(6));
-                      setPLng(pos.coords.longitude.toFixed(6));
-                    })
-                  }
-                  className="flex items-center justify-center gap-1 rounded-xl bg-[#E8F5E9] text-xs leading-[1.4] font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]"
-                >
-                  <Navigation className="h-3.5 w-3.5" />
-                  {t.gpsBtn}
-                </button>
+              <div className="space-y-1.5">
+                <div className="grid grid-cols-3 gap-2">
+                  <input
+                    type="number"
+                    step="any"
+                    required
+                    readOnly
+                    value={pLat}
+                    placeholder="GPS Lat (Auto)"
+                    className="rounded-xl border border-gray-200 bg-[#F5F7F5] px-2.5 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                  />
+                  <input
+                    type="number"
+                    step="any"
+                    required
+                    readOnly
+                    value={pLng}
+                    placeholder="GPS Lng (Auto)"
+                    className="rounded-xl border border-gray-200 bg-[#F5F7F5] px-2.5 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                  />
+                  <button
+                    type="button"
+                    disabled={listingGpsBusy}
+                    onClick={() => {
+                      if (!navigator.geolocation) {
+                        setListError("GPS is not supported on this device.");
+                        return;
+                      }
+                      setListingGpsBusy(true);
+                      setListError(null);
+                      navigator.geolocation.getCurrentPosition(
+                        (pos) => {
+                          setPLat(pos.coords.latitude.toFixed(6));
+                          setPLng(pos.coords.longitude.toFixed(6));
+                          setListingGpsCaptured(true);
+                          setListingGpsBusy(false);
+                        },
+                        () => {
+                          setListingGpsBusy(false);
+                          setListError(
+                            "GPS permission denied. Live GPS location is compulsory to list as Seller."
+                          );
+                        },
+                        { enableHighAccuracy: true, timeout: 8000 }
+                      );
+                    }}
+                    className="flex items-center justify-center gap-1 rounded-xl bg-[#E8F5E9] text-xs leading-[1.4] font-extrabold text-[#1B5E20] disabled:opacity-60 dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]"
+                  >
+                    {listingGpsBusy ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Navigation className="h-3.5 w-3.5" />
+                    )}
+                    {t.gpsBtn}
+                  </button>
+                </div>
+                {!listingGpsCaptured ? (
+                  <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300">
+                    ⚠️ Seller लिस्टिंगसाठी लाइव्ह GPS लोकेशन घेणे अनिवार्य आहे (GPS घेतल्याशिवाय लिस्ट होणार नाही).
+                  </p>
+                ) : (
+                  <p className="text-[11px] font-bold text-emerald-700 dark:text-[#8BC34A]">
+                    ✓ Live GPS Captured ({Number(pLat).toFixed(4)}, {Number(pLng).toFixed(4)})
+                  </p>
+                )}
               </div>
 
               {(pType === "agro" || pType === "nursery") && (
@@ -3056,6 +3218,7 @@ export default function BookingsPage() {
                 type="submit"
                 disabled={
                   listBusy ||
+                  !listingGpsCaptured ||
                   ((pType === "agro" || pType === "nursery") && !acceptedMerchantTerms)
                 }
                 className="w-full rounded-[12px] bg-[#1B5E20] py-3 text-[15px] sm:text-base font-semibold text-white disabled:opacity-50 dark:bg-[#8BC34A] dark:text-[#0B120E] min-h-[48px] leading-[1.2]"
@@ -3779,6 +3942,30 @@ export default function BookingsPage() {
                         </div>
                       )}
 
+                      {!hasVerifiedGps && (
+                        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-xs font-bold text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200 space-y-2">
+                          <p>
+                            📍 Compulsory Live GPS: ऑर्डर देण्यापूर्वी तुमचे सध्याचे GPS लोकेशन घेणे अनिवार्य आहे.
+                          </p>
+                          {gpsError && (
+                            <p className="text-[11px] text-rose-700 dark:text-rose-300">{gpsError}</p>
+                          )}
+                          <button
+                            type="button"
+                            onClick={detectGpsLocation}
+                            disabled={gpsLoading}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B5E20] px-3 py-2 text-xs font-extrabold text-white disabled:opacity-60"
+                          >
+                            {gpsLoading ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Navigation className="h-3.5 w-3.5" />
+                            )}
+                            <span>{gpsLoading ? t.detectingGps : t.useGps}</span>
+                          </button>
+                        </div>
+                      )}
+
                       <div className="rounded-2xl border border-[#CBE0C4] bg-white p-4 shadow-sm dark:border-[#26382E] dark:bg-[#16221B]">
                         <div className="mb-3 flex items-center justify-between text-sm font-extrabold">
                           <span>{t.itemsSubtotalLabel}</span>
@@ -3790,6 +3977,7 @@ export default function BookingsPage() {
                           type="submit"
                           disabled={
                             orderBusy ||
+                            !hasVerifiedGps ||
                             Boolean(
                               supabaseUser?.id &&
                                 orderShop.owner_user_id &&
@@ -3894,6 +4082,20 @@ export default function BookingsPage() {
                             {t.walletBalanceLabel}: ₹{buyerWalletBalance}
                           </p>
                         ) : null}
+
+                        <button
+                          type="button"
+                          disabled={orderBusy}
+                          onClick={() => void handleSelectPayWithRazorpay()}
+                          className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#072654] px-4 py-3 text-[15px] font-semibold leading-[1.2] text-white shadow-sm transition hover:opacity-95 disabled:opacity-60"
+                        >
+                          <CreditCard className="h-5 w-5 shrink-0 text-[#528FF0]" />
+                          <span>
+                            {orderBusy
+                              ? t.savingLabel
+                              : `Pay Online with Razorpay (UPI / Card • ₹${grandTotal})`}
+                          </span>
+                        </button>
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <button

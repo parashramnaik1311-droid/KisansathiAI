@@ -9,29 +9,18 @@ import {
   Navigation,
   Phone,
   User,
-  Search,
   CheckCircle2,
   ShieldCheck,
   Sparkles,
   LogOut,
   AlertTriangle,
 } from "lucide-react";
-import { useKisan, LocationItem } from "@/context/KisanContext";
+import { useKisan } from "@/context/KisanContext";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { getDeviceFingerprintId } from "@/lib/deviceFingerprint";
 import KisanLogo from "./KisanLogo";
 import PolicyTermsModal from "./PolicyTermsModal";
 import SupabaseAuthBox from "./SupabaseAuthBox";
-
-interface GeoResult {
-  id: number;
-  name: string;
-  admin1?: string;
-  admin2?: string;
-  admin3?: string;
-  latitude: number;
-  longitude: number;
-}
 
 const PUBLIC_PATHS = ["/auth/callback", "/privacy-policy", "/terms"];
 
@@ -49,7 +38,6 @@ export default function AuthOnboardingGate({
     customFarmerName,
     farmerPhone,
     location,
-    setLocation,
     detectGpsLocation,
     gpsLoading,
     gpsError,
@@ -63,9 +51,6 @@ export default function AuthOnboardingGate({
 
   const [nameInput, setNameInput] = useState("");
   const [phoneInput, setPhoneInput] = useState("");
-  const [villageSearch, setVillageSearch] = useState("");
-  const [geoResults, setGeoResults] = useState<GeoResult[]>([]);
-  const [geoBusy, setGeoBusy] = useState(false);
   const [formErr, setFormErr] = useState<string | null>(null);
   const [savingForm, setSavingForm] = useState(false);
   const [acceptedBuyerTerms, setAcceptedBuyerTerms] = useState(false);
@@ -237,54 +222,98 @@ export default function AuthOnboardingGate({
     );
   }
 
-  // Step 2: Farmer Profile Onboarding Form (after Google Login)
-  const needsOnboarding =
+  // Step 2: Farmer & Seller Profile Onboarding + Compulsory Live GPS Gate
+  const hasVerifiedGps = Boolean(
+    location &&
+      location.source === "gps" &&
+      typeof location.lat === "number" &&
+      typeof location.lon === "number" &&
+      Number.isFinite(location.lat) &&
+      Number.isFinite(location.lon) &&
+      !(location.lat === 0 && location.lon === 0)
+  );
+
+  const needsProfileOnboarding =
     supabaseUser &&
     (!onboardingCompleted ||
       !farmerPhone ||
-      farmerPhone.replace(/\D/g, "").length < 10 ||
-      !location);
+      farmerPhone.replace(/\D/g, "").length < 10);
 
-  if (needsOnboarding) {
-    const searchVillage = async () => {
-      const q = villageSearch.trim();
-      if (q.length < 2) return;
-      setGeoBusy(true);
-      setFormErr(null);
-      try {
-        const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
-          q
-        )}&count=6&language=en&format=json`;
-        const res = await fetch(url);
-        const json = await res.json();
-        setGeoResults(Array.isArray(json?.results) ? json.results : []);
-        if (!json?.results?.length) {
-          setFormErr(t.noLocationsFound);
-        }
-      } catch {
-        setFormErr(t.noLocationsFound);
-      } finally {
-        setGeoBusy(false);
-      }
-    };
+  // Sync newly captured live GPS into Supabase user_metadata for returning users
+  useEffect(() => {
+    if (!supabaseUser || !hasVerifiedGps || !location) return;
+    const meta = (supabaseUser.user_metadata || {}) as Record<string, unknown>;
+    if (meta.farmer_location_source === "gps" && typeof meta.farmer_lat === "number") return;
+    const sb = getSupabaseBrowserClient();
+    if (!sb) return;
+    void sb.auth
+      .updateUser({
+        data: {
+          farmer_village: location.name,
+          farmer_district: location.district || "",
+          farmer_state: location.state || "",
+          farmer_lat: location.lat,
+          farmer_lon: location.lon,
+          farmer_location_source: "gps",
+        },
+      })
+      .catch(() => {});
+  }, [supabaseUser, hasVerifiedGps, location]);
 
-    const pickGeoResult = (item: GeoResult) => {
-      const district = item.admin2 || item.admin3 || item.name;
-      const state = item.admin1 || "";
-      const loc: LocationItem = {
-        id: `om-${item.id}`,
-        name: state ? `${item.name}, ${state}` : item.name,
-        district,
-        state,
-        lat: item.latitude,
-        lon: item.longitude,
-        source: "geocoding",
-      };
-      setLocation(loc);
-      setGeoResults([]);
-      setVillageSearch("");
-      setFormErr(null);
-    };
+  if (needsProfileOnboarding || (supabaseUser && !hasVerifiedGps)) {
+    // Returning user whose profile is complete but live GPS hasn't been captured yet
+    if (!needsProfileOnboarding && supabaseUser && !hasVerifiedGps) {
+      return (
+        <div className="flex min-h-[82vh] items-center justify-center px-4 py-6">
+          <div className="w-full max-w-md overflow-hidden rounded-[28px] border border-[#DCE8D8] bg-white shadow-xl dark:border-[#26382E] dark:bg-[#15241C]">
+            <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-5 py-4 text-white">
+              <div className="flex min-w-0 items-center gap-3">
+                <KisanLogo className="h-10 w-10 shrink-0" alt="MeKisan OS" glow={false} />
+                <div className="min-w-0">
+                  <h1 className="truncate text-base font-extrabold text-white">
+                    Live GPS Required
+                  </h1>
+                  <p className="truncate text-xs text-[#DCEDC8]">
+                    Mandatory for Buyers &amp; Sellers
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={signOutSupabase}
+                className="flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/25"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                {t.signOutBtn}
+              </button>
+            </div>
+            <div className="space-y-4 p-5">
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs font-semibold leading-relaxed text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+                📍 लॅटिट्यूड/लॉन्गिट्यूड GPS लोकेशन घेतल्याशिवाय तुम्ही Buyer म्हणून ऑर्डर करू शकणार नाही किंवा Seller म्हणून दुकान/उत्पादने लिस्ट करू शकणार नाही.
+              </div>
+              {gpsError && (
+                <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+                  {gpsError}
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={detectGpsLocation}
+                disabled={gpsLoading}
+                className="ios-btn-primary w-full bg-[#1B5E20] px-4 text-white shadow-card transition hover:bg-[#2E7D32] disabled:opacity-60 dark:bg-[#8BC34A] dark:text-[#0B120E]"
+              >
+                {gpsLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Navigation className="h-4 w-4" />
+                )}
+                <span>{gpsLoading ? t.detectingGps : t.useGps}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
 
     const handleOnboardingSubmit = async (e: React.FormEvent) => {
       e.preventDefault();
@@ -301,31 +330,10 @@ export default function AuthOnboardingGate({
         return;
       }
 
-      let finalLoc = location;
-      if (!finalLoc && villageSearch.trim().length >= 2) {
-        try {
-          const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
-            villageSearch.trim()
-          )}&count=1&language=en&format=json`;
-          const res = await fetch(url);
-          const json = await res.json();
-          const item = json?.results?.[0] as GeoResult | undefined;
-          if (item) {
-            finalLoc = {
-              id: `om-${item.id}`,
-              name: item.admin1 ? `${item.name}, ${item.admin1}` : item.name,
-              district: item.admin2 || item.admin3 || item.name,
-              state: item.admin1 || "",
-              lat: item.latitude,
-              lon: item.longitude,
-              source: "geocoding",
-            };
-          }
-        } catch {}
-      }
-
-      if (!finalLoc) {
-        setFormErr(t.onboardingLocationReq);
+      if (!hasVerifiedGps || !location) {
+        setFormErr(
+          "Compulsory: Capture live GPS location using the button above before continuing. Buyers cannot order and Sellers cannot list without GPS."
+        );
         return;
       }
       if (!acceptedBuyerTerms) {
@@ -338,7 +346,7 @@ export default function AuthOnboardingGate({
         await saveFarmerOnboarding({
           name: cleanName,
           phone: digits.slice(-10),
-          loc: finalLoc,
+          loc: location,
         });
         const sb = getSupabaseBrowserClient();
         const sess = sb ? await sb.auth.getSession().catch(() => null) : null;
@@ -434,7 +442,7 @@ export default function AuthOnboardingGate({
             <div className="space-y-2.5 rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] p-3.5 dark:border-[#26382E] dark:bg-[#0B120E]">
               <label className="flex items-center gap-1.5 text-xs font-medium leading-[1.4] text-[#1B5E20] dark:text-[#8BC34A]">
                 <MapPin className="h-4 w-4" />
-                {t.villageGpsLabel}
+                {t.villageGpsLabel} (Mandatory Live GPS)
               </label>
 
               <button
@@ -451,66 +459,23 @@ export default function AuthOnboardingGate({
                 {gpsLoading ? t.detectingGps : t.useGps}
               </button>
 
-              {location && (
+              {hasVerifiedGps && location ? (
                 <div className="rounded-xl border border-[#A5D6A7] bg-[#E8F5E9] px-3 py-2 text-xs font-medium leading-[1.4] text-[#1B5E20] dark:border-[#2E7D32] dark:bg-[#16221B] dark:text-[#8BC34A]">
                   <p>📍 {location.name}</p>
                   <p className="text-xs opacity-80">
-                    GPS: {location.lat.toFixed(4)}, {location.lon.toFixed(4)}
+                    Live GPS Verified: {location.lat.toFixed(4)}, {location.lon.toFixed(4)}
                   </p>
                 </div>
-              )}
-
-              {gpsError && (
-                <p className="text-xs font-medium leading-[1.4] text-amber-700 dark:text-amber-300">
-                  {gpsError}
+              ) : (
+                <p className="text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                  ⚠️ GPS लोकेशन आवश्यक: खरेदी (Order) किंवा Seller लिस्टिंगसाठी थेट GPS लोकेशन घेणे बंधनकारक आहे.
                 </p>
               )}
 
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={villageSearch}
-                  onChange={(e) => setVillageSearch(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      searchVillage();
-                    }
-                  }}
-                  placeholder={t.searchVillagePlaceholder}
-                  className="flex-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-[15px] font-normal leading-[1.45] focus:border-[#2E7D32] focus:outline-none dark:border-[#26382E] dark:bg-[#16221B]"
-                />
-                <button
-                  type="button"
-                  onClick={searchVillage}
-                  disabled={geoBusy}
-                  className="flex min-h-[44px] items-center gap-1 rounded-[12px] border border-[#DCE8D8] bg-white px-3.5 py-2 text-[15px] font-semibold leading-[1.2] text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
-                >
-                  {geoBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-                  {t.searchBtn}
-                </button>
-              </div>
-
-              {geoResults.length > 0 && (
-                <div className="max-h-40 space-y-1.5 overflow-y-auto pt-1">
-                  {geoResults.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => pickGeoResult(item)}
-                      className="flex w-full items-center justify-between rounded-xl bg-white px-3 py-2.5 text-left text-[15px] font-medium leading-[1.4] hover:bg-[#E8F5E9] dark:bg-[#16221B]"
-                    >
-                      <span>
-                        {item.name}
-                        {item.admin2 ? `, ${item.admin2}` : ""}
-                        {item.admin1 ? ` (${item.admin1})` : ""}
-                      </span>
-                      <span className="text-xs font-semibold text-[#1B5E20] dark:text-[#8BC34A]">
-                        Select
-                      </span>
-                    </button>
-                  ))}
-                </div>
+              {gpsError && (
+                <p className="text-xs font-medium leading-[1.4] text-rose-700 dark:text-rose-300">
+                  {gpsError}
+                </p>
               )}
             </div>
 
@@ -545,7 +510,7 @@ export default function AuthOnboardingGate({
 
             <button
               type="submit"
-              disabled={savingForm || !acceptedBuyerTerms}
+              disabled={savingForm || !acceptedBuyerTerms || !hasVerifiedGps}
               className="ios-btn-primary w-full bg-gradient-to-r from-[#14532D] via-[#1E6B31] to-[#2E853E] px-4 text-white shadow-card transition hover:brightness-95 disabled:opacity-60"
             >
               {savingForm && <Loader2 className="h-4 w-4 animate-spin" />}

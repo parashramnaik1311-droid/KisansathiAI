@@ -299,7 +299,12 @@ export async function GET(request) {
           updated_at: shop.created_at,
         };
       })
-      .filter((s) => (user && s.owner_user_id === user.id) || s.distanceKm === null || s.distanceKm <= radiusKm);
+      .filter(
+        (s) =>
+          (ownerOnly && user && s.owner_user_id === user.id) ||
+          (isValidCoords(Number(s.lat), Number(s.lng)) &&
+            (s.distanceKm === null || s.distanceKm <= radiusKm))
+      );
   }
 
   let osmShops = [];
@@ -331,18 +336,22 @@ export async function POST(request) {
   if (!supabase) return missingSupabaseResponse("Krushi Seva Kendra registration");
 
   const { user } = await getAuthUserFromRequest(request);
+  if (!user) {
+    return NextResponse.json(
+      { error: "Login with live GPS verification is required before registering a shop.", code: "UNAUTHORIZED" },
+      { status: 401 }
+    );
+  }
 
-  if (user) {
-    const quota = await checkSellerListingQuota(supabase, user.id, 2);
-    if (!quota.allowed) {
-      return NextResponse.json(
-        {
-          error: "Maximum 2 entities (Shops + Machinery/Services combined) allowed per user.",
-          code: "LIMIT_REACHED",
-        },
-        { status: 400 }
-      );
-    }
+  const quota = await checkSellerListingQuota(supabase, user.id, 2);
+  if (!quota.allowed) {
+    return NextResponse.json(
+      {
+        error: "Maximum 2 entities (Shops + Machinery/Services combined) allowed per user.",
+        code: "LIMIT_REACHED",
+      },
+      { status: 400 }
+    );
   }
 
   try {
@@ -405,11 +414,11 @@ export async function POST(request) {
       );
     }
 
-    if (!isValidCoords(lat, lng)) {
+    if (!isValidCoords(lat, lng) || body?.gps_captured !== true) {
       return NextResponse.json(
         {
-          error: "Valid GPS pin latitude and longitude are required.",
-          code: "INVALID_COORDS",
+          error: "Compulsory Live GPS Location required: Capture your Shop GPS location using the GPS button before listing.",
+          code: "GPS_LOCATION_REQUIRED",
         },
         { status: 400 }
       );
@@ -722,6 +731,11 @@ export async function PATCH(request) {
     if (body?.lat !== undefined && body?.lng !== undefined && isValidCoords(Number(body.lat), Number(body.lng))) {
       updates.lat = Number(body.lat);
       updates.lng = Number(body.lng);
+    } else if (!isValidCoords(Number(existing.lat), Number(existing.lng))) {
+      return NextResponse.json(
+        { error: "Valid Live GPS location is required for your shop listing.", code: "GPS_LOCATION_REQUIRED" },
+        { status: 400 }
+      );
     }
 
     let updatedShop = existing;

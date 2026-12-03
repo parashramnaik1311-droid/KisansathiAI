@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/rateLimit";
+import { isValidCoords } from "@/lib/geo";
 import { isBannedPesticide } from "@/lib/pesticideSafety";
 import { loadAllEntityPhotos, uploadAndSaveEntityPhotos } from "@/lib/listingPhotos";
 import {
@@ -149,7 +150,7 @@ export async function POST(request) {
 
     const { data: shop, error: shopErr } = await supabase
       .from("agro_shops")
-      .select("id, owner_user_id")
+      .select("id, owner_user_id, lat, lng")
       .eq("id", shop_id)
       .single();
 
@@ -157,6 +158,16 @@ export async function POST(request) {
       return NextResponse.json(
         { error: "Shop not found", code: "NOT_FOUND" },
         { status: 404 }
+      );
+    }
+
+    if (!isValidCoords(Number(shop.lat), Number(shop.lng))) {
+      return NextResponse.json(
+        {
+          error: "Shop GPS coordinates are missing. Capture Shop GPS in Seller Hub before listing products.",
+          code: "SHOP_GPS_REQUIRED",
+        },
+        { status: 400 }
       );
     }
 

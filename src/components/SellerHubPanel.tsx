@@ -2096,17 +2096,19 @@ export default function SellerHubPanel({
                 <input
                   type="number"
                   step="any"
+                  required
+                  readOnly
                   value={shopForm.lat}
-                  onChange={(e) => setShopForm((p) => ({ ...p, lat: e.target.value }))}
-                  placeholder="Lat"
+                  placeholder="GPS Lat (Auto)"
                   className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-2.5 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
                 />
                 <input
                   type="number"
                   step="any"
+                  required
+                  readOnly
                   value={shopForm.lng}
-                  onChange={(e) => setShopForm((p) => ({ ...p, lng: e.target.value }))}
-                  placeholder="Lng"
+                  placeholder="GPS Lng (Auto)"
                   className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-2.5 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
                 />
                 <button

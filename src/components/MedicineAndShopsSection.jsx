@@ -32,7 +32,24 @@ function formatDaysAgo(isoDate, t) {
 }
 
 export default function MedicineAndShopsSection({ diagnosisResult, t }) {
-  const { location, accessToken, supabaseUser, farmerName: ctxFarmerName } = useKisan();
+  const {
+    location,
+    detectGpsLocation,
+    gpsLoading,
+    accessToken,
+    supabaseUser,
+    farmerName: ctxFarmerName,
+  } = useKisan();
+
+  const hasVerifiedGps = Boolean(
+    location &&
+      location.source === "gps" &&
+      typeof location.lat === "number" &&
+      typeof location.lon === "number" &&
+      Number.isFinite(location.lat) &&
+      Number.isFinite(location.lon) &&
+      !(location.lat === 0 && location.lon === 0)
+  );
 
   const report = diagnosisResult?.report || diagnosisResult || {};
   const organicMedName = report.organicMedicine || "";
@@ -72,8 +89,20 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
   const [newShopVillage, setNewShopVillage] = useState("");
   const [newShopDistrict, setNewShopDistrict] = useState("");
   const [newShopLicense, setNewShopLicense] = useState("");
-  const [newShopLat, setNewShopLat] = useState(location?.lat ? String(location.lat) : "");
-  const [newShopLng, setNewShopLng] = useState(location?.lon ? String(location.lon) : "");
+  const [newShopLat, setNewShopLat] = useState(
+    location?.source === "gps" && location?.lat ? String(location.lat) : ""
+  );
+  const [newShopLng, setNewShopLng] = useState(
+    location?.source === "gps" && location?.lon ? String(location.lon) : ""
+  );
+  const [regGpsCaptured, setRegGpsCaptured] = useState(
+    Boolean(
+      location?.source === "gps" &&
+        location?.lat &&
+        location?.lon &&
+        !(location.lat === 0 && location.lon === 0)
+    )
+  );
   const [newShopTaluka, setNewShopTaluka] = useState("");
   const [regProducts, setRegProducts] = useState([
     {
@@ -214,6 +243,10 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
   const handleConfirmOrder = async (e) => {
     e.preventDefault();
     if (!checkoutTarget) return;
+    if (!hasVerifiedGps || !location) {
+      setOrderError("Compulsory Live GPS Location required before placing an order.");
+      return;
+    }
     setOrderBusy(true);
     setOrderError(null);
 
@@ -230,6 +263,9 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
           village: village.trim() || location?.name || "",
           shop_id: checkoutTarget.shop.id,
           delivery_mode: deliveryMode,
+          buyer_lat: location.lat,
+          buyer_lng: location.lon,
+          buyer_gps_source: location.source,
           items: [
             {
               product_id: checkoutTarget.product.product_id,
@@ -271,8 +307,16 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
     setRegBusy(true);
     setRegError(null);
     try {
-      const latNum = Number(newShopLat || location?.lat);
-      const lngNum = Number(newShopLng || location?.lon);
+      const latNum = Number(newShopLat);
+      const lngNum = Number(newShopLng);
+      if (
+        !regGpsCaptured ||
+        !Number.isFinite(latNum) ||
+        !Number.isFinite(lngNum) ||
+        (latNum === 0 && lngNum === 0)
+      ) {
+        throw new Error("Compulsory Live GPS Location required before registering your shop.");
+      }
       const preparedProducts = regProducts
         .filter((item) => Number(item.price) > 0 && (item.product_id || (item.name && item.technical_name)))
         .map((item) => ({
@@ -301,6 +345,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
           district: newShopDistrict.trim() || location?.district || newShopVillage.trim(),
           lat: latNum,
           lng: lngNum,
+          gps_captured: regGpsCaptured,
           license_no: newShopLicense.trim(),
           products: preparedProducts,
         }),
@@ -389,6 +434,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
     navigator.geolocation.getCurrentPosition((pos) => {
       setNewShopLat(pos.coords.latitude.toFixed(6));
       setNewShopLng(pos.coords.longitude.toFixed(6));
+      setRegGpsCaptured(true);
     });
   };
 
@@ -842,6 +888,21 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
                 className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
               />
 
+              {!hasVerifiedGps && (
+                <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-bold text-amber-900 space-y-1.5">
+                  <p>📍 ऑर्डर देण्यापूर्वी Live GPS लोकेशन अनिवार्य आहे.</p>
+                  <button
+                    type="button"
+                    onClick={detectGpsLocation}
+                    disabled={gpsLoading}
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#1B5E20] px-2.5 py-1.5 text-xs font-extrabold text-white"
+                  >
+                    <Navigation className="h-3.5 w-3.5" />
+                    <span>{gpsLoading ? t.detectingGps : t.useGps}</span>
+                  </button>
+                </div>
+              )}
+
               {orderError && <p className="text-xs font-bold text-rose-600">{orderError}</p>}
 
               <div className="flex items-center justify-between rounded-xl bg-[#E8F5E9] p-3 text-xs font-extrabold text-[#1B5E20] dark:bg-[#0B120E] dark:text-[#8BC34A]">
@@ -851,7 +912,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
 
               <button
                 type="submit"
-                disabled={orderBusy}
+                disabled={orderBusy || !hasVerifiedGps}
                 className="w-full rounded-[12px] bg-[#1B5E20] py-3 text-[15px] sm:text-base font-semibold text-white dark:bg-[#8BC34A] dark:text-[#0B120E] min-h-[48px] leading-[1.2]"
               >
                 {orderBusy ? t.savingLabel : t.confirmMedOrder}
@@ -1132,18 +1193,18 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
                   type="number"
                   step="any"
                   required
+                  readOnly
                   value={newShopLat}
-                  onChange={(e) => setNewShopLat(e.target.value)}
-                  placeholder="GPS Lat"
+                  placeholder="GPS Lat (Auto)"
                   className="rounded-xl border border-gray-200 bg-[#F5F7F5] px-2.5 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
                 />
                 <input
                   type="number"
                   step="any"
                   required
+                  readOnly
                   value={newShopLng}
-                  onChange={(e) => setNewShopLng(e.target.value)}
-                  placeholder="GPS Lng"
+                  placeholder="GPS Lng (Auto)"
                   className="rounded-xl border border-gray-200 bg-[#F5F7F5] px-2.5 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
                 />
                 <button
@@ -1160,7 +1221,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
 
               <button
                 type="submit"
-                disabled={regBusy}
+                disabled={regBusy || !regGpsCaptured}
                 className="w-full rounded-[12px] bg-[#1B5E20] py-3 text-[15px] sm:text-base font-semibold text-white dark:bg-[#8BC34A] dark:text-[#0B120E] min-h-[48px] leading-[1.2]"
               >
                 {regBusy ? t.savingLabel : t.submitShopBtn}

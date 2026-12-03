@@ -37,6 +37,16 @@ interface SellerWalletSummary {
   onlineEarnings: number;
   codOrderSales: number;
   totalWithdrawn: number;
+  penaltyDeductions?: number;
+  sellerRejectionCount?: number;
+  penalties?: Array<{
+    id: string;
+    order_id: string | null;
+    amount: number;
+    reason: string | null;
+    status: string;
+    created_at: string;
+  }>;
   bankConfigured: boolean;
   bankSummary: SellerBankSummary | null;
   hasShopProfile: boolean;
@@ -199,6 +209,12 @@ export default function SellerWalletPanel() {
             <p className="font-extrabold">₹{summary?.codOrderSales ?? 0}</p>
           </div>
         </div>
+        {(summary?.penaltyDeductions ?? 0) > 0 && (
+          <div className="mt-2.5 flex items-center justify-between rounded-xl bg-rose-950/60 px-3 py-1.5 text-xs font-bold text-rose-200">
+            <span>Rejection Penalties Deducted ({summary?.sellerRejectionCount || summary?.penalties?.length || 0})</span>
+            <span>- ₹{summary?.penaltyDeductions}</span>
+          </div>
+        )}
       </div>
 
       {/* Withdraw Your Earnings / Missing Bank Check */}

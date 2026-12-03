@@ -33,6 +33,8 @@ import {
 } from "lucide-react";
 import { useKisan } from "@/context/KisanContext";
 import { compressImageFile } from "@/lib/compressImage";
+import { getDeviceFingerprintId } from "@/lib/deviceFingerprint";
+import PolicyTermsModal from "./PolicyTermsModal";
 import {
   getCategoryLabel,
   inferProductCategory,
@@ -163,6 +165,10 @@ interface OwnedShop {
   taluka?: string;
   district?: string;
   license_no?: string;
+  gst_number?: string;
+  allow_self_delivery?: boolean;
+  seller_rejection_count?: number;
+  accepted_merchant_terms?: boolean;
   lat: number;
   lng: number;
   verified: boolean;
@@ -232,10 +238,14 @@ export default function SellerHubPanel({
     taluka: "",
     district: "",
     license_no: "",
+    gst_number: "",
+    allow_self_delivery: false,
+    accepted_merchant_terms: false,
     lat: "",
     lng: "",
     photos: [] as string[],
   });
+  const [showSellerPolicyModal, setShowSellerPolicyModal] = useState(false);
 
   // Edit Provider modal state
   const [editingProv, setEditingProv] = useState<OwnedProvider | null>(null);
@@ -468,22 +478,72 @@ export default function SellerHubPanel({
     setSellerCancelErr(null);
   };
 
+  const switchOrderToSelfDelivery = async (orderId: string) => {
+    if (!accessToken) return;
+    setBusyId(orderId);
+    setStatusError(null);
+    try {
+      const res = await fetch("/api/orders", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({
+          id: orderId,
+          delivery_mode: "SELLER_SELF_DELIVERY",
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setStatusError(json?.error || "Failed to enable Shop Self-Delivery");
+        return;
+      }
+      await loadSellerData();
+      void triggerNotificationSync();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleConfirmSellerCancel = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!cancelOrderTarget) return;
     const isOther = sellerCancelChoice === sellerCancelReasons[sellerCancelReasons.length - 1];
+    const isOutOfStock = sellerCancelChoice === sellerCancelReasons[0];
     const reason = (isOther ? sellerCancelCustom : sellerCancelChoice).trim();
     if (reason.length < 3) {
       setSellerCancelErr(t.reasonValidationErr);
       return;
     }
-    const ok = await updateOrderStatus(
-      cancelOrderTarget.id,
-      cancelOrderTarget.nextStatus,
-      reason
-    );
-    if (ok) {
+    if (!accessToken) return;
+    setBusyId(cancelOrderTarget.id);
+    setStatusError(null);
+    try {
+      const res = await fetch("/api/orders", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({
+          id: cancelOrderTarget.id,
+          status: cancelOrderTarget.nextStatus,
+          cancel_reason: reason,
+          cancel_reason_code: isOutOfStock ? "OUT_OF_STOCK" : "OTHER",
+          cancelled_by: "seller",
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setSellerCancelErr(json?.error || "Failed to cancel order");
+        return;
+      }
       setCancelOrderTarget(null);
+      await loadSellerData();
+      void triggerNotificationSync();
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -747,6 +807,9 @@ export default function SellerHubPanel({
       taluka: shop.taluka || "",
       district: shop.district || "",
       license_no: shop.license_no || "",
+      gst_number: shop.gst_number || "",
+      allow_self_delivery: Boolean(shop.allow_self_delivery),
+      accepted_merchant_terms: Boolean(shop.accepted_merchant_terms),
       lat: shop.lat ? String(shop.lat) : "",
       lng: shop.lng ? String(shop.lng) : "",
       photos: Array.isArray(shop.photos) ? shop.photos : [],
@@ -760,10 +823,12 @@ export default function SellerHubPanel({
     setEditBusy(true);
     setEditErr(null);
     try {
+      const deviceId = getDeviceFingerprintId();
       const res = await fetch("/api/shops", {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
+          "x-device-id": deviceId,
           Authorization: `Bearer ${accessToken}`,
         },
         body: JSON.stringify({
@@ -778,6 +843,10 @@ export default function SellerHubPanel({
           taluka: shopForm.taluka,
           district: shopForm.district,
           license_no: shopForm.license_no,
+          gst_number: shopForm.gst_number.trim().toUpperCase(),
+          allow_self_delivery: shopForm.allow_self_delivery,
+          accepted_merchant_terms: shopForm.accepted_merchant_terms,
+          device_fingerprint_id: deviceId,
           lat: Number(shopForm.lat),
           lng: Number(shopForm.lng),
           photos: shopForm.photos,
@@ -1286,6 +1355,17 @@ export default function SellerHubPanel({
                       )}
                       {!isCancelledOrRejected && !isDelivered && ord.status === "accepted" && (
                         <>
+                          {ord.order_status === "placed" && (
+                            <button
+                              type="button"
+                              disabled={busyId === ord.id}
+                              onClick={() => updateOrderStatus(ord.id, "accepted")}
+                              className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-xs leading-[1.4] font-extrabold text-white disabled:opacity-50"
+                            >
+                              <CheckCircle2 className="h-3 w-3" />
+                              {t.acceptBtn}
+                            </button>
+                          )}
                           {ord.order_status !== "packed" &&
                             ord.delivery_status !== "picked_up" &&
                             ord.delivery_status !== "out_for_delivery" && (
@@ -1319,7 +1399,43 @@ export default function SellerHubPanel({
                       {!isCancelledOrRejected &&
                         !isDelivered &&
                         ord.status === "accepted" &&
-                        (!ord.delivery_partner_id || ord.delivery_mode === "pickup") && (
+                        ord.delivery_mode === "delivery" &&
+                        !ord.delivery_partner_id &&
+                        ord.delivery_status !== "picked_up" &&
+                        ord.delivery_status !== "out_for_delivery" && (
+                          <button
+                            type="button"
+                            disabled={busyId === ord.id}
+                            onClick={() => void switchOrderToSelfDelivery(ord.id)}
+                            className="inline-flex items-center gap-1 rounded-xl border border-sky-400 bg-sky-50 px-2.5 py-1.5 text-xs leading-[1.4] font-extrabold text-sky-800 disabled:opacity-50 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200"
+                          >
+                            <Truck className="h-3 w-3" />
+                            Self-Delivery (₹0 Rider)
+                          </button>
+                        )}
+                      {ord.delivery_mode === "SELLER_SELF_DELIVERY" && !isDelivered && !isCancelledOrRejected && (
+                        <>
+                          <span className="rounded-xl bg-sky-100 px-2.5 py-1.5 text-xs font-extrabold text-sky-900 dark:bg-sky-950/50 dark:text-sky-200">
+                            Shop Self-Delivery Active
+                          </span>
+                          {ord.delivery_status !== "out_for_delivery" && (
+                            <button
+                              type="button"
+                              disabled={busyId === ord.id}
+                              onClick={() => updateOrderStatus(ord.id, "out_for_delivery")}
+                              className="rounded-xl bg-sky-600 px-2.5 py-1.5 text-xs font-extrabold text-white disabled:opacity-50"
+                            >
+                              Dispatch Self-Delivery
+                            </button>
+                          )}
+                        </>
+                      )}
+                      {!isCancelledOrRejected &&
+                        !isDelivered &&
+                        ord.status === "accepted" &&
+                        (!ord.delivery_partner_id ||
+                          ord.delivery_mode === "pickup" ||
+                          ord.delivery_mode === "SELLER_SELF_DELIVERY") && (
                           <button
                             type="button"
                             disabled={busyId === ord.id}
@@ -1884,6 +2000,49 @@ export default function SellerHubPanel({
                   className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
                 />
               </div>
+              <input
+                type="text"
+                maxLength={15}
+                value={shopForm.gst_number}
+                onChange={(e) =>
+                  setShopForm((p) => ({ ...p, gst_number: e.target.value.toUpperCase() }))
+                }
+                placeholder="GSTIN Number (15 chars, Optional if License valid)"
+                className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold uppercase dark:border-[#26382E] dark:bg-[#0B120E]"
+              />
+              <label className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-[#DCE8D8] bg-[#F8FCF6] px-3 py-2 font-bold dark:border-[#26382E] dark:bg-[#0B120E]">
+                <span>Allow Self-Delivery (Use Own Staff • ₹0 Rider Payout)</span>
+                <input
+                  type="checkbox"
+                  checked={shopForm.allow_self_delivery}
+                  onChange={(e) =>
+                    setShopForm((p) => ({ ...p, allow_self_delivery: e.target.checked }))
+                  }
+                  className="h-4 w-4 accent-[#1B5E20]"
+                />
+              </label>
+              <div className="rounded-xl border border-[#CBE0C4] bg-[#F8FCF6] px-3 py-2 dark:border-[#26382E] dark:bg-[#0B120E]">
+                <label className="flex cursor-pointer items-start gap-2 font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={shopForm.accepted_merchant_terms}
+                    onChange={(e) =>
+                      setShopForm((p) => ({ ...p, accepted_merchant_terms: e.target.checked }))
+                    }
+                    className="mt-0.5 h-4 w-4 accent-[#1B5E20]"
+                  />
+                  <span>
+                    I accept{" "}
+                    <button
+                      type="button"
+                      onClick={() => setShowSellerPolicyModal(true)}
+                      className="font-extrabold text-[#1B5E20] underline dark:text-[#8BC34A]"
+                    >
+                      Merchant Anti-Poaching &amp; Price Parity Policy (EN / मराठी)
+                    </button>
+                  </span>
+                </label>
+              </div>
               <div className="grid grid-cols-2 gap-2">
                 <input
                   type="tel"
@@ -2216,6 +2375,9 @@ export default function SellerHubPanel({
             <p className="mt-1 text-xs leading-[1.4] font-semibold text-gray-500 dark:text-gray-300">
               {t.cancelReasonMandatoryHint}
             </p>
+            <div className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] font-bold text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+              ⚠️ Penalty Rule: Rejecting confirmed or prepaid orders without a genuine Out-of-Stock reason incurs a ₹50 deduction in Seller Settlements.
+            </div>
             <div className="mt-3 space-y-2 text-xs">
               {sellerCancelReasons.map((reason) => (
                 <label
@@ -2514,6 +2676,16 @@ export default function SellerHubPanel({
           </form>
         </div>
       )}
+      <PolicyTermsModal
+        open={showSellerPolicyModal}
+        role="seller"
+        requireAcceptButton
+        onClose={() => setShowSellerPolicyModal(false)}
+        onAccept={() => {
+          setShopForm((p) => ({ ...p, accepted_merchant_terms: true }));
+          setShowSellerPolicyModal(false);
+        }}
+      />
     </section>
   );
 }

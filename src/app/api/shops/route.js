@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { haversineKm, isValidCoords, normalizeIndianPhone } from "@/lib/geo";
 import { isBannedPesticide } from "@/lib/pesticideSafety";
+import { isValidGstOrAgroLicense, syncUserSecurityProfile } from "@/lib/antiFraud";
 import {
   loadAllEntityPhotos,
   uploadAndSaveEntityPhotos,
@@ -177,7 +178,7 @@ export async function GET(request) {
   } else {
     const buildQuery = (withExtendedCols) => {
       const shopCols = withExtendedCols
-        ? `id, owner_user_id, shop_type, shop_name, owner_name, phone, whatsapp, address, village, taluka, district, lat, lng, license_no, verified, created_at`
+        ? `id, owner_user_id, shop_type, shop_name, owner_name, phone, whatsapp, address, village, taluka, district, lat, lng, license_no, gst_number, allow_self_delivery, seller_rejection_count, accepted_merchant_terms, verified, created_at`
         : `id, owner_user_id, shop_name, owner_name, phone, whatsapp, address, village, taluka, district, lat, lng, license_no, verified, created_at`;
       const prodCols = withExtendedCols
         ? `id, name, technical_name, type, category, pack_size, banned`
@@ -207,7 +208,7 @@ export async function GET(request) {
       loadAllEntityPhotos(supabase),
     ]);
     let { data, error } = firstAttempt;
-    if (error && /shop_type|category/i.test(error.message || "")) {
+    if (error && /shop_type|category|gst_number|allow_self_delivery|seller_rejection_count|accepted_merchant_terms/i.test(error.message || "")) {
       const fallback = await buildQuery(false);
       data = fallback.data;
       error = fallback.error;
@@ -283,6 +284,10 @@ export async function GET(request) {
           lng: Number(shop.lng),
           distanceKm: dist,
           license_no: shop.license_no,
+          gst_number: shop.gst_number || "",
+          allow_self_delivery: Boolean(shop.allow_self_delivery),
+          seller_rejection_count: Number(shop.seller_rejection_count || 0),
+          accepted_merchant_terms: Boolean(shop.accepted_merchant_terms),
           verified: Boolean(shop.verified),
           isOsmUnverified: false,
           listingNote: shop.verified ? "Verified Shop" : "Pending Admin Verification",
@@ -354,8 +359,16 @@ export async function POST(request) {
     const lat = Number(body?.lat);
     const lng = Number(body?.lng);
     const rawLicense = String(body?.license_no || "").trim();
+    const gst_number = String(body?.gst_number || "").trim().toUpperCase();
+    const allow_self_delivery = Boolean(body?.allow_self_delivery);
+    const accepted_merchant_terms = Boolean(body?.accepted_merchant_terms);
+    const device_fingerprint_id =
+      String(body?.device_fingerprint_id || request.headers.get("x-device-id") || "").trim() ||
+      null;
     const license_no =
-      rawLicense || (shop_type === "nursery" ? `NURSERY-${Date.now().toString(36).toUpperCase().slice(-5)}` : "");
+      rawLicense ||
+      gst_number ||
+      (shop_type === "nursery" ? `NURSERY-${Date.now().toString(36).toUpperCase().slice(-5)}` : "");
 
     if (!shop_name || !owner_name || !phone || !village || !license_no) {
       return NextResponse.json(
@@ -363,8 +376,30 @@ export async function POST(request) {
           error:
             shop_type === "nursery"
               ? "shop_name, owner_name, valid 10-digit phone, and village are required."
-              : "shop_name, owner_name, valid 10-digit phone, village, and license_no are required.",
+              : "shop_name, owner_name, valid 10-digit phone, village, and GST / Krushi Kendra license_no are required.",
           code: "VALIDATION_ERROR",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (!isValidGstOrAgroLicense(gst_number || license_no, shop_type)) {
+      return NextResponse.json(
+        {
+          error:
+            "Enter a valid 15-character GSTIN (e.g. 27ABCDE1234F1Z5) or Krushi Kendra License No (6-25 alphanumeric chars).",
+          code: "INVALID_GST_OR_LICENSE",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (!accepted_merchant_terms) {
+      return NextResponse.json(
+        {
+          error:
+            "You must accept the Merchant Anti-Poaching, Price Parity & Rejection Penalty Terms & Conditions.",
+          code: "MERCHANT_TERMS_REQUIRED",
         },
         { status: 400 }
       );
@@ -400,6 +435,7 @@ export async function POST(request) {
       }
     }
 
+    const nowIso = new Date().toISOString();
     const insertShopPayload = {
       owner_user_id: user?.id || null,
       shop_type,
@@ -414,6 +450,11 @@ export async function POST(request) {
       lat,
       lng,
       license_no,
+      gst_number: gst_number || null,
+      allow_self_delivery,
+      accepted_merchant_terms: true,
+      accepted_merchant_terms_at: nowIso,
+      device_fingerprint_id,
       verified: false,
     };
 
@@ -423,8 +464,21 @@ export async function POST(request) {
       .select()
       .single();
 
-    if (error && /shop_type/i.test(error.message || "")) {
-      const { shop_type: _ignored, ...fallbackPayload } = insertShopPayload;
+    if (
+      error &&
+      /shop_type|gst_number|allow_self_delivery|accepted_merchant_terms|device_fingerprint_id/i.test(
+        error.message || ""
+      )
+    ) {
+      const {
+        shop_type: _s,
+        gst_number: _g,
+        allow_self_delivery: _a,
+        accepted_merchant_terms: _t,
+        accepted_merchant_terms_at: _ta,
+        device_fingerprint_id: _d,
+        ...fallbackPayload
+      } = insertShopPayload;
       const retry = await supabase
         .from("agro_shops")
         .insert(fallbackPayload)
@@ -439,6 +493,16 @@ export async function POST(request) {
         { error: "Failed to register shop", code: "DB_ERROR", details: error.message },
         { status: 500 }
       );
+    }
+
+    if (user?.id) {
+      await syncUserSecurityProfile(supabase, {
+        userId: user.id,
+        phone,
+        email: user.email || null,
+        deviceId: device_fingerprint_id,
+        sellerTermsAccepted: true,
+      });
     }
 
     const savedProducts = [];
@@ -640,6 +704,21 @@ export async function PATCH(request) {
     if (typeof body?.taluka === "string") updates.taluka = body.taluka.trim();
     if (typeof body?.district === "string") updates.district = body.district.trim();
     if (typeof body?.license_no === "string" && body.license_no.trim()) updates.license_no = body.license_no.trim();
+    if (typeof body?.gst_number === "string") updates.gst_number = body.gst_number.trim().toUpperCase() || null;
+    if (typeof body?.allow_self_delivery === "boolean") updates.allow_self_delivery = body.allow_self_delivery;
+    if (body?.accepted_merchant_terms === true) {
+      updates.accepted_merchant_terms = true;
+      updates.accepted_merchant_terms_at = new Date().toISOString();
+    }
+    const deviceFp = String(body?.device_fingerprint_id || request.headers.get("x-device-id") || "").trim();
+    if (deviceFp) updates.device_fingerprint_id = deviceFp;
+    const effectiveType = updates.shop_type || existing.shop_type || "agro_shop";
+    if ((updates.gst_number || updates.license_no) && !isValidGstOrAgroLicense(updates.gst_number || updates.license_no, effectiveType)) {
+      return NextResponse.json(
+        { error: "Invalid GSTIN or Krushi Kendra license number format.", code: "INVALID_GST_OR_LICENSE" },
+        { status: 400 }
+      );
+    }
     if (body?.lat !== undefined && body?.lng !== undefined && isValidCoords(Number(body.lat), Number(body.lng))) {
       updates.lat = Number(body.lat);
       updates.lng = Number(body.lng);
@@ -653,8 +732,21 @@ export async function PATCH(request) {
         .eq("id", id)
         .select()
         .single();
-      if (error && /shop_type/i.test(error.message || "")) {
-        const { shop_type: _ignored, ...fallbackUpdates } = updates;
+      if (
+        error &&
+        /shop_type|gst_number|allow_self_delivery|accepted_merchant_terms|device_fingerprint_id/i.test(
+          error.message || ""
+        )
+      ) {
+        const {
+          shop_type: _s,
+          gst_number: _g,
+          allow_self_delivery: _a,
+          accepted_merchant_terms: _t,
+          accepted_merchant_terms_at: _ta,
+          device_fingerprint_id: _d,
+          ...fallbackUpdates
+        } = updates;
         if (Object.keys(fallbackUpdates).length > 0) {
           const retry = await supabase
             .from("agro_shops")
@@ -676,6 +768,16 @@ export async function PATCH(request) {
         );
       }
       updatedShop = data;
+    }
+
+    if (user?.id) {
+      await syncUserSecurityProfile(supabase, {
+        userId: user.id,
+        phone: updates.phone || existing.phone,
+        email: user.email || null,
+        deviceId: deviceFp || null,
+        sellerTermsAccepted: Boolean(updates.accepted_merchant_terms),
+      });
     }
 
     let savedPhotos;

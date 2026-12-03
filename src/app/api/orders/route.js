@@ -7,7 +7,13 @@ import {
   creditBuyerWalletRefund,
   debitBuyerWalletForOrder,
   getBuyerWalletState,
+  recordSellerSettlementPenalty,
 } from "@/lib/walletStore";
+import {
+  loadPolicyConfig,
+  syncUserSecurityProfile,
+  validateBuyerSellerSeparation,
+} from "@/lib/antiFraud";
 import {
   getAuthUserFromRequest,
   getSupabaseAdminClient,
@@ -109,6 +115,7 @@ function resolveCanonicalOrderStatus(row) {
     return "picked_up";
   }
   if (row.order_status === "packed") return "packed";
+  if (row.order_status === "placed" && !row.delivery_partner_id) return "placed";
   if (row.status === "accepted" || row.order_status === "accepted") return "accepted";
   return row.order_status || "placed";
 }
@@ -367,8 +374,16 @@ export async function POST(request) {
     const mobile = normalizeIndianPhone(body?.mobile);
     const village = String(body?.village || "").trim();
     const shop_id = String(body?.shop_id || "").trim();
-    const delivery_mode = body?.delivery_mode === "pickup" ? "pickup" : "delivery";
+    const delivery_mode =
+      body?.delivery_mode === "pickup"
+        ? "pickup"
+        : body?.delivery_mode === "SELLER_SELF_DELIVERY"
+        ? "SELLER_SELF_DELIVERY"
+        : "delivery";
     const items = Array.isArray(body?.items) ? body.items : [];
+    const buyerDeviceId =
+      String(body?.device_fingerprint_id || request.headers.get("x-device-id") || "").trim() ||
+      null;
 
     if (!farmer_name || !mobile || !village || !shop_id || items.length === 0) {
       return NextResponse.json(
@@ -391,7 +406,7 @@ export async function POST(request) {
 
     const { data: shop, error: shopErr } = await supabase
       .from("agro_shops")
-      .select("id, shop_name, lat, lng")
+      .select("id, shop_name, owner_user_id, lat, lng, allow_self_delivery")
       .eq("id", shop_id)
       .single();
 
@@ -400,6 +415,34 @@ export async function POST(request) {
         { error: "Selected Krushi Seva Kendra not found in database.", code: "NOT_FOUND" },
         { status: 404 }
       );
+    }
+
+    // Critical Anti-Fraud: Block Buyer ordering from own shop or linked accounts/devices
+    const sepCheck = await validateBuyerSellerSeparation(supabase, {
+      buyerUserId: user?.id || null,
+      buyerPhone: mobile,
+      buyerEmail: user?.email || body?.buyer_email || null,
+      buyerDeviceId,
+      shopId: shop_id,
+    });
+    if (!sepCheck.allowed) {
+      return NextResponse.json(
+        {
+          error: sepCheck.reason,
+          code: "ANTI_FRAUD_SELF_ORDER_BLOCKED",
+          matchedIdentifiers: sepCheck.matchedIdentifiers,
+        },
+        { status: 403 }
+      );
+    }
+
+    if (user?.id) {
+      await syncUserSecurityProfile(supabase, {
+        userId: user.id,
+        phone: mobile,
+        email: user.email || null,
+        deviceId: buyerDeviceId,
+      });
     }
 
     const itemsSubtotal = items.reduce((sum, it) => {
@@ -420,11 +463,12 @@ export async function POST(request) {
     const clientDistKm = typeof body?.distance_km === "number" && Number.isFinite(body.distance_km) ? body.distance_km : null;
     const computedDistKm = calcDistanceKm(shop.lat, shop.lng, buyerLat, buyerLng) ?? clientDistKm ?? 1;
     const isDelivery = delivery_mode === "delivery";
+    const billingMode = delivery_mode === "delivery" ? "delivery" : "pickup";
     const platformConfig = await loadPlatformConfig(supabase);
     const billing = computeOrderBilling({
       itemTotal: itemsSubtotal,
       distanceKm: computedDistKm,
-      deliveryMode: delivery_mode,
+      deliveryMode: billingMode,
       config: platformConfig,
     });
     const delivery_fee = billing.delivery_fee;
@@ -485,11 +529,14 @@ export async function POST(request) {
       commission_percentage: billing.commission_percentage,
       commission_amount: billing.commission_amount,
       seller_payout: billing.seller_net_payout,
-      order_status: "accepted",
-      status_timestamps: { placed: nowIso, accepted: nowIso },
+      order_status: "placed",
+      status_timestamps: { placed: nowIso },
       total_amount,
       delivery_mode,
       status: "accepted",
+      buyer_device_id: buyerDeviceId,
+      seller_device_id: sepCheck.sellerDeviceId,
+      rider_delivery_payout: isDelivery ? partnerEarning : 0,
       payment_method: paymentMethod,
       payment_collected: paymentCollected,
       ...(paymentCollected ? { payment_collected_at: nowIso, payment_reference: paymentReference } : {}),
@@ -505,7 +552,15 @@ export async function POST(request) {
             buyer_lng: buyerLng,
             distance_km: computedDistKm,
           }
-        : { delivery_fee: 0, partner_earning: 0, company_fee: 0 }),
+        : {
+            delivery_status:
+              delivery_mode === "SELLER_SELF_DELIVERY" ? "seller_self_delivery" : null,
+            delivery_fee: 0,
+            partner_earning: 0,
+            company_fee: 0,
+            buyer_lat: buyerLat,
+            buyer_lng: buyerLng,
+          }),
     };
 
     let { data, error } = await supabase
@@ -632,29 +687,18 @@ export async function PATCH(request) {
     const id = String(body?.id || "").trim();
     const status = String(body?.status || "").trim();
     const orderStatusInput = String(body?.order_status || "").trim();
-    const canonicalStatus = orderStatusInput || status;
-    if (
-      !id ||
-      ![
-        "placed",
-        "accepted",
-        "packed",
-        "picked_up",
-        "out_for_delivery",
-        "rejected",
-        "delivered",
-        "cancelled",
-      ].includes(canonicalStatus)
-    ) {
+    const requestedDeliveryMode = String(body?.delivery_mode || "").trim();
+
+    if (!id) {
       return NextResponse.json(
-        { error: "Valid order id and status required.", code: "VALIDATION_ERROR" },
+        { error: "Valid order id is required.", code: "VALIDATION_ERROR" },
         { status: 400 }
       );
     }
 
     const { data: existing } = await supabase
       .from("orders")
-      .select("*, agro_shops(owner_user_id)")
+      .select("*, agro_shops(owner_user_id, seller_rejection_count, allow_self_delivery)")
       .eq("id", id)
       .single();
 
@@ -672,8 +716,112 @@ export async function PATCH(request) {
     }
 
     const isSellerActor = Boolean(user && ownerId && user.id === ownerId);
+
+    // Merchant Self-Delivery Option (bypass rider pool, rider payout = 0)
+    if (requestedDeliveryMode === "SELLER_SELF_DELIVERY" && !status && !orderStatusInput) {
+      if (!isSellerActor) {
+        return NextResponse.json(
+          { error: "Only the Shop Seller can switch an order to Self-Delivery.", code: "FORBIDDEN" },
+          { status: 403 }
+        );
+      }
+      if (
+        existing.delivery_status === "picked_up" ||
+        existing.delivery_status === "out_for_delivery" ||
+        existing.status === "delivered"
+      ) {
+        return NextResponse.json(
+          { error: "Cannot switch to self-delivery after rider pickup.", code: "INVALID_STATE" },
+          { status: 409 }
+        );
+      }
+
+      const selfNow = new Date().toISOString();
+      const prevTs =
+        existing.status_timestamps && typeof existing.status_timestamps === "object"
+          ? existing.status_timestamps
+          : {};
+      const selfPatch = {
+        delivery_mode: "SELLER_SELF_DELIVERY",
+        delivery_partner_id: null,
+        offered_partner_id: null,
+        delivery_status: "seller_self_delivery",
+        partner_earning: 0,
+        partner_total_payout: 0,
+        rider_delivery_payout: 0,
+        company_fee: 0,
+        status: "accepted",
+        order_status: "accepted",
+        status_timestamps: { ...prevTs, accepted: prevTs.accepted || selfNow },
+        updated_at: selfNow,
+      };
+      let { data: sdRow, error: sdErr } = await supabase
+        .from("orders")
+        .update(selfPatch)
+        .eq("id", id)
+        .select("*, agro_shops(id, shop_name, phone, village, lat, lng)")
+        .single();
+      if (sdErr) {
+        const { rider_delivery_payout: _r, partner_total_payout: _p, ...fallbackSelf } = selfPatch;
+        const retry = await supabase
+          .from("orders")
+          .update(fallbackSelf)
+          .eq("id", id)
+          .select("*, agro_shops(id, shop_name, phone, village, lat, lng)")
+          .single();
+        sdRow = retry.data;
+        sdErr = retry.error;
+      }
+      if (sdErr) {
+        return NextResponse.json(
+          { error: sdErr.message || "Failed to switch to self-delivery" },
+          { status: 500 }
+        );
+      }
+      // Best-effort enable shop self-delivery setting
+      try {
+        await supabase
+          .from("agro_shops")
+          .update({ allow_self_delivery: true })
+          .eq("id", existing.shop_id);
+      } catch {}
+
+      try {
+        await supabase.from("order_tracking_events").insert({
+          order_id: id,
+          status: "seller_self_delivery",
+          note: "Merchant switched order to Shop Self-Delivery (₹0 rider payout)",
+        });
+      } catch {}
+
+      const [enrichedSelf] = await attachDeliveryPartners(supabase, [sdRow]);
+      return NextResponse.json({ ok: true, order: enrichedSelf || sdRow });
+    }
+
+    const canonicalStatus = orderStatusInput || status;
+    if (
+      ![
+        "placed",
+        "accepted",
+        "packed",
+        "picked_up",
+        "out_for_delivery",
+        "rejected",
+        "delivered",
+        "cancelled",
+      ].includes(canonicalStatus)
+    ) {
+      return NextResponse.json(
+        { error: "Valid order id and status required.", code: "VALIDATION_ERROR" },
+        { status: 400 }
+      );
+    }
+
+    const policyConfig = await loadPolicyConfig(supabase);
     const cancelledBy = isSellerActor ? "seller" : "buyer";
     const cancelReason = String(body?.cancel_reason || "").trim();
+    const cancelReasonCode = String(body?.cancel_reason_code || "").trim().toUpperCase();
+    let buyerCancellationFee = 0;
 
     if (canonicalStatus === "cancelled" || canonicalStatus === "rejected") {
       if (!cancelReason || cancelReason.length < 3) {
@@ -691,6 +839,22 @@ export async function PATCH(request) {
           { status: 409 }
         );
       }
+      if (
+        !isSellerActor &&
+        (existing.delivery_status === "picked_up" ||
+          existing.delivery_status === "out_for_delivery" ||
+          existing.order_status === "picked_up" ||
+          existing.order_status === "out_for_delivery")
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "Free and paid order cancellation is disabled once the order has been dispatched.",
+            code: "DISPATCHED_CANCEL_LOCKED",
+          },
+          { status: 409 }
+        );
+      }
       if (existing.delivery_status === "out_for_delivery") {
         return NextResponse.json(
           {
@@ -699,6 +863,18 @@ export async function PATCH(request) {
           },
           { status: 409 }
         );
+      }
+
+      // Buyer cancellation lock fee once shop accepts / packs / rider assigns
+      if (!isSellerActor) {
+        const canonicalExisting = resolveCanonicalOrderStatus(existing);
+        if (
+          canonicalExisting === "accepted" ||
+          canonicalExisting === "packed" ||
+          Boolean(existing.delivery_partner_id)
+        ) {
+          buyerCancellationFee = policyConfig.buyer_cancellation_fee;
+        }
       }
     }
 
@@ -730,15 +906,18 @@ export async function PATCH(request) {
     } else if (canonicalStatus === "picked_up" && existing.delivery_mode === "delivery") {
       updatePatch.delivery_status = "picked_up";
       updatePatch.picked_up_at = existing.picked_up_at || nowIso;
-    } else if (canonicalStatus === "out_for_delivery" && existing.delivery_mode === "delivery") {
+    } else if (canonicalStatus === "out_for_delivery" && (existing.delivery_mode === "delivery" || existing.delivery_mode === "SELLER_SELF_DELIVERY")) {
       updatePatch.delivery_status = "out_for_delivery";
-    } else if (canonicalStatus === "delivered" && existing.delivery_mode === "delivery") {
+    } else if (canonicalStatus === "delivered" && (existing.delivery_mode === "delivery" || existing.delivery_mode === "SELLER_SELF_DELIVERY")) {
       updatePatch.delivery_status = "delivered";
       updatePatch.delivered_at = existing.delivered_at || nowIso;
     } else if (canonicalStatus === "cancelled" || canonicalStatus === "rejected") {
       updatePatch.cancel_reason = cancelReason;
       updatePatch.cancelled_by = cancelledBy;
       updatePatch.cancelled_at = nowIso;
+      if (buyerCancellationFee > 0) {
+        updatePatch.cancellation_fee = buyerCancellationFee;
+      }
       memCancelMap.set(id, { reason: cancelReason, by: cancelledBy });
     }
 
@@ -791,6 +970,41 @@ export async function PATCH(request) {
       });
     } catch {}
 
+    // Seller Rejection Penalty for confirmed/paid orders without valid out-of-stock reason
+    let sellerPenaltyApplied = 0;
+    if (
+      isSellerActor &&
+      (canonicalStatus === "cancelled" || canonicalStatus === "rejected")
+    ) {
+      const wasConfirmedOrPaid =
+        Boolean(existing.payment_collected) ||
+        existing.payment_method === "wallet" ||
+        existing.payment_method === "upi_qr" ||
+        existing.order_status === "accepted" ||
+        existing.order_status === "packed" ||
+        existing.status === "accepted";
+      const isOutOfStock =
+        cancelReasonCode === "OUT_OF_STOCK" ||
+        /out of stock|stock nahi|उपलब्ध नाही/i.test(cancelReason);
+      if (wasConfirmedOrPaid && !isOutOfStock && ownerId) {
+        sellerPenaltyApplied = policyConfig.seller_rejection_penalty;
+        await recordSellerSettlementPenalty(supabase, {
+          sellerUserId: ownerId,
+          shopId: existing.shop_id,
+          orderId: existing.id,
+          amount: sellerPenaltyApplied,
+          reason: `Rejected/cancelled order #${existing.order_code || existing.id.slice(0, 6)}: ${cancelReason}`,
+        });
+        try {
+          const nextCount = Number(existing.agro_shops?.seller_rejection_count || 0) + 1;
+          await supabase
+            .from("agro_shops")
+            .update({ seller_rejection_count: nextCount })
+            .eq("id", existing.shop_id);
+        } catch {}
+      }
+    }
+
     let refundCredited = false;
     let refundAmount = 0;
     if (
@@ -800,13 +1014,19 @@ export async function PATCH(request) {
         existing.payment_method === "upi_qr" ||
         existing.payment_method === "wallet")
     ) {
-      refundAmount = Number(existing.total_amount || 0);
+      refundAmount = Math.max(
+        0,
+        Math.round((Number(existing.total_amount || 0) - buyerCancellationFee) * 100) / 100
+      );
       if (refundAmount > 0) {
         const credited = await creditBuyerWalletRefund(supabase, {
           userId: existing.farmer_user_id,
           orderId: existing.id,
           amount: refundAmount,
-          note: `Refund for cancelled order #${existing.order_code || existing.id.slice(0, 6)}`,
+          note:
+            buyerCancellationFee > 0
+              ? `Refund for cancelled order #${existing.order_code || existing.id.slice(0, 6)} (after ₹${buyerCancellationFee} cancellation fee)`
+              : `Refund for cancelled order #${existing.order_code || existing.id.slice(0, 6)}`,
         });
         refundCredited = Boolean(credited);
       }
@@ -819,6 +1039,8 @@ export async function PATCH(request) {
       order: enriched || data,
       refundCreditedToWallet: refundCredited,
       refundAmount,
+      cancellationFeeApplied: buyerCancellationFee,
+      sellerPenaltyApplied,
     });
   } catch (err) {
     return NextResponse.json(

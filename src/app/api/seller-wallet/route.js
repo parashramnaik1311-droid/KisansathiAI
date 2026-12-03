@@ -8,6 +8,7 @@ import {
 } from "@/lib/supabase";
 import {
   getSellerBankDetails,
+  getSellerRejectionPenalties,
   insertSellerWithdrawal,
   listSellerWithdrawals,
   saveSellerBankDetails,
@@ -16,13 +17,26 @@ import {
 export const dynamic = "force-dynamic";
 
 async function computeSellerWalletSummary(supabase, userId) {
-  const { data: shops } = await supabase
+  let shopList = [];
+  const primaryShops = await supabase
     .from("agro_shops")
-    .select("id, shop_name, owner_name, phone, village")
+    .select("id, shop_name, owner_name, phone, village, seller_rejection_count")
     .eq("owner_user_id", userId);
+  if (!primaryShops.error && Array.isArray(primaryShops.data)) {
+    shopList = primaryShops.data;
+  } else {
+    const fallbackShops = await supabase
+      .from("agro_shops")
+      .select("id, shop_name, owner_name, phone, village")
+      .eq("owner_user_id", userId);
+    shopList = Array.isArray(fallbackShops.data) ? fallbackShops.data : [];
+  }
 
-  const shopList = Array.isArray(shops) ? shops : [];
   const shopIds = shopList.map((s) => s.id);
+  const sellerRejectionCount = shopList.reduce(
+    (sum, s) => sum + Number(s.seller_rejection_count || 0),
+    0
+  );
 
   let orders = [];
   if (shopIds.length > 0) {
@@ -82,9 +96,10 @@ async function computeSellerWalletSummary(supabase, userId) {
   onlineEarnings = Math.round(onlineEarnings * 100) / 100;
   codOrderSales = Math.round(codOrderSales * 100) / 100;
 
-  const [{ bankConfigured, bankSummary }, withdrawals] = await Promise.all([
+  const [{ bankConfigured, bankSummary }, withdrawals, penaltyInfo] = await Promise.all([
     getSellerBankDetails(supabase, userId),
     listSellerWithdrawals(supabase, userId),
+    getSellerRejectionPenalties(supabase, userId),
   ]);
 
   const totalWithdrawn =
@@ -94,9 +109,11 @@ async function computeSellerWalletSummary(supabase, userId) {
         .reduce((sum, w) => sum + Number(w.amount || 0), 0) * 100
     ) / 100;
 
+  const penaltyDeductions = penaltyInfo.totalPenalties;
+
   const availableBalance = Math.max(
     0,
-    Math.round((onlineEarnings - totalWithdrawn) * 100) / 100
+    Math.round((onlineEarnings - totalWithdrawn - penaltyDeductions) * 100) / 100
   );
 
   const hasShopProfile = shopList.some(
@@ -108,6 +125,9 @@ async function computeSellerWalletSummary(supabase, userId) {
     onlineEarnings,
     codOrderSales,
     totalWithdrawn,
+    penaltyDeductions,
+    penalties: penaltyInfo.penalties,
+    sellerRejectionCount,
     bankConfigured,
     bankSummary,
     hasShopProfile,

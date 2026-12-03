@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Camera,
   CheckCircle2,
   KeyRound,
   Loader2,
@@ -16,6 +17,7 @@ import {
   Radio,
   RefreshCw,
   RotateCcw,
+  ShieldAlert,
   ShoppingBag,
   Truck,
   X,
@@ -26,6 +28,7 @@ import LiveOrderTrackingSheet, {
   type TrackableOrderData,
 } from "@/components/LiveOrderTrackingSheet";
 import { useKisan } from "@/context/KisanContext";
+import { compressImageFile } from "@/lib/compressImage";
 
 interface OrderItemRow {
   id?: string;
@@ -45,10 +48,23 @@ interface BuyerOrderRow extends TrackableOrderData {
   cancelled_by?: string | null;
   buyer_lat?: number | null;
   buyer_lng?: number | null;
+  delivery_partner_id?: string | null;
   order_status?: string | null;
   status_timestamps?: Record<string, string> | null;
   item_total?: number | null;
   platform_fee?: number | null;
+  cancellation_fee?: number | null;
+  fraud_flagged?: boolean | null;
+}
+
+interface OrderRefundRow {
+  id: string;
+  order_id: string;
+  reason_code: "DAMAGED_ITEM" | "WRONG_ITEM" | "MISSING_ITEM";
+  proof_photo_url: string;
+  refund_amount: number;
+  status: string;
+  created_at: string;
 }
 
 interface OrderPageEnquiry {
@@ -91,6 +107,7 @@ export default function MyOrdersPage() {
     : [];
   const [orders, setOrders] = useState<BuyerOrderRow[]>([]);
   const [enquiries, setEnquiries] = useState<OrderPageEnquiry[]>([]);
+  const [refundsMap, setRefundsMap] = useState<Record<string, OrderRefundRow>>({});
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<FilterTab>("all");
   const [enqBusyId, setEnqBusyId] = useState<string | null>(null);
@@ -102,6 +119,16 @@ export default function MyOrdersPage() {
   const [customReason, setCustomReason] = useState("");
   const [cancelBusy, setCancelBusy] = useState(false);
   const [cancelErr, setCancelErr] = useState<string | null>(null);
+
+  // Buyer photo-proof return / refund modal state
+  const [refundTarget, setRefundTarget] = useState<BuyerOrderRow | null>(null);
+  const [refundReasonCode, setRefundReasonCode] = useState<
+    "DAMAGED_ITEM" | "WRONG_ITEM" | "MISSING_ITEM"
+  >("DAMAGED_ITEM");
+  const [refundDesc, setRefundDesc] = useState("");
+  const [refundPhoto, setRefundPhoto] = useState("");
+  const [refundBusy, setRefundBusy] = useState(false);
+  const [refundErr, setRefundErr] = useState<string | null>(null);
 
   // Support deep link `/orders?tab=enquiries`
   useEffect(() => {
@@ -158,12 +185,21 @@ export default function MyOrdersPage() {
         const reqs: Promise<Response>[] = [
           fetch(ordersEndpoint, { headers, cache: "no-store" }),
           fetch("/api/enquiries", { headers, cache: "no-store" }),
+          fetch("/api/refunds", { headers, cache: "no-store" }),
         ];
         if (isSeller) {
           reqs.push(fetch("/api/enquiries?scope=seller", { headers, cache: "no-store" }));
         }
         const responses = await Promise.all(reqs);
         const jsons = await Promise.all(responses.map((r) => r.json().catch(() => ({}))));
+
+        if (responses[2]?.ok && Array.isArray(jsons[2]?.refunds)) {
+          const rMap: Record<string, OrderRefundRow> = {};
+          for (const rf of jsons[2].refunds as OrderRefundRow[]) {
+            if (rf.order_id && !rMap[rf.order_id]) rMap[rf.order_id] = rf;
+          }
+          setRefundsMap(rMap);
+        }
 
         if (responses[0]?.ok && Array.isArray(jsons[0]?.orders)) {
           setOrders(jsons[0].orders);
@@ -177,8 +213,8 @@ export default function MyOrdersPage() {
         }
 
         const mergedEnq = new Map<string, OrderPageEnquiry>();
-        if (isSeller && responses[2]?.ok && Array.isArray(jsons[2]?.enquiries)) {
-          for (const e of jsons[2].enquiries as OrderPageEnquiry[]) {
+        if (isSeller && responses[3]?.ok && Array.isArray(jsons[3]?.enquiries)) {
+          for (const e of jsons[3].enquiries as OrderPageEnquiry[]) {
             mergedEnq.set(e.id, { ...e, direction: "incoming" });
           }
         }
@@ -314,6 +350,44 @@ export default function MyOrdersPage() {
     }
   };
 
+  const handleConfirmRefundSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!refundTarget || !accessToken) return;
+    if (!refundPhoto) {
+      setRefundErr("Clear photo proof of the damaged, wrong, or missing item is mandatory.");
+      return;
+    }
+    setRefundBusy(true);
+    setRefundErr(null);
+    try {
+      const res = await fetch("/api/refunds", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({
+          order_id: refundTarget.id,
+          reason_code: refundReasonCode,
+          description: refundDesc.trim(),
+          proof_photo_url: refundPhoto,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json?.error || "Failed to submit refund request");
+      }
+      setRefundTarget(null);
+      setRefundPhoto("");
+      setRefundDesc("");
+      await loadOrdersAndEnquiries(true);
+    } catch (err) {
+      setRefundErr(err instanceof Error ? err.message : "Failed to submit refund request");
+    } finally {
+      setRefundBusy(false);
+    }
+  };
+
   const filteredOrders = orders
     .filter((o) => {
       if (tab === "enquiries") return false;
@@ -418,12 +492,18 @@ export default function MyOrdersPage() {
                   : ord.status === "accepted" || os === "accepted"
                   ? 1
                   : 0;
+              const isDispatched =
+                ds === "picked_up" ||
+                ds === "out_for_delivery" ||
+                os === "picked_up" ||
+                os === "out_for_delivery";
               const canBuyerCancel =
                 !isSellerMode &&
                 !isTerminalFail &&
                 ord.status !== "delivered" &&
-                ds !== "out_for_delivery" &&
-                ds !== "delivered";
+                ds !== "delivered" &&
+                !isDispatched;
+              const existingRefund = refundsMap[ord.id];
               const partnerPhone10 = ord.delivery_partner?.phone
                 ? ord.delivery_partner.phone.replace(/\D/g, "").slice(-10)
                 : "";
@@ -624,7 +704,7 @@ export default function MyOrdersPage() {
                           <XCircle className="h-3.5 w-3.5" />
                           {t.cancelOrderBtn}
                         </button>
-                      ) : !isTerminalFail && ds === "out_for_delivery" ? (
+                      ) : !isTerminalFail && isDispatched ? (
                         <span className="text-xs font-medium leading-[1.4] text-amber-700 dark:text-amber-300">
                           {t.outForDeliveryCancelLocked}
                         </span>
@@ -634,6 +714,30 @@ export default function MyOrdersPage() {
                           {t.stepDelivered}
                         </span>
                       ) : null}
+
+                      {!isSellerMode && !isTerminalFail && stepIdx === 5 && (
+                        existingRefund ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
+                            <ShieldAlert className="h-3.5 w-3.5" />
+                            Refund ({existingRefund.reason_code.replace("_", " ")}): {existingRefund.status}
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRefundTarget(ord);
+                              setRefundReasonCode("DAMAGED_ITEM");
+                              setRefundDesc("");
+                              setRefundPhoto("");
+                              setRefundErr(null);
+                            }}
+                            className="inline-flex min-h-[40px] items-center gap-1 rounded-[12px] border border-amber-400 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
+                          >
+                            <Camera className="h-3.5 w-3.5" />
+                            <span>Return / Refund</span>
+                          </button>
+                        )
+                      )}
 
                       {!isSellerMode &&
                         Boolean(ord.shop_id || ord.agro_shops?.id) &&
@@ -833,6 +937,14 @@ export default function MyOrdersPage() {
             </div>
             <p className="mt-1 text-xs font-normal leading-[1.4] text-gray-500">{t.cancelReasonMandatoryHint}</p>
 
+            {(cancelTarget.order_status === "accepted" ||
+              cancelTarget.order_status === "packed" ||
+              Boolean(cancelTarget.delivery_partner_id)) && (
+              <div className="mt-2.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                ⚠️ Cancellation Lock Fee: Seller has already accepted/packed this order. A ₹30 cancellation fee will apply and be deducted from wallet refund.
+              </div>
+            )}
+
             <div className="mt-3 space-y-2">
               {buyerCancelReasons.map((r) => (
                 <label
@@ -877,6 +989,115 @@ export default function MyOrdersPage() {
               className="ios-btn-primary mt-4 w-full bg-rose-600 px-4 text-white shadow disabled:opacity-60"
             >
               {cancelBusy ? t.cancellingLabel : t.confirmCancelBtn}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Buyer Photo-Proof Return / Refund Request Modal */}
+      {refundTarget && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center">
+          <form
+            onSubmit={handleConfirmRefundSubmit}
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-white p-5 text-[#142815] shadow-2xl dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] sm:rounded-[28px]"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="ios-card-title">Return / Refund Request ({refundTarget.order_code})</h3>
+              <button
+                type="button"
+                onClick={() => setRefundTarget(null)}
+                className="rounded-full bg-gray-100 p-1.5 text-gray-600 dark:bg-[#0B120E]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="mt-1 text-xs font-medium text-gray-500 dark:text-gray-400">
+              Refunds are strictly restricted to Damaged Item, Wrong Item, or Missing Item with mandatory photo proof.
+            </p>
+
+            <div className="mt-3 space-y-2 text-xs">
+              {(
+                [
+                  { id: "DAMAGED_ITEM", label: "DAMAGED_ITEM — Broken / Leaking / Expired product" },
+                  { id: "WRONG_ITEM", label: "WRONG_ITEM — Received different product/brand" },
+                  { id: "MISSING_ITEM", label: "MISSING_ITEM — Item missing from delivered parcel" },
+                ] as const
+              ).map((opt) => (
+                <label
+                  key={opt.id}
+                  className={`flex cursor-pointer items-center gap-2 rounded-xl border p-3 font-bold ${
+                    refundReasonCode === opt.id
+                      ? "border-[#1B5E20] bg-[#E8F5E9] text-[#1B5E20] dark:border-[#8BC34A] dark:bg-[#0B120E] dark:text-[#8BC34A]"
+                      : "border-[#DCE8D8] bg-[#F8FCF6] dark:border-[#26382E] dark:bg-[#0B120E]"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="refund_reason_code"
+                    checked={refundReasonCode === opt.id}
+                    onChange={() => setRefundReasonCode(opt.id)}
+                  />
+                  <span>{opt.label}</span>
+                </label>
+              ))}
+
+              <textarea
+                rows={2}
+                value={refundDesc}
+                onChange={(e) => setRefundDesc(e.target.value)}
+                placeholder="Describe the issue clearly (optional)"
+                className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-medium dark:border-[#26382E] dark:bg-[#0B120E]"
+              />
+
+              <div className="rounded-xl border border-dashed border-[#8BC34A] bg-[#F8FCF6] p-3 dark:border-[#26382E] dark:bg-[#0B120E]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                    Mandatory Photo Proof *
+                  </span>
+                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#1B5E20] px-3 py-1 text-xs font-bold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
+                    <Camera className="h-3.5 w-3.5" />
+                    <span>{refundPhoto ? "Change Photo" : "Upload Photo"}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!file) return;
+                        try {
+                          const compressed = await compressImageFile(file, 720, 0.78);
+                          setRefundPhoto(compressed);
+                          setRefundErr(null);
+                        } catch {}
+                      }}
+                    />
+                  </label>
+                </div>
+                {refundPhoto && (
+                  <div className="mt-2 flex items-center gap-2">
+                    <img src={refundPhoto} alt="Proof" className="h-16 w-20 rounded-lg object-cover border" />
+                    <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                      Photo attached ✓
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {refundErr && (
+              <p className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
+                {refundErr}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={refundBusy || !refundPhoto}
+              className="ios-btn-primary mt-4 w-full bg-[#1B5E20] px-4 text-white shadow disabled:opacity-50"
+            >
+              {refundBusy ? "Submitting..." : "Submit Photo-Proof Refund Request"}
             </button>
           </form>
         </div>

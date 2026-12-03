@@ -35,9 +35,11 @@ import {
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import CheckoutBillSummaryCard from "@/components/CheckoutBillSummaryCard";
+import PolicyTermsModal from "@/components/PolicyTermsModal";
 import { BOOKING_CATEGORIES } from "@/data/bookings";
 import { useKisan } from "@/context/KisanContext";
 import { compressImageFile } from "@/lib/compressImage";
+import { getDeviceFingerprintId } from "@/lib/deviceFingerprint";
 import {
   computeOrderBilling,
   DEFAULT_PLATFORM_CONFIG,
@@ -88,6 +90,7 @@ interface ShopProductRow {
 
 interface AgroShopRow {
   id: string;
+  owner_user_id?: string | null;
   shop_type?: ShopTypeId;
   shop_name: string;
   owner_name: string;
@@ -323,6 +326,10 @@ export default function BookingsPage() {
   const [shopAddress, setShopAddress] = useState("");
   const [shopTaluka, setShopTaluka] = useState("");
   const [shopLicense, setShopLicense] = useState("");
+  const [shopGstNumber, setShopGstNumber] = useState("");
+  const [shopAllowSelfDelivery, setShopAllowSelfDelivery] = useState(false);
+  const [acceptedMerchantTerms, setAcceptedMerchantTerms] = useState(false);
+  const [showSellerPolicyModal, setShowSellerPolicyModal] = useState(false);
   const [catalog, setCatalog] = useState<CatalogProduct[]>([]);
   const [shopItems, setShopItems] = useState<RegItemRow[]>([emptyShopItemRow()]);
 
@@ -1018,10 +1025,12 @@ export default function BookingsPage() {
     setOrderBusy(true);
     setOrderError(null);
     try {
+      const deviceId = getDeviceFingerprintId();
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "x-device-id": deviceId,
           ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         },
         body: JSON.stringify({
@@ -1036,6 +1045,8 @@ export default function BookingsPage() {
           distance_km: orderShop.distanceKm ?? 1,
           payment_method: paymentMethod,
           payment_collected: paymentCollected,
+          device_fingerprint_id: deviceId,
+          buyer_email: supabaseUser?.email || undefined,
         }),
       });
       const json = await res.json();
@@ -1208,11 +1219,18 @@ export default function BookingsPage() {
         if (preparedProducts.length === 0) {
           throw new Error(isNursery ? t.nurseryMinItemErr : t.agroMinItemErr);
         }
+        if (!acceptedMerchantTerms) {
+          throw new Error(
+            "Please accept the Merchant Anti-Poaching, Price Parity & Rejection Penalty Terms & Conditions."
+          );
+        }
 
+        const deviceId = getDeviceFingerprintId();
         const res = await fetch("/api/shops", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
+            "x-device-id": deviceId,
             ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
           },
           body: JSON.stringify({
@@ -1227,6 +1245,10 @@ export default function BookingsPage() {
             lat: latNum,
             lng: lngNum,
             license_no: shopLicense.trim(),
+            gst_number: shopGstNumber.trim().toUpperCase(),
+            allow_self_delivery: shopAllowSelfDelivery,
+            accepted_merchant_terms: acceptedMerchantTerms,
+            device_fingerprint_id: deviceId,
             products: preparedProducts,
             photos: pPhotos,
           }),
@@ -1282,6 +1304,9 @@ export default function BookingsPage() {
       setShopAddress("");
       setShopTaluka("");
       setShopLicense("");
+      setShopGstNumber("");
+      setShopAllowSelfDelivery(false);
+      setAcceptedMerchantTerms(false);
       setShopItems([emptyShopItemRow()]);
       setSelectedCat("all");
       setListingSuccessBanner(t.listingAddedBanner);
@@ -2567,6 +2592,23 @@ export default function BookingsPage() {
                     }
                     className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-[15px] font-normal leading-[1.45] dark:border-[#26382E] dark:bg-[#0B120E]"
                   />
+                  <input
+                    type="text"
+                    value={shopGstNumber}
+                    onChange={(e) => setShopGstNumber(e.target.value.toUpperCase())}
+                    placeholder="GSTIN Number (15-char, Optional if Krushi License entered)"
+                    maxLength={15}
+                    className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold uppercase dark:border-[#26382E] dark:bg-[#0B120E]"
+                  />
+                  <label className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-[#DCE8D8] bg-[#F8FCF6] px-3 py-2 text-xs font-bold dark:border-[#26382E] dark:bg-[#0B120E]">
+                    <span>Allow Shop Self-Delivery (Own Staff • ₹0 MK Rider Payout)</span>
+                    <input
+                      type="checkbox"
+                      checked={shopAllowSelfDelivery}
+                      onChange={(e) => setShopAllowSelfDelivery(e.target.checked)}
+                      className="h-4 w-4 accent-[#1B5E20]"
+                    />
+                  </label>
                 </>
               )}
 
@@ -2984,17 +3026,54 @@ export default function BookingsPage() {
                 </button>
               </div>
 
+              {(pType === "agro" || pType === "nursery") && (
+                <div className="rounded-xl border border-[#CBE0C4] bg-[#F8FCF6] p-2.5 text-xs dark:border-[#26382E] dark:bg-[#0B120E]">
+                  <label className="flex cursor-pointer items-start gap-2 font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={acceptedMerchantTerms}
+                      onChange={(e) => setAcceptedMerchantTerms(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-[#1B5E20]"
+                    />
+                    <span>
+                      I accept the{" "}
+                      <button
+                        type="button"
+                        onClick={() => setShowSellerPolicyModal(true)}
+                        className="font-extrabold text-[#1B5E20] underline dark:text-[#8BC34A]"
+                      >
+                        Merchant Anti-Poaching, Price Parity &amp; Order Penalty Terms (EN / मराठी)
+                      </button>
+                      .
+                    </span>
+                  </label>
+                </div>
+              )}
+
               {listError && <p className="text-xs font-bold text-rose-600">{listError}</p>}
 
               <button
                 type="submit"
-                disabled={listBusy}
-                className="w-full rounded-[12px] bg-[#1B5E20] py-3 text-[15px] sm:text-base font-semibold text-white dark:bg-[#8BC34A] dark:text-[#0B120E] min-h-[48px] leading-[1.2]"
+                disabled={
+                  listBusy ||
+                  ((pType === "agro" || pType === "nursery") && !acceptedMerchantTerms)
+                }
+                className="w-full rounded-[12px] bg-[#1B5E20] py-3 text-[15px] sm:text-base font-semibold text-white disabled:opacity-50 dark:bg-[#8BC34A] dark:text-[#0B120E] min-h-[48px] leading-[1.2]"
               >
                 {listBusy ? t.savingLabel : t.submitListingBtn}
               </button>
             </div>
           </form>
+          <PolicyTermsModal
+            open={showSellerPolicyModal}
+            role="seller"
+            requireAcceptButton
+            onClose={() => setShowSellerPolicyModal(false)}
+            onAccept={() => {
+              setAcceptedMerchantTerms(true);
+              setShowSellerPolicyModal(false);
+            }}
+          />
         </div>
       )}
 
@@ -3689,7 +3768,17 @@ export default function BookingsPage() {
                         </p>
                       )}
 
-                      {/* Products Subtotal Preview + Place Order Button */}
+                      {/* Products Subtotal Preview + Anti-Fraud Self-Order Check + Place Order Button */}
+                      {Boolean(
+                        supabaseUser?.id &&
+                          orderShop.owner_user_id &&
+                          supabaseUser.id === orderShop.owner_user_id
+                      ) && (
+                        <div className="rounded-2xl border border-rose-300 bg-rose-50 p-3.5 text-xs font-bold text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
+                          ⚠️ Anti-Fraud Guard: You cannot place an order from your own Agro Shop ({orderShop.shop_name}). Same-user buyer &amp; seller orders are blocked.
+                        </div>
+                      )}
+
                       <div className="rounded-2xl border border-[#CBE0C4] bg-white p-4 shadow-sm dark:border-[#26382E] dark:bg-[#16221B]">
                         <div className="mb-3 flex items-center justify-between text-sm font-extrabold">
                           <span>{t.itemsSubtotalLabel}</span>
@@ -3699,8 +3788,15 @@ export default function BookingsPage() {
                         </div>
                         <button
                           type="submit"
-                          disabled={orderBusy}
-                          className="w-full min-h-[48px] rounded-[12px] bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 text-[15px] sm:text-base font-semibold leading-[1.2] text-white shadow-card transition active:scale-[0.99] disabled:opacity-60"
+                          disabled={
+                            orderBusy ||
+                            Boolean(
+                              supabaseUser?.id &&
+                                orderShop.owner_user_id &&
+                                supabaseUser.id === orderShop.owner_user_id
+                            )
+                          }
+                          className="w-full min-h-[48px] rounded-[12px] bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 text-[15px] sm:text-base font-semibold leading-[1.2] text-white shadow-card transition active:scale-[0.99] disabled:opacity-50"
                         >
                           {orderBusy ? t.savingLabel : t.placeOrderBtn}
                         </button>

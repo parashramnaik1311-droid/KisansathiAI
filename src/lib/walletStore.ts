@@ -5,6 +5,7 @@ import {
   maskBankAccountNumber,
   maskBankIfsc,
 } from "./crypto";
+import { hashBankAccountNumber, syncUserSecurityProfile } from "./antiFraud";
 
 export interface BuyerWalletTransaction {
   id: string;
@@ -118,25 +119,40 @@ export async function getBuyerWalletState(
 
   // Reconcile any cancelled/rejected prepaid orders that have not yet been refunded to wallet
   try {
-    const { data: cancelledPrepaid } = await supabase
+    let cancelledPrepaid: Array<Record<string, unknown>> = [];
+    const primaryRes = await supabase
       .from("orders")
-      .select("id, order_code, total_amount, payment_collected, status")
+      .select("id, order_code, total_amount, cancellation_fee, payment_collected, status")
       .eq("farmer_user_id", userId)
       .in("status", ["cancelled", "rejected"])
       .eq("payment_collected", true);
+    if (!primaryRes.error && Array.isArray(primaryRes.data)) {
+      cancelledPrepaid = primaryRes.data;
+    } else {
+      const fallbackRes = await supabase
+        .from("orders")
+        .select("id, order_code, total_amount, payment_collected, status")
+        .eq("farmer_user_id", userId)
+        .in("status", ["cancelled", "rejected"])
+        .eq("payment_collected", true);
+      cancelledPrepaid = Array.isArray(fallbackRes.data) ? fallbackRes.data : [];
+    }
 
     const creditedOrderIds = new Set(
       txs.filter((t) => t.tx_type === "refund_credit" && t.order_id).map((t) => t.order_id)
     );
 
     for (const ord of cancelledPrepaid || []) {
-      const amt = Number(ord.total_amount || 0);
-      if (amt <= 0 || creditedOrderIds.has(ord.id)) continue;
+      const rawAmt = Number(ord.total_amount || 0);
+      const feeAmt = Math.max(0, Number(ord.cancellation_fee || 0));
+      const amt = Math.max(0, Math.round((rawAmt - feeAmt) * 100) / 100);
+      const ordId = String(ord.id || "");
+      if (amt <= 0 || !ordId || creditedOrderIds.has(ordId)) continue;
       const inserted = await creditBuyerWalletRefund(supabase, {
         userId,
-        orderId: ord.id,
+        orderId: ordId,
         amount: amt,
-        note: `Refund for cancelled order #${ord.order_code || ord.id.slice(0, 6)}`,
+        note: `Refund for cancelled order #${String(ord.order_code || ordId.slice(0, 6))}`,
       });
       if (inserted) {
         txs = [inserted, ...txs];
@@ -355,6 +371,18 @@ export async function saveSellerBankDetails(
   } else if (error) {
     throw new Error(error.message);
   }
+
+  // Sync deterministic SHA-256 bank hash for anti-fraud role separation checks
+  const bankHash = hashBankAccountNumber(input.accountNumber);
+  if (bankHash) {
+    await syncUserSecurityProfile(supabase, { userId, bankAccountHash: bankHash });
+    try {
+      await supabase
+        .from("agro_shops")
+        .update({ bank_account_hash: bankHash })
+        .eq("owner_user_id", userId);
+    } catch {}
+  }
 }
 
 export async function listSellerWithdrawals(
@@ -452,4 +480,99 @@ export async function insertSellerWithdrawal(
   }
 
   throw new Error(error?.message || "Failed to record seller withdrawal");
+}
+
+export interface SellerSettlementPenaltyRecord {
+  id: string;
+  order_id: string | null;
+  entry_type: string;
+  amount: number;
+  reason: string | null;
+  status: string;
+  created_at: string;
+}
+
+export async function recordSellerSettlementPenalty(
+  supabase: SupabaseClient,
+  params: {
+    sellerUserId: string;
+    shopId: string;
+    orderId: string;
+    amount: number;
+    reason: string;
+  }
+): Promise<void> {
+  const amt = Math.max(0, Math.round(Number(params.amount || 0) * 100) / 100);
+  if (!params.sellerUserId || amt <= 0) return;
+
+  const nowIso = new Date().toISOString();
+  const payload = {
+    seller_user_id: params.sellerUserId,
+    shop_id: params.shopId,
+    order_id: params.orderId,
+    entry_type: "rejection_penalty",
+    amount: amt,
+    reason: params.reason,
+    status: "applied",
+    created_at: nowIso,
+  };
+
+  const { error } = await supabase.from("seller_settlements").insert(payload);
+  if (error && isMissingTableErr(error)) {
+    const meta = await getAdminAppMeta(supabase, params.sellerUserId);
+    const prev = decodeEncryptedJson<SellerSettlementPenaltyRecord[]>(meta.seller_penalties_enc, []);
+    if (prev.some((p) => p.order_id === params.orderId && p.entry_type === "rejection_penalty")) {
+      return;
+    }
+    const row: SellerSettlementPenaltyRecord = {
+      id: `spen-${Date.now().toString(36)}`,
+      order_id: params.orderId,
+      entry_type: "rejection_penalty",
+      amount: amt,
+      reason: params.reason,
+      status: "applied",
+      created_at: nowIso,
+    };
+    await patchAdminAppMeta(supabase, params.sellerUserId, {
+      seller_penalties_enc: encodeEncryptedJson([row, ...prev].slice(0, 60)),
+    });
+  }
+}
+
+export async function getSellerRejectionPenalties(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<{ totalPenalties: number; penalties: SellerSettlementPenaltyRecord[] }> {
+  const { data, error } = await supabase
+    .from("seller_settlements")
+    .select("id, order_id, entry_type, amount, reason, status, created_at")
+    .eq("seller_user_id", userId)
+    .eq("entry_type", "rejection_penalty")
+    .order("created_at", { ascending: false })
+    .limit(50);
+
+  let rows: SellerSettlementPenaltyRecord[] = [];
+  if (error && isMissingTableErr(error)) {
+    const meta = await getAdminAppMeta(supabase, userId);
+    rows = decodeEncryptedJson<SellerSettlementPenaltyRecord[]>(meta.seller_penalties_enc, []);
+  } else if (!error && Array.isArray(data)) {
+    rows = data.map((r) => ({
+      id: String(r.id),
+      order_id: r.order_id ? String(r.order_id) : null,
+      entry_type: String(r.entry_type || "rejection_penalty"),
+      amount: Number(r.amount || 0),
+      reason: r.reason ? String(r.reason) : null,
+      status: String(r.status || "applied"),
+      created_at: String(r.created_at),
+    }));
+  }
+
+  const totalPenalties =
+    Math.round(
+      rows
+        .filter((p) => p.status !== "waived")
+        .reduce((sum, p) => sum + Number(p.amount || 0), 0) * 100
+    ) / 100;
+
+  return { totalPenalties, penalties: rows };
 }

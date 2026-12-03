@@ -18,7 +18,9 @@ import {
 } from "lucide-react";
 import { useKisan, LocationItem } from "@/context/KisanContext";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
+import { getDeviceFingerprintId } from "@/lib/deviceFingerprint";
 import KisanLogo from "./KisanLogo";
+import PolicyTermsModal from "./PolicyTermsModal";
 import SupabaseAuthBox from "./SupabaseAuthBox";
 
 interface GeoResult {
@@ -66,6 +68,8 @@ export default function AuthOnboardingGate({
   const [geoBusy, setGeoBusy] = useState(false);
   const [formErr, setFormErr] = useState<string | null>(null);
   const [savingForm, setSavingForm] = useState(false);
+  const [acceptedBuyerTerms, setAcceptedBuyerTerms] = useState(false);
+  const [showBuyerTermsModal, setShowBuyerTermsModal] = useState(false);
 
   const isPublicPath = PUBLIC_PATHS.some((p) => pathname.startsWith(p));
 
@@ -324,6 +328,10 @@ export default function AuthOnboardingGate({
         setFormErr(t.onboardingLocationReq);
         return;
       }
+      if (!acceptedBuyerTerms) {
+        setFormErr("Please read and accept the Buyer Terms & Anti-Fraud Policy to continue.");
+        return;
+      }
 
       setSavingForm(true);
       try {
@@ -332,6 +340,25 @@ export default function AuthOnboardingGate({
           phone: digits.slice(-10),
           loc: finalLoc,
         });
+        const sb = getSupabaseBrowserClient();
+        const sess = sb ? await sb.auth.getSession().catch(() => null) : null;
+        const tok = sess?.data?.session?.access_token;
+        if (tok) {
+          const deviceId = getDeviceFingerprintId();
+          await fetch("/api/security-profile", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${tok}`,
+              "x-device-id": deviceId,
+            },
+            body: JSON.stringify({
+              phone: digits.slice(-10),
+              device_fingerprint_id: deviceId,
+              buyer_terms_accepted: true,
+            }),
+          }).catch(() => {});
+        }
       } finally {
         setSavingForm(false);
       }
@@ -487,6 +514,29 @@ export default function AuthOnboardingGate({
               )}
             </div>
 
+            {/* Mandatory Buyer Terms & Anti-Fraud Policy Acceptance */}
+            <div className="rounded-2xl border border-[#DCE8D8] bg-[#F8FCF6] p-3 text-xs dark:border-[#26382E] dark:bg-[#0B120E]">
+              <label className="flex cursor-pointer items-start gap-2.5 font-semibold text-[#142815] dark:text-[#F1F5F2]">
+                <input
+                  type="checkbox"
+                  checked={acceptedBuyerTerms}
+                  onChange={(e) => setAcceptedBuyerTerms(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#1B5E20]"
+                />
+                <span className="leading-[1.45]">
+                  I agree to the{" "}
+                  <button
+                    type="button"
+                    onClick={() => setShowBuyerTermsModal(true)}
+                    className="font-extrabold text-[#1B5E20] underline dark:text-[#8BC34A]"
+                  >
+                    MeKisan OS Buyer Policy, Cancellation Lock &amp; Anti-Fraud Terms (EN / मराठी)
+                  </button>
+                  .
+                </span>
+              </label>
+            </div>
+
             {formErr && (
               <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium leading-[1.4] text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
                 {formErr}
@@ -495,7 +545,7 @@ export default function AuthOnboardingGate({
 
             <button
               type="submit"
-              disabled={savingForm}
+              disabled={savingForm || !acceptedBuyerTerms}
               className="ios-btn-primary w-full bg-gradient-to-r from-[#14532D] via-[#1E6B31] to-[#2E853E] px-4 text-white shadow-card transition hover:brightness-95 disabled:opacity-60"
             >
               {savingForm && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -503,6 +553,17 @@ export default function AuthOnboardingGate({
             </button>
           </form>
         </div>
+
+        <PolicyTermsModal
+          open={showBuyerTermsModal}
+          role="buyer"
+          requireAcceptButton
+          onClose={() => setShowBuyerTermsModal(false)}
+          onAccept={() => {
+            setAcceptedBuyerTerms(true);
+            setShowBuyerTermsModal(false);
+          }}
+        />
       </div>
     );
   }

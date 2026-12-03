@@ -926,7 +926,7 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
                   ? `नई ऑनलाइन बुकिंग • ${bk.farmer_name}`
                   : `New Online Booking • ${bk.farmer_name}`,
               body: `${bk.providers?.name || bk.booking_code} • ${bk.booking_date} • ₹${bk.estimated_amount}`,
-              href: "/seller",
+              href: "/",
               createdAt: bk.updated_at || bk.created_at || new Date().toISOString(),
               read: false,
             });
@@ -958,7 +958,7 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
                 ord.status === "cancelled" && ord.cancel_reason
                   ? `${ord.order_code} • ${reasonLbl}: ${ord.cancel_reason}`
                   : `${ord.agro_shops?.shop_name || ord.order_code} • ₹${ord.total_amount}`,
-              href: "/seller",
+              href: "/",
               createdAt: ord.updated_at || ord.created_at || new Date().toISOString(),
               read: false,
             });
@@ -997,7 +997,7 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
                     ? `डिलीवरी अपडेट • #${ord.order_code}`
                     : `Delivery Update • #${ord.order_code}`),
                 body: `${ord.farmer_name} • ${ord.village} • ₹${ord.total_amount}`,
-                href: "/seller",
+                href: "/",
                 createdAt: ord.updated_at || ord.created_at || new Date().toISOString(),
                 read: false,
               });
@@ -1242,7 +1242,7 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
         await fireBrowserNotification(
           curLang === "mr" ? "MeKisan OS अलर्ट सुरू ✓" : "MeKisan OS Alerts Enabled ✓",
           enabledBody,
-          isSellerRef.current ? "/seller" : "/bookings",
+          isSellerRef.current ? "/" : "/bookings",
           "mekisan-alerts-enabled"
         );
         playAlertTone();
@@ -1250,7 +1250,7 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
           id: `perm-${Date.now()}`,
           title: curLang === "mr" ? "Notifications सुरू ✓" : "Notifications Enabled ✓",
           body: enabledBody,
-          href: isSellerRef.current ? "/seller" : "/bookings",
+          href: isSellerRef.current ? "/" : "/bookings",
         });
         if (accessTokenRef.current) {
           syncLiveEvents(isSellerRef.current, accessTokenRef.current);

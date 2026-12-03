@@ -3943,6 +3943,8 @@ const FULL_UI_LOCALIZATION_2 = {
     itemCategoryTools: "🛠️ शेती अवजारे व साधने",
     techBrandOptionalPlaceholder: "ब्रँड / कंपनी / तपशील (ऐच्छिक)",
     packSizeOptionalPlaceholder: "साईझ / प्रमाण (उदा. 1 नग, 500 g)",
+    sellerEnquiriesSubtitle: "शेतकरी व खरेदीदारांकडून आलेली थेट चौकशी",
+    noEnquiriesYet: "अद्याप कोणतीही चौकशी आलेली नाही.",
   },
   en: {
     sellerNotifBannerPrompt: "Allow notifications to get instant alerts for new enquiries, orders, and bookings.",
@@ -3977,6 +3979,8 @@ const FULL_UI_LOCALIZATION_2 = {
     itemCategoryTools: "🛠️ Farm Tools & Equipment",
     techBrandOptionalPlaceholder: "Brand / Model / Details (Optional)",
     packSizeOptionalPlaceholder: "Size / Unit (e.g. 1 Unit, 500 g)",
+    sellerEnquiriesSubtitle: "Direct buyer & farmer enquiries for your listings",
+    noEnquiriesYet: "No enquiries received yet.",
   },
   hi: {
     sellerNotifBannerPrompt: "नई पूछताछ, ऑर्डर और बुकिंग के तुरंत अलर्ट पाने के लिए नोटिफिकेशन Allow करें।",
@@ -4011,6 +4015,8 @@ const FULL_UI_LOCALIZATION_2 = {
     itemCategoryTools: "🛠️ कृषि औजार व उपकरण",
     techBrandOptionalPlaceholder: "ब्रांड / मॉडल / विवरण (वैकल्पिक)",
     packSizeOptionalPlaceholder: "साइज / यूनिट (उदा. 1 Unit, 500 g)",
+    sellerEnquiriesSubtitle: "किसानों और खरीदारों से प्राप्त सीधी पूछताछ",
+    noEnquiriesYet: "अभी तक कोई पूछताछ नहीं आई है।",
   },
   kn: {
     sellerNotifBannerPrompt: "ಹೊಸ ವಿಚಾರಣೆ, ಆರ್ಡರ್ ಮತ್ತು ಬುಕಿಂಗ್ ಎಚ್ಚರಿಕೆಗಳನ್ನು ಪಡೆಯಲು Notifications Allow ಮಾಡಿ.",
@@ -4045,6 +4051,8 @@ const FULL_UI_LOCALIZATION_2 = {
     itemCategoryTools: "🛠️ ಕೃಷಿ ಉಪಕರಣಗಳು",
     techBrandOptionalPlaceholder: "ಬ್ರ್ಯಾಂಡ್ / ವಿವರ (ಐಚ್ಛಿಕ)",
     packSizeOptionalPlaceholder: "ಅಳತೆ / ಯುನಿಟ್ (ಉದಾ. 1 Unit)",
+    sellerEnquiriesSubtitle: "ಖರೀದಿದಾರರಿಂದ ಬಂದ ನೇರ ವಿಚಾರಣೆಗಳು",
+    noEnquiriesYet: "ಇನ್ನೂ ಯಾವುದೇ ವಿಚಾರಣೆಗಳು ಬಂದಿಲ್ಲ.",
   },
   bn: {
     sellerNotifBannerPrompt: "নতুন অর্ডার, বুকিং ও জিজ্ঞাসার তাৎক্ষণিক অ্যালার্ট পেতে Notifications Allow করুন।",
@@ -4079,6 +4087,8 @@ const FULL_UI_LOCALIZATION_2 = {
     itemCategoryTools: "🛠️ কৃষি সরঞ্জাম ও যন্ত্রপাতি",
     techBrandOptionalPlaceholder: "ব্র্যান্ড / বিবরণ (ঐচ্ছিক)",
     packSizeOptionalPlaceholder: "সাইজ / ইউনিট (যেমন 1 Unit)",
+    sellerEnquiriesSubtitle: "ক্রেতাদের কাছ থেকে আসা সরাসরি জিজ্ঞাসা",
+    noEnquiriesYet: "এখনও কোনো জিজ্ঞাসা আসেনি।",
   },
   te: {
     sellerNotifBannerPrompt: "కొత్త విచారణలు, ఆర్డర్లు మరియు బుకింగ్ అలర్ట్‌ల కోసం Notifications Allow చేయండి.",
@@ -4113,6 +4123,8 @@ const FULL_UI_LOCALIZATION_2 = {
     itemCategoryTools: "🛠️ వ్యవసాయ పనిముట్లు",
     techBrandOptionalPlaceholder: "బ్రాండ్ / వివరాలు (ఐచ్ఛికం)",
     packSizeOptionalPlaceholder: "సైజ్ / యూనిట్ (ఉదా. 1 Unit)",
+    sellerEnquiriesSubtitle: "కొనుగోలుదారుల నుండి వచ్చిన నేరుగా విచారణలు",
+    noEnquiriesYet: "ఇంకా ఎలాంటి విచారణలు రాలేదు.",
   },
   ta: {
     sellerNotifBannerPrompt: "புதிய ஆர்டர்கள், முன்பதிவு மற்றும் விசாரணை எச்சரிக்கைகளுக்கு Notifications Allow செய்யவும்.",
@@ -4147,6 +4159,8 @@ const FULL_UI_LOCALIZATION_2 = {
     itemCategoryTools: "🛠️ விவசாயக் கருவிகள்",
     techBrandOptionalPlaceholder: "பிராண்ட் / விவரம் (விருப்பம்)",
     packSizeOptionalPlaceholder: "அளவு / யூனிட் (எ.கா. 1 Unit)",
+    sellerEnquiriesSubtitle: "வாங்குபவர்களிடமிருந்து வந்த நேரடி விசாரணைகள்",
+    noEnquiriesYet: "இன்னும் எந்த விசாரணையும் வரவில்லை.",
   },
   gu: {
     sellerNotifBannerPrompt: "નવી પૂછપરછ, ઓર્ડર અને બુકિંગના તુરંત એલર્ટ મેળવવા Notifications Allow કરો.",
@@ -4181,6 +4195,8 @@ const FULL_UI_LOCALIZATION_2 = {
     itemCategoryTools: "🛠️ ખેતીના ઓજારો અને સાધનો",
     techBrandOptionalPlaceholder: "બ્રાન્ડ / વિગત (વૈકલ્પિક)",
     packSizeOptionalPlaceholder: "સાઇઝ / યુનિટ (દા.ત. 1 Unit)",
+    sellerEnquiriesSubtitle: "ખરીદદારો તરફથી આવેલી સીધી પૂછપરછ",
+    noEnquiriesYet: "હજુ સુધી કોઈ પૂછપરછ આવી નથી.",
   },
 };
 

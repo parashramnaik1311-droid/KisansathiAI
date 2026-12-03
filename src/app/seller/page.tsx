@@ -23,12 +23,12 @@ export default function SellerHubPage() {
   return (
     <div className="bg-transparent text-[#142815] dark:text-[#F1F5F2]">
       <PageHeader
-        title={t.sellerHubTitle}
-        subtitle={t.sellerHubSubtitle}
-        backHref="/profile"
+        title={t.tabEnquiries}
+        subtitle={t.sellerEnquiriesSubtitle}
+        backHref="/"
       />
       <div className="px-4 pt-4 lg:px-0">
-        <SellerHubPanel />
+        <SellerHubPanel enquiriesOnly />
       </div>
     </div>
   );

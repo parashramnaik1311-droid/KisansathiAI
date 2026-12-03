@@ -15,6 +15,7 @@ import {
   ShoppingBag,
   BellRing,
   X,
+  MessageSquare,
 } from "lucide-react";
 import { useKisan } from "@/context/KisanContext";
 import BottomNav from "./BottomNav";
@@ -73,7 +74,7 @@ export default function MobileShell({ children }: { children: React.ReactNode })
   const DESKTOP_NAV = isSellerMode
     ? [
         { href: "/", label: t.navSellerHub, icon: Store },
-        { href: "/seller", label: t.tabAllIncoming, icon: CalendarCheck },
+        { href: "/seller", label: t.tabEnquiries, icon: MessageSquare },
         { href: "/orders", label: t.myOrdersLabel, icon: ShoppingBag },
         { href: "/bookings", label: t.catBookings, icon: CalendarCheck },
         { href: "/mandi", label: t.catMandi, icon: TrendingUp },

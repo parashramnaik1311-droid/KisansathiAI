@@ -194,16 +194,20 @@ function cleanTenDigits(phone?: string | null) {
 export default function SellerHubPanel({
   compact = false,
   listingsOnly = false,
+  enquiriesOnly = false,
 }: {
   compact?: boolean;
   listingsOnly?: boolean;
+  enquiriesOnly?: boolean;
 }) {
   const { accessToken, supabaseUser, triggerNotificationSync, t, language } = useKisan();
   const sellerCancelReasons: string[] = Array.isArray(t.sellerCancelReasons)
     ? t.sellerCancelReasons
     : [];
 
-  const [tab, setTab] = useState<SellerTab>(listingsOnly ? "listings" : "all");
+  const [tab, setTab] = useState<SellerTab>(
+    listingsOnly ? "listings" : enquiriesOnly ? "enquiries" : "all"
+  );
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [bookings, setBookings] = useState<SellerBooking[]>([]);
@@ -866,10 +870,24 @@ export default function SellerHubPanel({
       .filter((o) => o.status === "accepted" || o.status === "delivered")
       .reduce((s, o) => s + Number(o.total_amount || 0), 0);
 
-  const activeTab = listingsOnly ? "listings" : tab;
-  const visibleBookings = !listingsOnly && (activeTab === "all" || activeTab === "bookings") ? bookings : [];
-  const visibleOrders = !listingsOnly && (activeTab === "all" || activeTab === "orders") ? orders : [];
-  const visibleEnquiries = !listingsOnly && (activeTab === "all" || activeTab === "enquiries") ? enquiries : [];
+  const activeTab: SellerTab = listingsOnly
+    ? "listings"
+    : enquiriesOnly
+    ? "enquiries"
+    : tab;
+  const showKpiSummary = !listingsOnly && !enquiriesOnly && activeTab !== "enquiries";
+  const visibleBookings =
+    !listingsOnly && !enquiriesOnly && (activeTab === "all" || activeTab === "bookings")
+      ? bookings
+      : [];
+  const visibleOrders =
+    !listingsOnly && !enquiriesOnly && (activeTab === "all" || activeTab === "orders")
+      ? orders
+      : [];
+  const visibleEnquiries =
+    !listingsOnly && (enquiriesOnly || activeTab === "all" || activeTab === "enquiries")
+      ? enquiries
+      : [];
 
   return (
     <section className="overflow-hidden rounded-[26px] border border-[#CBE0C4] bg-white shadow-card dark:border-[#26382E] dark:bg-[#14221A]">
@@ -879,20 +897,36 @@ export default function SellerHubPanel({
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center gap-1 rounded-full bg-[#FDD835] px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] uppercase tracking-wider text-[#142815]">
-                <Store className="h-3 w-3" />
-                {listingsOnly ? t.sellerCatalogTitle : t.navSellerHub}
+                {enquiriesOnly ? (
+                  <MessageSquare className="h-3 w-3" />
+                ) : (
+                  <Store className="h-3 w-3" />
+                )}
+                {listingsOnly
+                  ? t.sellerCatalogTitle
+                  : enquiriesOnly
+                  ? t.tabEnquiries
+                  : t.navSellerHub}
               </span>
-              {!listingsOnly && totalPending > 0 && (
+              {!listingsOnly && (enquiriesOnly ? pendingEnquiries > 0 : totalPending > 0) && (
                 <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-medium leading-[1.2] text-white">
-                  {totalPending} New
+                  {enquiriesOnly ? pendingEnquiries : totalPending} New
                 </span>
               )}
             </div>
             <h2 className="mt-1.5 text-base font-extrabold tracking-tight sm:text-lg">
-              {listingsOnly ? t.sellerListingsLabel : t.sellerHubTitle}
+              {listingsOnly
+                ? t.sellerListingsLabel
+                : enquiriesOnly
+                ? t.sellerEnquiriesLabel
+                : t.sellerHubTitle}
             </h2>
             <p className="text-xs leading-[1.4] text-[#E8F5E9]">
-              {listingsOnly ? t.profileManageSub : t.sellerHubSubtitle}
+              {listingsOnly
+                ? t.profileManageSub
+                : enquiriesOnly
+                ? t.sellerEnquiriesSubtitle
+                : t.sellerHubSubtitle}
             </p>
           </div>
 
@@ -925,7 +959,7 @@ export default function SellerHubPanel({
             )}
             {(compact || listingsOnly) && (
               <Link
-                href="/seller"
+                href="/"
                 className="inline-flex items-center gap-0.5 rounded-full bg-[#8BC34A] px-3 py-1.5 text-xs font-semibold leading-[1.35] text-[#0B120E]"
               >
                 {t.openFullSellerHubBtn}
@@ -935,8 +969,8 @@ export default function SellerHubPanel({
           </div>
         </div>
 
-        {/* 4 Flipkart-Seller KPI Scorecards (hidden in Profile edit-only mode) */}
-        {!listingsOnly && (
+        {/* 4 Flipkart-Seller KPI Scorecards (hidden in Enquiries tab, Enquiries-only page & Profile listings mode) */}
+        {showKpiSummary && (
           <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
             <div className="rounded-2xl bg-white/15 p-2.5 backdrop-blur-sm">
               <p className="flex items-center gap-1 text-xs leading-[1.4] font-bold text-[#DCEDC8]">
@@ -974,8 +1008,8 @@ export default function SellerHubPanel({
         )}
       </div>
 
-      {/* Category Filter Tabs (hidden in Profile edit-only mode) */}
-      {!listingsOnly && (
+      {/* Category Filter Tabs (hidden in Enquiries-only or Profile edit-only mode) */}
+      {!listingsOnly && !enquiriesOnly && (
         <div className="no-scrollbar flex gap-1.5 overflow-x-auto border-b border-[#DCE8D8] bg-[#F5F9F3] px-3 py-2.5 dark:border-[#26382E] dark:bg-[#0D1812]">
           {[
             {
@@ -1546,7 +1580,7 @@ export default function SellerHubPanel({
           visibleEnquiries.length === 0 && (
             <div className="rounded-2xl border border-dashed border-[#CBE0C4] bg-[#F8FCF6] p-5 text-center dark:border-[#26382E] dark:bg-[#0D1711]">
               <p className="text-xs font-bold text-gray-600 dark:text-gray-300">
-                {t.noSellerLeadsYet}
+                {activeTab === "enquiries" ? t.noEnquiriesYet : t.noSellerLeadsYet}
               </p>
             </div>
           )}

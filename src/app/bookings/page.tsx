@@ -30,6 +30,7 @@ import {
   Package,
   Star,
   ChevronRight,
+  ArrowLeft,
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import CheckoutBillSummaryCard from "@/components/CheckoutBillSummaryCard";
@@ -272,7 +273,11 @@ export default function BookingsPage() {
   const [confirmedOrder, setConfirmedOrder] = useState<OrderRow | null>(null);
   const [checkoutStep, setCheckoutStep] = useState<"details" | "payment_choice" | "upi_qr">("details");
   const [upiQrDataUrl, setUpiQrDataUrl] = useState<string>("");
+  const [upiDeepLink, setUpiDeepLink] = useState<string>("");
   const [catalogModalShop, setCatalogModalShop] = useState<AgroShopRow | null>(null);
+  const [cartShopId, setCartShopId] = useState<string | null>(null);
+  const [shopSearchQuery, setShopSearchQuery] = useState("");
+  const [shopCatFilter, setShopCatFilter] = useState<ProductCategoryId | "all">("all");
   const [shopCatalogLoading, setShopCatalogLoading] = useState(false);
 
   // Market Card Full Detail View (Unified for Shops, Nurseries, Tractors, Drones, Harvesters, Labor)
@@ -704,25 +709,21 @@ export default function BookingsPage() {
             prev && prev.id === shop.id ? { ...prev, products: mapped } : prev
           );
         }
-        setShopCartQty((prev) => {
-          if (Object.keys(prev).length > 0) return prev;
-          const firstInStock = mapped.find((p) => p.in_stock);
-          return firstInStock ? { [firstInStock.id]: 1 } : {};
-        });
       }
     } finally {
       setShopCatalogLoading(false);
     }
   };
 
-  const openProductListModal = (shop: AgroShopRow) => {
+  const openProductListModal = (shop: AgroShopRow, preserveCart = false) => {
+    if (!preserveCart && cartShopId !== shop.id) {
+      setShopCartQty({});
+    }
+    setCartShopId(shop.id);
+    setShopSearchQuery("");
+    setShopCatFilter("all");
+    setOrderShop(null);
     setCatalogModalShop(shop);
-    const initialQty: Record<string, number> = {};
-    const firstInStock = Array.isArray(shop.products)
-      ? shop.products.find((p) => p.in_stock)
-      : undefined;
-    if (firstInStock) initialQty[firstInStock.id] = 1;
-    setShopCartQty((prev) => (Object.keys(prev).length > 0 ? prev : initialQty));
     void refreshShopCatalogProducts(shop, "catalog");
   };
 
@@ -730,6 +731,7 @@ export default function BookingsPage() {
     shop: AgroShopRow,
     prefilledQty?: Record<string, number>
   ) => {
+    setCartShopId(shop.id);
     setOrderName(farmerName || "");
     setOrderPhone((prev) => prev || farmerPhone || "");
     setOrderVillage(location?.name || "");
@@ -738,17 +740,15 @@ export default function BookingsPage() {
     setOrderError(null);
     setCheckoutStep("details");
     setUpiQrDataUrl("");
-    if (prefilledQty && Object.values(prefilledQty).some((q) => q > 0)) {
-      setShopCartQty(prefilledQty);
-    } else {
-      const initialQty: Record<string, number> = {};
-      const firstInStock = Array.isArray(shop.products)
-        ? shop.products.find((p) => p.in_stock) || shop.products[0]
-        : undefined;
-      if (firstInStock && firstInStock.in_stock) {
-        initialQty[firstInStock.id] = 1;
+    setUpiDeepLink("");
+    if (prefilledQty) {
+      const cleaned: Record<string, number> = {};
+      for (const [k, v] of Object.entries(prefilledQty)) {
+        if (v > 0) cleaned[k] = v;
       }
-      setShopCartQty(initialQty);
+      setShopCartQty(cleaned);
+    } else if (cartShopId !== shop.id) {
+      setShopCartQty({});
     }
     setCatalogModalShop(null);
     setOrderShop(shop);
@@ -852,8 +852,11 @@ export default function BookingsPage() {
       });
       setOrderShop(null);
       setDetailTarget(null);
+      setShopCartQty({});
+      setCartShopId(null);
       setCheckoutStep("details");
       setUpiQrDataUrl("");
+      setUpiDeepLink("");
       setConfirmedOrder(json.order);
       void triggerNotificationSync();
     } catch (err) {
@@ -897,6 +900,7 @@ export default function BookingsPage() {
         margin: 2,
         color: { dark: "#14532D", light: "#FFFFFF" },
       });
+      setUpiDeepLink(upiUri);
       setUpiQrDataUrl(dataUrl);
       setCheckoutStep("upi_qr");
       setOrderError(null);
@@ -2878,449 +2882,750 @@ export default function BookingsPage() {
         </div>
       )}
 
-      {/* SELLER PRODUCT LIST / CATALOG MODAL (With Images, Prices & Stock) */}
-      {catalogModalShop && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center">
-          <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-white p-5 text-[#142815] shadow-2xl dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] sm:rounded-[28px]">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
-                  <Package className="h-3 w-3" />
-                  {t.productListBtn}
-                </span>
-                <h3 className="mt-1 truncate text-base font-extrabold">
-                  {catalogModalShop.shop_name}
-                </h3>
-                <p className="text-xs text-gray-500">
-                  {t.sellerProductCatalogHeading} • {catalogModalShop.village}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setCatalogModalShop(null)}
-                className="rounded-full bg-gray-100 p-1.5 text-gray-600 dark:bg-[#0B120E] dark:text-gray-300"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+      {/* SELLER AMAZON-STYLE E-COMMERCE STOREFRONT */}
+      {catalogModalShop &&
+        (() => {
+          const allProducts = catalogModalShop.products || [];
+          const shopCategories = Array.from(
+            new Set(allProducts.map((p) => inferProductCategory(p)))
+          );
+          const filteredProducts = allProducts.filter((prod) => {
+            const cat = inferProductCategory(prod);
+            if (shopCatFilter !== "all" && cat !== shopCatFilter) return false;
+            if (shopSearchQuery.trim() && !matchesProductSearch(prod, shopSearchQuery)) {
+              return false;
+            }
+            return true;
+          });
+          const cartCount = allProducts.reduce(
+            (sum, p) => sum + (shopCartQty[p.id] || 0),
+            0
+          );
+          const cartSubtotal = allProducts.reduce(
+            (sum, p) => sum + (shopCartQty[p.id] || 0) * Number(p.price || 0),
+            0
+          );
+          const allChipLabel =
+            language === "mr" ? "सर्व" : language === "hi" ? "सभी" : "All";
 
-            <div className="mt-4 space-y-2.5">
-              {shopCatalogLoading && (!catalogModalShop.products || catalogModalShop.products.length === 0) ? (
-                <div className="flex items-center justify-center gap-2 py-8 text-xs font-bold text-gray-500">
-                  <Loader2 className="h-4 w-4 animate-spin text-[#1B5E20]" />
-                  <span>{t.loadingProvidersLabel}</span>
-                </div>
-              ) : !catalogModalShop.products || catalogModalShop.products.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-[#CBE0C4] bg-[#F8FCF6] p-5 text-center text-xs font-semibold text-gray-500 dark:border-[#26382E] dark:bg-[#0B120E]">
-                  {t.noCatalogProductsMsg}
-                </div>
-              ) : (
-                catalogModalShop.products.map((prod) => {
-                  const qty = shopCartQty[prod.id] || 0;
-                  return (
-                    <div
-                      key={prod.id}
-                      className="flex items-center justify-between gap-3 rounded-2xl border border-[#DCE8D8] bg-[#F8FCF6] p-2.5 text-xs dark:border-[#26382E] dark:bg-[#0B120E]"
+          return (
+            <div className="fixed inset-0 z-50 flex flex-col bg-[#F5F8F4] text-[#142815] dark:bg-[#0B120E] dark:text-[#F1F5F2]">
+              {/* Sticky Amazon-Style Storefront Header */}
+              <div className="sticky top-0 z-20 border-b border-[#DCE8D8] bg-white px-4 pb-3 pt-3 shadow-sm dark:border-[#26382E] dark:bg-[#16221B]">
+                <div className="mx-auto max-w-4xl">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setCatalogModalShop(null)}
+                        aria-label={t.goBackBtn}
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#DCE8D8] bg-[#F8FCF6] text-[#142815] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#F1F5F2]"
+                      >
+                        <ArrowLeft className="h-5 w-5" />
+                      </button>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <h2 className="truncate text-base font-extrabold leading-[1.2]">
+                            {catalogModalShop.shop_name}
+                          </h2>
+                          {catalogModalShop.verified && (
+                            <BadgeCheck className="h-4 w-4 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
+                          )}
+                        </div>
+                        <p className="mt-0.5 flex items-center gap-1 truncate text-xs font-medium text-gray-500 dark:text-gray-400">
+                          <MapPin className="h-3 w-3 shrink-0 text-[#2E7D32] dark:text-[#8BC34A]" />
+                          <span>{catalogModalShop.village}</span>
+                          {typeof catalogModalShop.avgRating === "number" && (
+                            <span className="ml-1 inline-flex items-center gap-0.5 font-bold text-amber-600 dark:text-amber-400">
+                              <Star className="h-3 w-3 fill-current" />
+                              {catalogModalShop.avgRating.toFixed(1)}
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => openShopCheckoutModal(catalogModalShop, shopCartQty)}
+                      className="relative flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-[#1B5E20] bg-[#E8F5E9] px-3 text-xs font-extrabold text-[#1B5E20] dark:border-[#8BC34A] dark:bg-[#102016] dark:text-[#8BC34A]"
                     >
-                      <div className="flex min-w-0 items-center gap-3">
-                        {prod.photo ? (
-                          <img
-                            src={prod.photo}
-                            alt={prod.name}
-                            className="h-16 w-16 shrink-0 rounded-xl border border-[#DCE8D8] object-cover dark:border-[#26382E]"
-                          />
+                      <ShoppingBag className="h-4 w-4" />
+                      <span>{cartCount}</span>
+                    </button>
+                  </div>
+
+                  {/* Product Search Bar */}
+                  <div className="relative mt-2.5">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                    <input
+                      type="text"
+                      value={shopSearchQuery}
+                      onChange={(e) => setShopSearchQuery(e.target.value)}
+                      placeholder={t.searchShopProductsPlaceholder}
+                      className="w-full rounded-xl border border-[#DCE8D8] bg-[#F8FCF6] py-2.5 pl-9 pr-9 text-sm font-medium text-[#142815] placeholder:text-gray-400 focus:border-[#2E7D32] focus:outline-none dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#F1F5F2]"
+                    />
+                    {shopSearchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setShopSearchQuery("")}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-gray-400 hover:text-gray-600"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Category Filter Pills */}
+                  {shopCategories.length > 1 && (
+                    <div className="mt-2.5 flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                      <button
+                        type="button"
+                        onClick={() => setShopCatFilter("all")}
+                        className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold transition ${
+                          shopCatFilter === "all"
+                            ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                            : "border border-[#DCE8D8] bg-[#F8FCF6] text-gray-600 dark:border-[#26382E] dark:bg-[#0B120E] dark:text-gray-300"
+                        }`}
+                      >
+                        {allChipLabel} ({allProducts.length})
+                      </button>
+                      {shopCategories.map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setShopCatFilter(cat)}
+                          className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold transition ${
+                            shopCatFilter === cat
+                              ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                              : "border border-[#DCE8D8] bg-[#F8FCF6] text-gray-600 dark:border-[#26382E] dark:bg-[#0B120E] dark:text-gray-300"
+                          }`}
+                        >
+                          {getCategoryLabel(cat, language)}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Scrollable Amazon-Style Product Grid */}
+              <div className="flex-1 overflow-y-auto px-4 pb-28 pt-4">
+                <div className="mx-auto max-w-4xl">
+                  {shopCatalogLoading && allProducts.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center gap-2 py-16 text-sm font-bold text-gray-500">
+                      <Loader2 className="h-6 w-6 animate-spin text-[#1B5E20]" />
+                      <span>{t.loadingProvidersLabel}</span>
+                    </div>
+                  ) : filteredProducts.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-[#CBE0C4] bg-white p-6 text-center dark:border-[#26382E] dark:bg-[#16221B]">
+                      <Package className="mx-auto h-10 w-10 text-gray-400" />
+                      <p className="mt-2 text-sm font-bold text-gray-600 dark:text-gray-300">
+                        {t.noCatalogProductsMsg}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => openShopCheckoutModal(catalogModalShop, shopCartQty)}
+                        className="mt-4 inline-flex min-h-[48px] items-center justify-center rounded-[12px] bg-[#1B5E20] px-5 text-[15px] font-semibold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                      >
+                        {t.continueToCartBtn}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                      {filteredProducts.map((prod) => {
+                        const qty = shopCartQty[prod.id] || 0;
+                        return (
+                          <div
+                            key={prod.id}
+                            className={`flex flex-col justify-between overflow-hidden rounded-2xl border bg-white shadow-sm transition dark:bg-[#16221B] ${
+                              qty > 0
+                                ? "border-[#2E7D32] ring-1 ring-[#2E7D32]/30 dark:border-[#8BC34A]"
+                                : "border-[#DCE8D8] dark:border-[#26382E]"
+                            }`}
+                          >
+                            <div>
+                              {/* Product Image */}
+                              <div className="relative h-36 w-full bg-[#F8FCF6] dark:bg-[#0B120E] sm:h-40">
+                                {prod.photo ? (
+                                  <img
+                                    src={prod.photo}
+                                    alt={prod.name}
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <div className="flex h-full w-full items-center justify-center text-[#1B5E20]/50 dark:text-[#8BC34A]/50">
+                                    <Package className="h-10 w-10" />
+                                  </div>
+                                )}
+                                <span
+                                  className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[11px] font-medium leading-[1.2] shadow-sm ${
+                                    prod.in_stock
+                                      ? "bg-emerald-600 text-white"
+                                      : "bg-rose-600 text-white"
+                                  }`}
+                                >
+                                  {prod.in_stock ? t.inStockBadge : t.outOfStockBadge}
+                                </span>
+                              </div>
+
+                              {/* Product Info */}
+                              <div className="p-3 pb-2">
+                                <span className="inline-block rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#102016] dark:text-[#8BC34A]">
+                                  {getCategoryLabel(inferProductCategory(prod), language)}
+                                </span>
+                                <h3 className="mt-1.5 line-clamp-2 text-sm font-extrabold leading-[1.3]">
+                                  {prod.name}
+                                </h3>
+                                {prod.technical_name && (
+                                  <p className="mt-0.5 line-clamp-1 text-xs font-medium text-gray-500 dark:text-gray-400">
+                                    {prod.technical_name}
+                                  </p>
+                                )}
+                                <p className="mt-2 text-base font-black text-[#1B5E20] dark:text-[#8BC34A]">
+                                  ₹{prod.price}{" "}
+                                  <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+                                    / {prod.pack_size}
+                                  </span>
+                                </p>
+                              </div>
+                            </div>
+
+                            {/* Bottom Action: Add to Cart or - qty + */}
+                            <div className="px-3 pb-3 pt-1">
+                              {!prod.in_stock ? (
+                                <button
+                                  type="button"
+                                  disabled
+                                  className="w-full rounded-xl bg-gray-100 py-2.5 text-xs font-bold text-gray-400 dark:bg-[#0B120E]"
+                                >
+                                  {t.outOfStockBadge}
+                                </button>
+                              ) : qty === 0 ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setShopCartQty((prev) => ({
+                                      ...prev,
+                                      [prod.id]: 1,
+                                    }))
+                                  }
+                                  className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-2.5 text-xs font-extrabold text-white shadow-sm transition active:scale-[0.98]"
+                                >
+                                  <Plus className="h-3.5 w-3.5" />
+                                  {t.addToCartBtn}
+                                </button>
+                              ) : (
+                                <div className="flex items-center justify-between rounded-xl border border-[#2E7D32] bg-[#E8F5E9] p-1 dark:border-[#8BC34A] dark:bg-[#102016]">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setShopCartQty((prev) => {
+                                        const nextQty = (prev[prod.id] || 0) - 1;
+                                        if (nextQty <= 0) {
+                                          const copy = { ...prev };
+                                          delete copy[prod.id];
+                                          return copy;
+                                        }
+                                        return { ...prev, [prod.id]: nextQty };
+                                      })
+                                    }
+                                    className="flex h-8 w-8 items-center justify-center rounded-lg bg-white font-extrabold text-[#1B5E20] shadow-sm dark:bg-[#16221B] dark:text-[#8BC34A]"
+                                  >
+                                    <Minus className="h-3.5 w-3.5" />
+                                  </button>
+                                  <span className="text-sm font-black text-[#14532D] dark:text-[#8BC34A]">
+                                    {qty}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setShopCartQty((prev) => ({
+                                        ...prev,
+                                        [prod.id]: (prev[prod.id] || 0) + 1,
+                                      }))
+                                    }
+                                    className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1B5E20] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                                  >
+                                    <Plus className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Sticky Bottom Continue to Cart Bar */}
+              {cartCount > 0 && (
+                <div className="sticky bottom-0 z-20 border-t border-[#CBE0C4] bg-white px-4 py-3 shadow-[0_-8px_24px_rgba(0,0,0,0.08)] dark:border-[#26382E] dark:bg-[#16221B]">
+                  <div className="mx-auto flex max-w-4xl items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-gray-500 dark:text-gray-400">
+                        {cartCount} {t.itemsInCartLabel}
+                      </p>
+                      <p className="text-lg font-black text-[#1B5E20] dark:text-[#8BC34A]">
+                        ₹{cartSubtotal}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openShopCheckoutModal(catalogModalShop, shopCartQty)}
+                      className="flex min-h-[48px] flex-1 max-w-xs items-center justify-center gap-2 rounded-[12px] bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-5 text-[15px] font-semibold leading-[1.2] text-white shadow-card transition active:scale-[0.98]"
+                    >
+                      <ShoppingBag className="h-4 w-4 shrink-0" />
+                      <span>{t.continueToCartBtn}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
+      {/* BUYER DEDICATED CART & CHECKOUT PAGE */}
+      {orderShop &&
+        (() => {
+          const cartProducts = (orderShop.products || []).filter(
+            (p) => (shopCartQty[p.id] || 0) > 0
+          );
+          const {
+            itemsSubtotal,
+            distKm,
+            deliveryFee,
+            platformFee,
+            grandTotal,
+          } = getCheckoutAmounts();
+
+          return (
+            <div className="fixed inset-0 z-50 flex flex-col bg-[#F5F8F4] text-[#142815] dark:bg-[#0B120E] dark:text-[#F1F5F2]">
+              {/* Sticky Cart Header */}
+              <div className="sticky top-0 z-20 border-b border-[#DCE8D8] bg-white px-4 py-3 shadow-sm dark:border-[#26382E] dark:bg-[#16221B]">
+                <div className="mx-auto flex max-w-2xl items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (checkoutStep === "upi_qr") {
+                          setCheckoutStep("payment_choice");
+                        } else if (checkoutStep === "payment_choice") {
+                          setCheckoutStep("details");
+                        } else {
+                          openProductListModal(orderShop, true);
+                        }
+                      }}
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#DCE8D8] bg-[#F8FCF6] text-[#142815] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#F1F5F2]"
+                    >
+                      <ArrowLeft className="h-5 w-5" />
+                    </button>
+                    <div className="min-w-0">
+                      <h2 className="truncate text-base font-extrabold leading-[1.2]">
+                        {t.cartTitle} ({cartProducts.reduce((s, p) => s + (shopCartQty[p.id] || 0), 0)})
+                      </h2>
+                      <p className="truncate text-xs font-medium text-gray-500 dark:text-gray-400">
+                        {orderShop.shop_name} • {orderShop.village}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setOrderShop(null)}
+                    className="rounded-full bg-gray-100 p-2 text-gray-600 dark:bg-[#0B120E] dark:text-gray-300"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Scrollable Cart Content */}
+              <form
+                onSubmit={handleConfirmShopOrder}
+                className="flex-1 overflow-y-auto px-4 py-4 pb-10"
+              >
+                <div className="mx-auto max-w-2xl space-y-4">
+                  {checkoutStep === "details" && (
+                    <>
+                      {/* Cart Items Card */}
+                      <div className="rounded-2xl border border-[#DCE8D8] bg-white p-4 shadow-sm dark:border-[#26382E] dark:bg-[#16221B]">
+                        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#DCE8D8] dark:border-[#26382E]">
+                          <div className="flex items-center gap-2">
+                            <ShoppingBag className="h-4 w-4 text-[#1B5E20] dark:text-[#8BC34A]" />
+                            <h3 className="text-sm font-extrabold">{t.cartTitle}</h3>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => openProductListModal(orderShop, true)}
+                            className="rounded-lg border border-[#2E7D32] bg-[#E8F5E9] px-3 py-1.5 text-xs font-extrabold text-[#1B5E20] dark:border-[#8BC34A] dark:bg-[#102016] dark:text-[#8BC34A]"
+                          >
+                            {t.addMoreItemsBtn}
+                          </button>
+                        </div>
+
+                        {shopCatalogLoading && (!orderShop.products || orderShop.products.length === 0) ? (
+                          <div className="flex items-center justify-center gap-2 py-8 text-xs font-bold text-gray-500">
+                            <Loader2 className="h-4 w-4 animate-spin text-[#1B5E20]" />
+                            <span>{t.loadingProvidersLabel}</span>
+                          </div>
+                        ) : cartProducts.length === 0 ? (
+                          <div className="py-6 text-center">
+                            <Package className="mx-auto h-10 w-10 text-gray-400" />
+                            <p className="mt-2 text-sm font-semibold text-gray-600 dark:text-gray-300">
+                              {t.emptyCartMsg}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => openProductListModal(orderShop, true)}
+                              className="mt-4 inline-flex min-h-[48px] items-center justify-center rounded-[12px] bg-[#1B5E20] px-5 text-[15px] font-semibold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                            >
+                              {t.browseProductsBtn}
+                            </button>
+                          </div>
                         ) : (
-                          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-[#E8F5E9] text-[#1B5E20] dark:bg-[#16221B] dark:text-[#8BC34A]">
-                            <Package className="h-6 w-6" />
+                          <div className="mt-3 space-y-3">
+                            {cartProducts.map((prod) => {
+                              const qty = shopCartQty[prod.id] || 0;
+                              const lineTotal = qty * Number(prod.price || 0);
+                              return (
+                                <div
+                                  key={prod.id}
+                                  className="flex items-start justify-between gap-3 rounded-2xl border border-[#DCE8D8] bg-[#F8FCF6] p-3 dark:border-[#26382E] dark:bg-[#0B120E]"
+                                >
+                                  <div className="flex min-w-0 items-center gap-3">
+                                    {prod.photo ? (
+                                      <img
+                                        src={prod.photo}
+                                        alt={prod.name}
+                                        className="h-16 w-16 shrink-0 rounded-xl border border-[#DCE8D8] object-cover dark:border-[#26382E]"
+                                      />
+                                    ) : (
+                                      <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-[#E8F5E9] text-[#1B5E20] dark:bg-[#16221B] dark:text-[#8BC34A]">
+                                        <Package className="h-6 w-6" />
+                                      </div>
+                                    )}
+                                    <div className="min-w-0">
+                                      <p className="truncate text-sm font-extrabold">{prod.name}</p>
+                                      {prod.technical_name && (
+                                        <p className="truncate text-xs font-medium text-gray-500 dark:text-gray-400">
+                                          {prod.technical_name}
+                                        </p>
+                                      )}
+                                      <p className="mt-1 text-xs font-bold text-gray-600 dark:text-gray-300">
+                                        ₹{prod.price} / {prod.pack_size}
+                                      </p>
+                                      <p className="mt-0.5 text-sm font-black text-[#1B5E20] dark:text-[#8BC34A]">
+                                        ₹{lineTotal}
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex shrink-0 flex-col items-end gap-2">
+                                    {/* Delete Product from Cart */}
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setShopCartQty((prev) => {
+                                          const copy = { ...prev };
+                                          delete copy[prod.id];
+                                          return copy;
+                                        })
+                                      }
+                                      aria-label="Delete item"
+                                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-50 text-rose-600 transition hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400"
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                    </button>
+
+                                    {/* Quantity Stepper */}
+                                    <div className="flex items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setShopCartQty((prev) => {
+                                            const nextQty = (prev[prod.id] || 0) - 1;
+                                            if (nextQty <= 0) {
+                                              const copy = { ...prev };
+                                              delete copy[prod.id];
+                                              return copy;
+                                            }
+                                            return { ...prev, [prod.id]: nextQty };
+                                          })
+                                        }
+                                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#DCE8D8] bg-white font-extrabold dark:border-[#26382E] dark:bg-[#16221B]"
+                                      >
+                                        <Minus className="h-3.5 w-3.5" />
+                                      </button>
+                                      <span className="w-6 text-center text-sm font-black">{qty}</span>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setShopCartQty((prev) => ({
+                                            ...prev,
+                                            [prod.id]: (prev[prod.id] || 0) + 1,
+                                          }))
+                                        }
+                                        className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1B5E20] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                                      >
+                                        <Plus className="h-3.5 w-3.5" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
                           </div>
                         )}
-                        <div className="min-w-0">
-                          <span className="inline-block rounded-full bg-[#E8F5E9] px-1.5 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#16221B] dark:text-[#8BC34A]">
-                            {getCategoryLabel(inferProductCategory(prod), language)}
-                          </span>
-                          <p className="mt-0.5 truncate text-xs font-extrabold">{prod.name}</p>
-                          {prod.technical_name && (
-                            <p className="truncate text-xs leading-[1.4] font-semibold text-gray-500">
-                              {prod.technical_name}
-                            </p>
-                          )}
-                          <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                            <span className="font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
-                              ₹{prod.price} / {prod.pack_size}
-                            </span>
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[11px] font-medium leading-[1.2] ${
-                                prod.in_stock
-                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                                  : "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
-                              }`}
-                            >
-                              {prod.in_stock ? t.inStockBadge : t.outOfStockBadge}
-                            </span>
-                          </div>
+                      </div>
+
+                      {/* Delivery Mode & Farmer Address Details */}
+                      <div className="space-y-3 rounded-2xl border border-[#DCE8D8] bg-white p-4 shadow-sm dark:border-[#26382E] dark:bg-[#16221B]">
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setOrderDeliveryMode("delivery")}
+                            className={`rounded-xl py-2.5 text-xs font-extrabold transition ${
+                              orderDeliveryMode === "delivery"
+                                ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                                : "bg-[#F5F7F5] dark:bg-[#0B120E]"
+                            }`}
+                          >
+                            {t.homeDeliveryOption}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setOrderDeliveryMode("pickup")}
+                            className={`rounded-xl py-2.5 text-xs font-extrabold transition ${
+                              orderDeliveryMode === "pickup"
+                                ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                                : "bg-[#F5F7F5] dark:bg-[#0B120E]"
+                            }`}
+                          >
+                            {t.selfPickupOption}
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <input
+                            type="text"
+                            value={orderName}
+                            onChange={(e) => setOrderName(e.target.value)}
+                            placeholder={t.farmerNameLabel}
+                            className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2.5 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                          />
+                          <input
+                            type="tel"
+                            maxLength={10}
+                            value={orderPhone}
+                            onChange={(e) => setOrderPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                            placeholder={t.mobileLabel}
+                            className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2.5 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                          />
+                        </div>
+                        <input
+                          type="text"
+                          value={orderVillage}
+                          onChange={(e) => setOrderVillage(e.target.value)}
+                          placeholder={t.cityVillageLabel}
+                          className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2.5 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                        />
+
+                        <div>
+                          <label className="text-xs font-bold">
+                            {cartProducts.length > 0
+                              ? "Note / Custom Item (Optional)"
+                              : "Item / Medicine Name & Quantity *"}
+                          </label>
+                          <input
+                            type="text"
+                            value={customOrderNote}
+                            onChange={(e) => setCustomOrderNote(e.target.value)}
+                            placeholder="e.g. Neem Oil 1L × 2"
+                            className="mt-1 w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2.5 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                          />
                         </div>
                       </div>
 
-                      {prod.in_stock && (
-                        <div className="flex shrink-0 items-center gap-1">
+                      {orderError && (
+                        <p className="rounded-xl bg-rose-50 px-3 py-2.5 text-xs font-bold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
+                          {orderError}
+                        </p>
+                      )}
+
+                      {/* Products Subtotal Preview + Place Order Button */}
+                      <div className="rounded-2xl border border-[#CBE0C4] bg-white p-4 shadow-sm dark:border-[#26382E] dark:bg-[#16221B]">
+                        <div className="mb-3 flex items-center justify-between text-sm font-extrabold">
+                          <span>{t.itemsSubtotalLabel}</span>
+                          <span className="text-lg font-black text-[#1B5E20] dark:text-[#8BC34A]">
+                            ₹{itemsSubtotal}
+                          </span>
+                        </div>
+                        <button
+                          type="submit"
+                          disabled={orderBusy}
+                          className="w-full min-h-[48px] rounded-[12px] bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 text-[15px] sm:text-base font-semibold leading-[1.2] text-white shadow-card transition active:scale-[0.99] disabled:opacity-60"
+                        >
+                          {orderBusy ? t.savingLabel : t.placeOrderBtn}
+                        </button>
+                      </div>
+                    </>
+                  )}
+
+                  {/* STEP 2: CALCULATED BILL BREAKDOWN + CONTINUE TO UPI / CASH ON DELIVERY */}
+                  {checkoutStep === "payment_choice" && (
+                    <div className="space-y-4">
+                      {/* Compact Order Items Recap */}
+                      <div className="rounded-2xl border border-[#DCE8D8] bg-white p-4 shadow-sm dark:border-[#26382E] dark:bg-[#16221B]">
+                        <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#DCE8D8] dark:border-[#26382E]">
+                          <p className="text-sm font-extrabold">
+                            {orderShop.shop_name}
+                          </p>
                           <button
                             type="button"
-                            onClick={() =>
-                              setShopCartQty((prev) => ({
-                                ...prev,
-                                [prod.id]: Math.max(0, (prev[prod.id] || 0) - 1),
-                              }))
-                            }
-                            className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#DCE8D8] bg-white font-extrabold dark:border-[#26382E] dark:bg-[#16221B]"
+                            onClick={() => setCheckoutStep("details")}
+                            className="text-xs font-extrabold text-[#1B5E20] hover:underline dark:text-[#8BC34A]"
                           >
-                            <Minus className="h-3.5 w-3.5" />
-                          </button>
-                          <span className="w-6 text-center font-extrabold">{qty}</span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setShopCartQty((prev) => ({
-                                ...prev,
-                                [prod.id]: (prev[prod.id] || 0) + 1,
-                              }))
-                            }
-                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#1B5E20] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
-                          >
-                            <Plus className="h-3.5 w-3.5" />
+                            {t.editCartBtn}
                           </button>
                         </div>
-                      )}
-                    </div>
-                  );
-                })
-              )}
-            </div>
-
-            <div className="mt-4 flex gap-2">
-              <button
-                type="button"
-                onClick={() => setCatalogModalShop(null)}
-                className="flex-1 rounded-2xl border border-[#DCE8D8] py-3 text-xs font-extrabold dark:border-[#26382E]"
-              >
-                {t.goBackBtn}
-              </button>
-              <button
-                type="button"
-                onClick={() => openShopCheckoutModal(catalogModalShop, shopCartQty)}
-                className="flex-[2] rounded-2xl bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 text-xs font-extrabold text-white shadow-card"
-              >
-                {t.proceedWithSelectedBtn}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* BUYER ONLINE AGRO SHOP CHECKOUT MODAL */}
-      {orderShop && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center">
-          <form
-            onSubmit={handleConfirmShopOrder}
-            className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-white p-5 text-[#142815] shadow-2xl dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] sm:rounded-[28px]"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <span className="inline-block rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
-                  {t.agroShopOption}
-                </span>
-                <h3 className="mt-1 text-base font-extrabold">{orderShop.shop_name}</h3>
-                <p className="text-xs text-gray-500">
-                  {orderShop.owner_name} • {orderShop.village}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setOrderShop(null)}
-                className="rounded-full bg-gray-100 p-1.5 text-gray-600 dark:bg-[#0B120E] dark:text-gray-300"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="mt-4 space-y-3">
-              {/* Seller Product Catalog List with Images & Prices */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <p className="flex items-center gap-1.5 text-xs leading-[1.4] font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
-                    <Package className="h-3.5 w-3.5" />
-                    {t.selectItemsToOrderHint}
-                  </p>
-                  {shopCatalogLoading && (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#1B5E20]" />
-                  )}
-                </div>
-                {Array.isArray(orderShop.products) && orderShop.products.length > 0 ? (
-                  <div className="max-h-60 space-y-2 overflow-y-auto pr-0.5">
-                    {orderShop.products.map((prod) => {
-                      const qty = shopCartQty[prod.id] || 0;
-                      return (
-                        <div
-                          key={prod.id}
-                          className={`flex items-center justify-between gap-2.5 rounded-2xl border p-2.5 text-xs ${
-                            qty > 0
-                              ? "border-[#2E7D32] bg-[#E8F5E9]/70 dark:border-[#8BC34A] dark:bg-[#102016]"
-                              : "border-[#DCE8D8] bg-[#F5F7F5] dark:border-[#26382E] dark:bg-[#0B120E]"
-                          }`}
-                        >
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            {prod.photo ? (
-                              <img
-                                src={prod.photo}
-                                alt={prod.name}
-                                className="h-14 w-14 shrink-0 rounded-xl border border-[#DCE8D8] object-cover dark:border-[#26382E]"
-                              />
-                            ) : (
-                              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#E8F5E9] text-[#1B5E20] dark:bg-[#16221B] dark:text-[#8BC34A]">
-                                <Package className="h-5 w-5" />
-                              </div>
-                            )}
-                            <div className="min-w-0">
-                              <span className="inline-block rounded-full bg-[#E8F5E9] px-1.5 py-0.5 text-[11px] font-medium leading-[1.2] text-[#1B5E20] dark:bg-[#16221B] dark:text-[#8BC34A]">
-                                {getCategoryLabel(inferProductCategory(prod), language)}
-                              </span>
-                              <p className="mt-0.5 truncate font-extrabold">{prod.name}</p>
-                              {prod.technical_name && (
-                                <p className="truncate text-xs leading-[1.4] font-semibold text-gray-500">
-                                  {prod.technical_name}
-                                </p>
-                              )}
-                              <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                                <span className="font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
-                                  ₹{prod.price} / {prod.pack_size}
+                        <div className="mt-2.5 space-y-1.5 text-xs">
+                          {cartProducts.map((prod) => {
+                            const q = shopCartQty[prod.id] || 0;
+                            return (
+                              <div key={prod.id} className="flex items-center justify-between">
+                                <span className="font-semibold text-gray-700 dark:text-gray-200">
+                                  {prod.name} × {q}
                                 </span>
-                                {!prod.in_stock && (
-                                  <span className="rounded-full bg-rose-100 px-1.5 py-0.5 text-[11px] font-medium leading-[1.2] text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
-                                    {t.outOfStockBadge}
-                                  </span>
-                                )}
+                                <span className="font-extrabold">
+                                  ₹{q * Number(prod.price || 0)}
+                                </span>
                               </div>
-                            </div>
-                          </div>
-                          {prod.in_stock && (
-                            <div className="flex shrink-0 items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setShopCartQty((prev) => ({
-                                    ...prev,
-                                    [prod.id]: Math.max(0, (prev[prod.id] || 0) - 1),
-                                  }))
-                                }
-                                className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#DCE8D8] bg-white font-extrabold dark:border-[#26382E] dark:bg-[#16221B]"
-                              >
-                                <Minus className="h-3.5 w-3.5" />
-                              </button>
-                              <span className="w-6 text-center font-extrabold">{qty}</span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setShopCartQty((prev) => ({
-                                    ...prev,
-                                    [prod.id]: (prev[prod.id] || 0) + 1,
-                                  }))
-                                }
-                                className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#1B5E20] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
-                              >
-                                <Plus className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
+                            );
+                          })}
+                          {customOrderNote.trim() && (
+                            <p className="font-semibold text-gray-500">
+                              + {customOrderNote.trim()}
+                            </p>
                           )}
                         </div>
-                      );
-                    })}
-                  </div>
-                ) : !shopCatalogLoading ? (
-                  <p className="rounded-xl border border-dashed border-[#CBE0C4] bg-[#F8FCF6] p-3 text-xs leading-[1.4] font-semibold text-gray-500 dark:border-[#26382E] dark:bg-[#0B120E]">
-                    {t.noCatalogProductsMsg}
-                  </p>
-                ) : null}
-              </div>
+                      </div>
 
-              <div>
-                <label className="text-xs font-bold">
-                  {orderShop.products?.length
-                    ? "Note / Custom Item (Optional)"
-                    : "Item / Medicine Name & Quantity *"}
-                </label>
-                <input
-                  type="text"
-                  value={customOrderNote}
-                  onChange={(e) => setCustomOrderNote(e.target.value)}
-                  placeholder="e.g. Neem Oil 1L × 2"
-                  className="mt-1 w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setOrderDeliveryMode("delivery")}
-                  className={`rounded-xl py-2 text-xs font-extrabold transition ${
-                    orderDeliveryMode === "delivery"
-                      ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
-                      : "bg-[#F5F7F5] dark:bg-[#0B120E]"
-                  }`}
-                >
-                  {t.homeDeliveryOption}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setOrderDeliveryMode("pickup")}
-                  className={`rounded-xl py-2 text-xs font-extrabold transition ${
-                    orderDeliveryMode === "pickup"
-                      ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
-                      : "bg-[#F5F7F5] dark:bg-[#0B120E]"
-                  }`}
-                >
-                  {t.selfPickupOption}
-                </button>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  type="text"
-                  value={orderName}
-                  onChange={(e) => setOrderName(e.target.value)}
-                  placeholder={t.farmerNameLabel}
-                  className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
-                />
-                <input
-                  type="tel"
-                  maxLength={10}
-                  value={orderPhone}
-                  onChange={(e) => setOrderPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
-                  placeholder={t.mobileLabel}
-                  className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
-                />
-              </div>
-              <input
-                type="text"
-                value={orderVillage}
-                onChange={(e) => setOrderVillage(e.target.value)}
-                placeholder={t.cityVillageLabel}
-                className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
-              />
-
-              {(() => {
-                const {
-                  itemsSubtotal,
-                  distKm,
-                  deliveryFee,
-                  platformFee,
-                  grandTotal,
-                } = getCheckoutAmounts();
-
-                return (
-                  <CheckoutBillSummaryCard
-                    itemTotal={itemsSubtotal}
-                    deliveryFee={deliveryFee}
-                    platformFee={platformFee}
-                    distanceKm={distKm}
-                    deliveryMode={orderDeliveryMode}
-                    grandTotal={grandTotal}
-                    itemsLabel={t.itemsSubtotalLabel}
-                    deliveryLabel={t.deliveryFeeLabel}
-                    selfPickupFreeLabel={t.selfPickupFree}
-                    payableTotalLabel={t.payableTotalLabel}
-                  />
-                );
-              })()}
-
-              {orderError && (
-                <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
-                  {orderError}
-                </p>
-              )}
-
-              {checkoutStep === "details" && (
-                <button
-                  type="submit"
-                  disabled={orderBusy}
-                  className="w-full rounded-[12px] bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 text-[15px] sm:text-base font-semibold text-white shadow-card transition active:scale-[0.99] disabled:opacity-60 min-h-[48px] leading-[1.2]"
-                >
-                  {orderBusy ? t.savingLabel : t.placeShopOrderBtn}
-                </button>
-              )}
-
-              {checkoutStep === "payment_choice" && (
-                <div className="space-y-2 rounded-2xl border border-[#8BC34A] bg-[#F8FCF6] p-3 dark:border-[#2E7D32] dark:bg-[#0B120E]">
-                  <p className="text-xs leading-[1.4] font-extrabold text-[#14532D] dark:text-[#A5D6A7]">
-                    {t.choosePaymentPrompt} (₹{getCheckoutAmounts().grandTotal}):
-                  </p>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <button
-                      type="button"
-                      disabled={orderBusy}
-                      onClick={() => void handleSelectPayNowQr()}
-                      className="flex items-center justify-center gap-1.5 rounded-xl bg-[#1B5E20] px-3 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#14532D] disabled:opacity-60 dark:bg-[#8BC34A] dark:text-[#0B120E]"
-                    >
-                      <QrCode className="h-4 w-4" />
-                      {t.payAmountQrBtn}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={orderBusy}
-                      onClick={() => void submitOrderWithPayment("cod", false)}
-                      className="flex items-center justify-center gap-1.5 rounded-xl border border-[#1B5E20] bg-white px-3 py-2.5 text-xs font-extrabold text-[#1B5E20] transition hover:bg-[#E8F5E9] disabled:opacity-60 dark:border-[#8BC34A] dark:bg-[#16221B] dark:text-[#8BC34A]"
-                    >
-                      <Banknote className="h-4 w-4" />
-                      {orderBusy ? t.savingLabel : t.codLabel}
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setCheckoutStep("details")}
-                    className="w-full pt-1 text-center text-xs leading-[1.4] font-bold text-gray-500 hover:underline"
-                  >
-                    {t.changeOrderDetailsBtn}
-                  </button>
-                </div>
-              )}
-
-              {checkoutStep === "upi_qr" && (
-                <div className="space-y-2.5 rounded-2xl border-2 border-[#8BC34A] bg-white p-3.5 text-center dark:border-[#2E7D32] dark:bg-[#0B120E]">
-                  <p className="text-xs font-extrabold text-[#14532D] dark:text-[#A5D6A7]">
-                    ₹{getCheckoutAmounts().grandTotal} • {t.payAmountQrBtn}
-                  </p>
-                  {upiQrDataUrl && (
-                    <div className="mx-auto inline-block rounded-2xl border border-[#DCE8D8] bg-white p-2 shadow-sm">
-                      <img
-                        src={upiQrDataUrl}
-                        alt="MeKisan Order Payment QR"
-                        className="h-44 w-44 object-contain"
+                      {/* Calculated Price + Delivery Charges + Platform Fee */}
+                      <CheckoutBillSummaryCard
+                        itemTotal={itemsSubtotal}
+                        deliveryFee={deliveryFee}
+                        platformFee={platformFee}
+                        distanceKm={distKm}
+                        deliveryMode={orderDeliveryMode}
+                        grandTotal={grandTotal}
+                        itemsLabel={t.itemsSubtotalLabel}
+                        deliveryLabel={t.deliveryFeeLabel}
+                        selfPickupFreeLabel={t.selfPickupFree}
+                        payableTotalLabel={t.payableTotalLabel}
                       />
+
+                      {orderError && (
+                        <p className="rounded-xl bg-rose-50 px-3 py-2.5 text-xs font-bold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
+                          {orderError}
+                        </p>
+                      )}
+
+                      {/* Payment Options: Continue to UPI or Cash on Delivery */}
+                      <div className="space-y-3 rounded-2xl border border-[#8BC34A] bg-white p-4 shadow-sm dark:border-[#2E7D32] dark:bg-[#16221B]">
+                        <p className="text-sm font-extrabold text-[#14532D] dark:text-[#A5D6A7]">
+                          {t.choosePaymentPrompt} (₹{grandTotal})
+                        </p>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <button
+                            type="button"
+                            disabled={orderBusy}
+                            onClick={() => void handleSelectPayNowQr()}
+                            className="flex min-h-[48px] items-center justify-center gap-2 rounded-[12px] bg-[#1B5E20] px-4 py-3 text-[15px] font-semibold leading-[1.2] text-white shadow-sm transition hover:bg-[#14532D] disabled:opacity-60 dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                          >
+                            <QrCode className="h-5 w-5 shrink-0" />
+                            <span>{t.continueToUpiBtn}</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={orderBusy}
+                            onClick={() => void submitOrderWithPayment("cod", false)}
+                            className="flex min-h-[48px] items-center justify-center gap-2 rounded-[12px] border-2 border-[#1B5E20] bg-white px-4 py-3 text-[15px] font-semibold leading-[1.2] text-[#1B5E20] transition hover:bg-[#E8F5E9] disabled:opacity-60 dark:border-[#8BC34A] dark:bg-[#0B120E] dark:text-[#8BC34A]"
+                          >
+                            <Banknote className="h-5 w-5 shrink-0" />
+                            <span>{orderBusy ? t.savingLabel : t.codLabel}</span>
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setCheckoutStep("details")}
+                          className="w-full pt-1 text-center text-xs font-bold text-gray-500 hover:underline"
+                        >
+                          {t.editCartBtn}
+                        </button>
+                      </div>
                     </div>
                   )}
-                  <p className="text-xs leading-[1.4] font-semibold text-gray-500">
-                    {t.scanPayQrInstruction}
-                  </p>
-                  <button
-                    type="button"
-                    disabled={orderBusy}
-                    onClick={() => void submitOrderWithPayment("upi_qr", true)}
-                    className="w-full rounded-[12px] bg-emerald-700 py-3.5 text-[15px] sm:text-base font-semibold text-white shadow-sm transition hover:bg-emerald-800 disabled:opacity-60 min-h-[48px] leading-[1.2]"
-                  >
-                    {orderBusy ? t.savingLabel : t.paymentSuccessPlaceBtn}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={orderBusy}
-                    onClick={() => setCheckoutStep("payment_choice")}
-                    className="w-full text-xs leading-[1.4] font-bold text-gray-500 hover:underline"
-                  >
-                    {t.changePaymentMethodBtn}
-                  </button>
+
+                  {/* STEP 3: UPI QR & APP DEEP-LINK PAYMENT */}
+                  {checkoutStep === "upi_qr" && (
+                    <div className="space-y-3 rounded-2xl border-2 border-[#8BC34A] bg-white p-5 text-center shadow-sm dark:border-[#2E7D32] dark:bg-[#16221B]">
+                      <p className="text-base font-black text-[#14532D] dark:text-[#A5D6A7]">
+                        ₹{grandTotal} • {t.continueToUpiBtn}
+                      </p>
+                      {upiQrDataUrl && (
+                        <div className="mx-auto inline-block rounded-2xl border border-[#DCE8D8] bg-white p-3 shadow-sm">
+                          <img
+                            src={upiQrDataUrl}
+                            alt="MeKisan Order Payment QR"
+                            className="h-48 w-48 object-contain"
+                          />
+                        </div>
+                      )}
+                      <p className="text-xs leading-[1.4] font-semibold text-gray-500">
+                        {t.scanPayQrInstruction}
+                      </p>
+
+                      {upiDeepLink && (
+                        <a
+                          href={upiDeepLink}
+                          className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[12px] border border-[#1B5E20] bg-[#E8F5E9] px-4 py-3 text-[15px] font-semibold leading-[1.2] text-[#1B5E20] dark:border-[#8BC34A] dark:bg-[#0B120E] dark:text-[#8BC34A]"
+                        >
+                          <QrCode className="h-4 w-4 shrink-0" />
+                          <span>{t.openUpiAppBtn}</span>
+                        </a>
+                      )}
+
+                      {orderError && (
+                        <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
+                          {orderError}
+                        </p>
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={orderBusy}
+                        onClick={() => void submitOrderWithPayment("upi_qr", true)}
+                        className="w-full min-h-[48px] rounded-[12px] bg-emerald-700 py-3.5 text-[15px] sm:text-base font-semibold leading-[1.2] text-white shadow-sm transition hover:bg-emerald-800 disabled:opacity-60"
+                      >
+                        {orderBusy ? t.savingLabel : t.paymentSuccessPlaceBtn}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={orderBusy}
+                        onClick={() => setCheckoutStep("payment_choice")}
+                        className="w-full py-1 text-xs leading-[1.4] font-bold text-gray-500 hover:underline"
+                      >
+                        {t.changePaymentMethodBtn}
+                      </button>
+                    </div>
+                  )}
                 </div>
-              )}
+              </form>
             </div>
-          </form>
-        </div>
-      )}
+          );
+        })()}
     </div>
   );
 }

@@ -129,15 +129,15 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
               <div>
                 <p className="text-base font-semibold leading-[1.4]">
                   {notificationPermission === "granted"
-                    ? "Live Alerts Enabled"
-                    : "Enable Seller Hub & Buyer Alerts"}
+                    ? t.liveAlertsEnabledTitle
+                    : t.enableAlertsTitle}
                 </p>
                 <p className="text-xs font-normal leading-[1.4] text-gray-500">
                   {notificationPermission === "granted"
-                    ? "नवीन ऑर्डर, बुकिंग, चौकशी आणि अपडेट्स एकाच ठिकाणी तात्काळ मिळतील."
+                    ? t.alertsEnabledDesc
                     : notificationPermission === "denied"
-                    ? "Browser settings मधून Notifications Allow करा."
-                    : "Allow दाबा म्हणजे Seller Hub व Buyer चे सर्व नोटिफिकेशन लगेच समजतील."}
+                    ? t.alertsDeniedDesc
+                    : t.alertsDefaultDesc}
                 </p>
               </div>
             </div>
@@ -152,7 +152,7 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
                 onClick={requestNotificationPermission}
                 className="shrink-0 rounded-[12px] bg-[#1B5E20] px-3.5 py-2 text-xs font-semibold leading-[1.2] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
               >
-                Allow
+                {t.allowBtn}
               </button>
             ) : null}
           </div>

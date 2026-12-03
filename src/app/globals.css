@@ -80,11 +80,11 @@ html.dark body {
 
 @layer components {
   .ios-page-title {
-    font-size: clamp(1.5rem, 1.38rem + 0.65vw, 1.75rem);
-    line-height: 1.3;
+    font-size: clamp(1.125rem, 1.05rem + 0.35vw, 1.3125rem);
+    line-height: 1.25;
     font-weight: 700;
-    padding-top: 0.06em;
-    padding-bottom: 0.06em;
+    padding-top: 0.04em;
+    padding-bottom: 0.04em;
   }
 
   .ios-section-heading {

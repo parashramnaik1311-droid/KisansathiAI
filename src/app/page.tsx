@@ -162,19 +162,19 @@ export default function HomePage() {
   if (isSeller && appMode === "seller") {
     return (
       <div className="bg-white text-[#142815] dark:bg-[#0B120E] dark:text-[#F1F5F2] lg:rounded-b-[28px] lg:shadow-sm">
-        <header className="relative rounded-b-[28px] bg-gradient-to-br from-[#0C3B2E] via-[#14532D] to-[#2E7D32] px-4 pb-5 pt-4 text-white shadow-md dark:border-b dark:border-[#26382E] dark:from-[#081F17] dark:via-[#0E3122] dark:to-[#174A31] lg:mt-4 lg:rounded-[28px] lg:px-6">
+        <header className="relative rounded-b-[24px] bg-gradient-to-br from-[#0C3B2E] via-[#14532D] to-[#2E7D32] px-4 pb-4 pt-3.5 text-white shadow-md dark:border-b dark:border-[#26382E] dark:from-[#081F17] dark:via-[#0E3122] dark:to-[#174A31] lg:mt-4 lg:rounded-[24px] lg:px-6">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
               <SafePhoto
                 src={FARMER_PHOTO}
                 alt={farmerName}
-                className="h-11 w-11 shrink-0 rounded-full border-2 border-[#FDD835] object-cover shadow-sm sm:h-12 sm:w-12"
+                className="h-10 w-10 shrink-0 rounded-full border-2 border-[#FDD835] object-cover shadow-sm sm:h-11 sm:w-11"
               />
               <div className="min-w-0 flex-1">
                 <span className="inline-block rounded-full bg-[#FDD835] px-2 py-0.5 text-[11px] font-medium leading-[1.2] uppercase tracking-wider text-[#142815]">
                   {t.sellerWorkspaceTag}
                 </span>
-                <h1 className="mt-0.5 truncate text-[17px] font-bold leading-[1.35] text-white sm:text-[20px]">
+                <h1 className="mt-0.5 truncate text-[15px] font-bold leading-[1.3] text-white sm:text-[17px]">
                   {t.greetingPrefix} {farmerName}
                 </h1>
               </div>
@@ -199,7 +199,7 @@ export default function HomePage() {
               <div className="flex items-center gap-2">
                 <BellRing className="h-4 w-4 shrink-0 text-[#1B5E20] dark:text-[#8BC34A]" />
                 <span className="font-bold">
-                  नवीन चौकशी आणि ऑनलाइन बुकिंगचे तात्काळ अलर्ट मिळवण्यासाठी Notifications Allow करा.
+                  {t.sellerNotifBannerPrompt}
                 </span>
               </div>
               <button
@@ -207,7 +207,7 @@ export default function HomePage() {
                 onClick={requestNotificationPermission}
                 className="shrink-0 rounded-full bg-[#1B5E20] px-3 py-1.5 text-xs font-semibold leading-[1.35] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
               >
-                Allow
+                {t.allowBtn}
               </button>
             </div>
           )}
@@ -222,16 +222,16 @@ export default function HomePage() {
 
   return (
     <div className="bg-white text-[#142815] dark:bg-[#0B120E] dark:text-[#F1F5F2] lg:rounded-b-[28px] lg:shadow-sm">
-      <header className="relative rounded-b-[28px] bg-gradient-to-br from-[#529A31] via-[#267330] to-[#114C22] px-4 pb-5 pt-4 text-white shadow-md dark:border-b dark:border-[#26382E] dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638] lg:mt-4 lg:rounded-[28px] lg:px-6">
+      <header className="relative rounded-b-[24px] bg-gradient-to-br from-[#529A31] via-[#267330] to-[#114C22] px-4 pb-4 pt-3.5 text-white shadow-md dark:border-b dark:border-[#26382E] dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638] lg:mt-4 lg:rounded-[24px] lg:px-6">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <SafePhoto
               src={FARMER_PHOTO}
               alt={farmerName}
-              className="h-11 w-11 shrink-0 rounded-full border-2 border-[#C5E1A5] object-cover shadow-sm sm:h-12 sm:w-12"
+              className="h-10 w-10 shrink-0 rounded-full border-2 border-[#C5E1A5] object-cover shadow-sm sm:h-11 sm:w-11"
             />
             <div className="min-w-0 flex-1">
-              <h1 className="truncate text-[17px] font-bold leading-[1.35] text-white drop-shadow-sm sm:text-[20px]">
+              <h1 className="truncate text-[15px] font-bold leading-[1.3] text-white drop-shadow-sm sm:text-[17px]">
                 {t.greetingPrefix} {farmerName}
               </h1>
               <p className="mt-0.5 truncate text-xs font-medium leading-[1.4] text-[#E8F5E9]">
@@ -248,7 +248,7 @@ export default function HomePage() {
                 className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#FDD835] px-3 py-1.5 text-xs font-semibold leading-[1.2] text-[#142815] shadow-sm"
               >
                 <Store className="h-3.5 w-3.5 shrink-0" />
-                Seller Hub
+                {t.sellerHubBtnLabel}
               </button>
             </div>
           )}

@@ -18,15 +18,15 @@ export default function PageHeader({
   rightSlot,
 }: PageHeaderProps) {
   return (
-    <header className="rounded-b-[26px] bg-gradient-to-br from-[#14532D] via-[#226E2F] to-[#4F9A36] px-4 pb-5 pt-4 text-white shadow-md dark:border-b dark:border-[#26382E] dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638] lg:mt-4 lg:rounded-[26px] lg:px-6">
+    <header className="rounded-b-[24px] bg-gradient-to-br from-[#14532D] via-[#226E2F] to-[#4F9A36] px-4 pb-4 pt-3.5 text-white shadow-md dark:border-b dark:border-[#26382E] dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638] lg:mt-4 lg:rounded-[24px] lg:px-6">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
           <Link
             href={backHref}
             aria-label="Back"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm transition active:scale-95"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm transition active:scale-95"
           >
-            <ArrowLeft className="h-5 w-5" />
+            <ArrowLeft className="h-4 w-4" />
           </Link>
           <div className="min-w-0">
             <h1 className="ios-page-title truncate text-white">

@@ -1303,10 +1303,14 @@ export default function SellerHubPanel({
             <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
               {visibleBookings.map((bk) => {
                 const phone10 = cleanTenDigits(bk.farmer_phone);
+                const waMsg =
+                  language === "mr"
+                    ? `नमस्कार ${bk.farmer_name}, तुमचे MeKisan OS बुकिंग #${bk.booking_code} (${bk.providers?.name || ""}) तारीख ${bk.booking_date} साठी स्थिती: ${bk.status.toUpperCase()}. एकूण: ₹${bk.estimated_amount}.`
+                    : language === "hi"
+                    ? `नमस्ते ${bk.farmer_name}, आपकी MeKisan OS बुकिंग #${bk.booking_code} (${bk.providers?.name || ""}) तारीख ${bk.booking_date} की स्थिति: ${bk.status.toUpperCase()}. कुल: ₹${bk.estimated_amount}.`
+                    : `Hello ${bk.farmer_name}, your MeKisan OS booking #${bk.booking_code} (${bk.providers?.name || ""}) for ${bk.booking_date} status: ${bk.status.toUpperCase()}. Total: ₹${bk.estimated_amount}.`;
                 const waUrl = phone10
-                  ? `https://wa.me/91${phone10}?text=${encodeURIComponent(
-                      `नमस्कार ${bk.farmer_name}, तुमचे MeKisan OS बुकिंग #${bk.booking_code} (${bk.providers?.name || ""}) तारीख ${bk.booking_date} साठी स्थिती: ${bk.status.toUpperCase()}. एकूण: ₹${bk.estimated_amount}.`
-                    )}`
+                  ? `https://wa.me/91${phone10}?text=${encodeURIComponent(waMsg)}`
                   : "#";
                 return (
                   <div
@@ -2380,8 +2384,8 @@ export default function SellerHubPanel({
                         }
                         className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
                       >
-                        <option value="chemical">Chemical / Standard</option>
-                        <option value="organic">Organic</option>
+                        <option value="chemical">{t.chemicalOptionLabel}</option>
+                        <option value="organic">{t.organicOptionLabel}</option>
                       </select>
                     </div>
                   </>

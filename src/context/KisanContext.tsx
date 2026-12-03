@@ -718,6 +718,7 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
 
   const isSellerRef = useRef(isSeller);
   const accessTokenRef = useRef<string | null>(accessToken);
+  const languageRef = useRef<string>(language);
   const syncInFlightRef = useRef(false);
   useEffect(() => {
     isSellerRef.current = isSeller;
@@ -725,6 +726,12 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     accessTokenRef.current = accessToken;
   }, [accessToken]);
+  useEffect(() => {
+    languageRef.current = language;
+    if (accessTokenRef.current) {
+      void syncLiveEvents(isSellerRef.current, accessTokenRef.current);
+    }
+  }, [language]);
 
   const setAppMode = useCallback(
     (mode: "buyer" | "seller") => {
@@ -878,13 +885,22 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
         const sellerOrd = Array.isArray(jsons[4]?.orders) ? jsons[4].orders : [];
         const sellerEnq = Array.isArray(jsons[5]?.enquiries) ? jsons[5].enquiries : [];
 
+        const lang = languageRef.current;
+        const isMr = lang === "mr";
+        const isHi = lang === "hi";
+        const reasonLbl = isMr ? "कारण" : isHi ? "कारण" : "Reason";
+
         const candidates: LiveNotificationItem[] = [];
         for (const enq of sellerEnq) {
           if (enq.status === "pending") {
             candidates.push({
               id: `se:${enq.id}:${enq.status}`,
               kind: "enquiry",
-              title: `नवीन चौकशी • ${enq.buyer_name}`,
+              title: isMr
+                ? `नवीन चौकशी • ${enq.buyer_name}`
+                : isHi
+                ? `नई पूछताछ • ${enq.buyer_name}`
+                : `New Enquiry • ${enq.buyer_name}`,
               body: `${enq.target_name}: "${enq.message}"`,
               href: "/seller",
               createdAt: enq.created_at || new Date().toISOString(),
@@ -899,8 +915,16 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
               kind: "booking",
               title:
                 bk.status === "cancelled"
-                  ? `बुकिंग रद्द • ${bk.farmer_name}`
-                  : `नवीन ऑनलाईन बुकिंग • ${bk.farmer_name}`,
+                  ? isMr
+                    ? `बुकिंग रद्द • ${bk.farmer_name}`
+                    : isHi
+                    ? `बुकिंग रद्द • ${bk.farmer_name}`
+                    : `Booking Cancelled • ${bk.farmer_name}`
+                  : isMr
+                  ? `नवीन ऑनलाईन बुकिंग • ${bk.farmer_name}`
+                  : isHi
+                  ? `नई ऑनलाइन बुकिंग • ${bk.farmer_name}`
+                  : `New Online Booking • ${bk.farmer_name}`,
               body: `${bk.providers?.name || bk.booking_code} • ${bk.booking_date} • ₹${bk.estimated_amount}`,
               href: "/seller",
               createdAt: bk.updated_at || bk.created_at || new Date().toISOString(),
@@ -920,11 +944,19 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
               kind: "order",
               title:
                 ord.status === "cancelled"
-                  ? `ऑर्डर रद्द • ${ord.farmer_name}`
-                  : `नवीन ऑर्डर • ${ord.farmer_name}`,
+                  ? isMr
+                    ? `ऑर्डर रद्द • ${ord.farmer_name}`
+                    : isHi
+                    ? `ऑर्डर रद्द • ${ord.farmer_name}`
+                    : `Order Cancelled • ${ord.farmer_name}`
+                  : isMr
+                  ? `नवीन ऑर्डर • ${ord.farmer_name}`
+                  : isHi
+                  ? `नया ऑर्डर • ${ord.farmer_name}`
+                  : `New Order • ${ord.farmer_name}`,
               body:
                 ord.status === "cancelled" && ord.cancel_reason
-                  ? `${ord.order_code} • कारण: ${ord.cancel_reason}`
+                  ? `${ord.order_code} • ${reasonLbl}: ${ord.cancel_reason}`
                   : `${ord.agro_shops?.shop_name || ord.order_code} • ₹${ord.total_amount}`,
               href: "/seller",
               createdAt: ord.updated_at || ord.created_at || new Date().toISOString(),
@@ -934,16 +966,36 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
             const ds = ord.delivery_status;
             const pName = ord.delivery_partner?.full_name || "Delivery Partner";
             if (ds === "assigned" || ds === "picked_up" || ds === "out_for_delivery" || ds === "delivered") {
-              const titleMap: Record<string, string> = {
-                assigned: `डिलिव्हरी पार्टनर मिळाला • ${pName}`,
-                picked_up: `पार्टनरने ऑर्डर पिकअप केली • #${ord.order_code}`,
-                out_for_delivery: `ऑर्डर डिलिव्हरीसाठी निघाली • #${ord.order_code}`,
-                delivered: `ऑर्डर डिलिव्हर झाली ✓ • #${ord.order_code}`,
-              };
+              const titleMap: Record<string, string> = isMr
+                ? {
+                    assigned: `डिलिव्हरी पार्टनर मिळाला • ${pName}`,
+                    picked_up: `पार्टनरने ऑर्डर पिकअप केली • #${ord.order_code}`,
+                    out_for_delivery: `ऑर्डर डिलिव्हरीसाठी निघाली • #${ord.order_code}`,
+                    delivered: `ऑर्डर डिलिव्हर झाली ✓ • #${ord.order_code}`,
+                  }
+                : isHi
+                ? {
+                    assigned: `डिलीवरी पार्टनर मिला • ${pName}`,
+                    picked_up: `पार्टनर ने ऑर्डर पिकअप किया • #${ord.order_code}`,
+                    out_for_delivery: `ऑर्डर डिलीवरी के लिए निकला • #${ord.order_code}`,
+                    delivered: `ऑर्डर डिलीवर हुआ ✓ • #${ord.order_code}`,
+                  }
+                : {
+                    assigned: `Delivery Partner Assigned • ${pName}`,
+                    picked_up: `Partner Picked Up Order • #${ord.order_code}`,
+                    out_for_delivery: `Out for Delivery • #${ord.order_code}`,
+                    delivered: `Order Delivered ✓ • #${ord.order_code}`,
+                  };
               candidates.push({
                 id: `sod:${ord.id}:${ds}`,
                 kind: "order",
-                title: titleMap[ds] || `डिलिव्हरी अपडेट • #${ord.order_code}`,
+                title:
+                  titleMap[ds] ||
+                  (isMr
+                    ? `डिलिव्हरी अपडेट • #${ord.order_code}`
+                    : isHi
+                    ? `डिलीवरी अपडेट • #${ord.order_code}`
+                    : `Delivery Update • #${ord.order_code}`),
                 body: `${ord.farmer_name} • ${ord.village} • ₹${ord.total_amount}`,
                 href: "/seller",
                 createdAt: ord.updated_at || ord.created_at || new Date().toISOString(),
@@ -962,7 +1014,11 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
             candidates.push({
               id: `bb:${bk.id}:${bk.status}`,
               kind: "buyer_update",
-              title: `बुकिंग अपडेट #${bk.booking_code}: ${bk.status.toUpperCase()}`,
+              title: isMr
+                ? `बुकिंग अपडेट #${bk.booking_code}: ${bk.status.toUpperCase()}`
+                : isHi
+                ? `बुकिंग अपडेट #${bk.booking_code}: ${bk.status.toUpperCase()}`
+                : `Booking Update #${bk.booking_code}: ${bk.status.toUpperCase()}`,
               body: `${bk.providers?.name || ""} • ${bk.booking_date}`,
               href: "/bookings",
               createdAt: bk.updated_at || bk.created_at || new Date().toISOString(),
@@ -979,12 +1035,26 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
             ord.delivery_mode === "delivery" &&
             (ds === "assigned" || ds === "picked_up" || ds === "out_for_delivery" || ds === "delivered")
           ) {
-            const titleMap: Record<string, string> = {
-              assigned: `डिलिव्हरी पार्टनर निघाले! #${ord.order_code}`,
-              picked_up: `ऑर्डर दुकानातून पिकअप झाली! #${ord.order_code}`,
-              out_for_delivery: `ऑर्डर तुमच्या दारात येत आहे! #${ord.order_code}`,
-              delivered: `ऑर्डर डिलिव्हर झाली ✓ #${ord.order_code}`,
-            };
+            const titleMap: Record<string, string> = isMr
+              ? {
+                  assigned: `डिलिव्हरी पार्टनर निघाले! #${ord.order_code}`,
+                  picked_up: `ऑर्डर दुकानातून पिकअप झाली! #${ord.order_code}`,
+                  out_for_delivery: `ऑर्डर तुमच्या दारात येत आहे! #${ord.order_code}`,
+                  delivered: `ऑर्डर डिलिव्हर झाली ✓ #${ord.order_code}`,
+                }
+              : isHi
+              ? {
+                  assigned: `डिलीवरी पार्टनर निकल चुके हैं! #${ord.order_code}`,
+                  picked_up: `ऑर्डर दुकान से पिकअप हो गया! #${ord.order_code}`,
+                  out_for_delivery: `ऑर्डर आपके दरवाजे पर आ रहा है! #${ord.order_code}`,
+                  delivered: `ऑर्डर डिलीवर हो गया ✓ #${ord.order_code}`,
+                }
+              : {
+                  assigned: `Delivery Partner On The Way! #${ord.order_code}`,
+                  picked_up: `Order Picked Up from Shop! #${ord.order_code}`,
+                  out_for_delivery: `Order Arriving Soon! #${ord.order_code}`,
+                  delivered: `Order Delivered ✓ #${ord.order_code}`,
+                };
             const otpNote =
               !(isSeller && appModeState === "seller") && ord.delivery_otp && ds !== "delivered"
                 ? ` • OTP: ${ord.delivery_otp}`
@@ -1009,13 +1079,25 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
               kind: "buyer_update",
               title:
                 ord.status === "accepted"
-                  ? `दुकानदाराने ऑर्डर स्वीकारली ✓ #${ord.order_code}`
+                  ? isMr
+                    ? `दुकानदाराने ऑर्डर स्वीकारली ✓ #${ord.order_code}`
+                    : isHi
+                    ? `दुकानदार ने ऑर्डर स्वीकार किया ✓ #${ord.order_code}`
+                    : `Shop Accepted Order ✓ #${ord.order_code}`
                   : ord.status === "cancelled" || ord.status === "rejected"
-                  ? `ऑर्डर रद्द #${ord.order_code}`
-                  : `ऑर्डर अपडेट #${ord.order_code}: ${ord.status.toUpperCase()}`,
+                  ? isMr
+                    ? `ऑर्डर रद्द #${ord.order_code}`
+                    : isHi
+                    ? `ऑर्डर रद्द #${ord.order_code}`
+                    : `Order Cancelled #${ord.order_code}`
+                  : isMr
+                  ? `ऑर्डर अपडेट #${ord.order_code}: ${ord.status.toUpperCase()}`
+                  : isHi
+                  ? `ऑर्डर अपडेट #${ord.order_code}: ${ord.status.toUpperCase()}`
+                  : `Order Update #${ord.order_code}: ${ord.status.toUpperCase()}`,
               body:
                 (ord.status === "cancelled" || ord.status === "rejected") && ord.cancel_reason
-                  ? `${ord.agro_shops?.shop_name || "Shop"} • कारण: ${ord.cancel_reason}`
+                  ? `${ord.agro_shops?.shop_name || "Shop"} • ${reasonLbl}: ${ord.cancel_reason}`
                   : `${ord.agro_shops?.shop_name || ""} • ₹${ord.total_amount}`,
               href: "/orders",
               createdAt: ord.updated_at || ord.created_at || new Date().toISOString(),
@@ -1028,8 +1110,16 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
             candidates.push({
               id: `be:${enq.id}:${enq.status}`,
               kind: "buyer_update",
-              title: `चौकशी अपडेट #${enq.enquiry_code}: ${enq.status.toUpperCase()}`,
-              body: `${enq.target_name} ने प्रतिसाद दिला आहे.`,
+              title: isMr
+                ? `चौकशी अपडेट #${enq.enquiry_code}: ${enq.status.toUpperCase()}`
+                : isHi
+                ? `पूछताछ अपडेट #${enq.enquiry_code}: ${enq.status.toUpperCase()}`
+                : `Enquiry Update #${enq.enquiry_code}: ${enq.status.toUpperCase()}`,
+              body: isMr
+                ? `${enq.target_name} ने प्रतिसाद दिला आहे.`
+                : isHi
+                ? `${enq.target_name} ने जवाब दिया है।`
+                : `${enq.target_name} has responded.`,
               href: "/bookings",
               createdAt: enq.updated_at || enq.created_at || new Date().toISOString(),
               read: false,
@@ -1142,17 +1232,24 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
       });
       setNotificationPermission(res);
       if (res === "granted") {
+        const curLang = languageRef.current;
+        const enabledBody =
+          curLang === "mr"
+            ? "नवीन बुकिंग, ऑर्डर आणि चौकशी येताच तुम्हाला येथे नोटिफिकेशन मिळेल."
+            : curLang === "hi"
+            ? "नई बुकिंग, ऑर्डर और पूछताछ आते ही आपको यहाँ नोटिफिकेशन मिलेगा।"
+            : "You will receive instant alerts here for new bookings, orders, and enquiries.";
         await fireBrowserNotification(
-          "MeKisan OS Alerts Enabled ✓",
-          "नवीन बुकिंग, ऑर्डर आणि चौकशी येताच तुम्हाला येथे नोटिफिकेशन मिळेल.",
+          curLang === "mr" ? "MeKisan OS अलर्ट सुरू ✓" : "MeKisan OS Alerts Enabled ✓",
+          enabledBody,
           isSellerRef.current ? "/seller" : "/bookings",
           "mekisan-alerts-enabled"
         );
         playAlertTone();
         setToastAlert({
           id: `perm-${Date.now()}`,
-          title: "Notifications Enabled ✓",
-          body: "नवीन बुकिंग, ऑर्डर आणि चौकशी येताच अलर्ट मिळेल.",
+          title: curLang === "mr" ? "Notifications सुरू ✓" : "Notifications Enabled ✓",
+          body: enabledBody,
           href: isSellerRef.current ? "/seller" : "/bookings",
         });
         if (accessTokenRef.current) {

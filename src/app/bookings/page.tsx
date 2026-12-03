@@ -905,7 +905,7 @@ export default function BookingsPage() {
       setCheckoutStep("upi_qr");
       setOrderError(null);
     } catch {
-      setOrderError("UPI QR तयार करताना त्रुटी आली. कृपया पुन्हा प्रयत्न करा.");
+      setOrderError(t.upiQrErrorMsg);
     }
   };
 
@@ -1216,7 +1216,7 @@ export default function BookingsPage() {
                   {confirmedOrder.delivery_mode === "delivery" && confirmedOrder.delivery_otp && (
                     <p className="mt-1 inline-flex items-center gap-1 rounded-lg bg-[#E8F5E9] px-2 py-0.5 text-xs leading-[1.4] font-extrabold text-[#14532D] dark:bg-[#0B120E] dark:text-[#A5D6A7]">
                       <KeyRound className="h-3 w-3" />
-                      Delivery OTP: {confirmedOrder.delivery_otp} (पार्टनर आल्यावर द्या)
+                      {t.deliveryOtpLabel}: {confirmedOrder.delivery_otp} ({t.giveToPartnerHint})
                     </p>
                   )}
                   <div className="mt-2">
@@ -1225,7 +1225,7 @@ export default function BookingsPage() {
                       className="inline-flex items-center gap-1 rounded-xl bg-[#1B5E20] px-3 py-1.5 text-xs leading-[1.4] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
                     >
                       <Package className="h-3.5 w-3.5" />
-                      My Orders मध्ये लाइव्ह ट्रॅक करा →
+                      {t.trackLiveOrdersBtn}
                     </Link>
                   </div>
                 </div>
@@ -1260,7 +1260,7 @@ export default function BookingsPage() {
                       className="inline-flex items-center gap-1 rounded-xl bg-[#1B5E20] px-3 py-1.5 text-xs leading-[1.4] font-extrabold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
                     >
                       <MessageSquare className="h-3.5 w-3.5" />
-                      My Orders (Enquiries) मध्ये पहा →
+                      {t.viewEnquiriesOrdersBtn}
                     </Link>
                   </div>
                 </div>
@@ -1897,11 +1897,23 @@ export default function BookingsPage() {
                     {cleanWa ? (
                       <a
                         href={`https://wa.me/91${cleanWa}?text=${encodeURIComponent(
-                          isShop
-                            ? `नमस्कार ${ownerName}, MeKisan OS वरून "${businessName}" मधून उत्पादने व माहिती हवी आहे.`
-                            : `नमस्कार ${ownerName}, MeKisan OS वरून "${businessName}" (₹${activeProvider!.rate}/${formatRateUnit(
+                          language === "mr"
+                            ? isShop
+                              ? `नमस्कार ${ownerName}, MeKisan OS वरून "${businessName}" मधून उत्पादने व माहिती हवी आहे.`
+                              : `नमस्कार ${ownerName}, MeKisan OS वरून "${businessName}" (₹${activeProvider!.rate}/${formatRateUnit(
+                                  activeProvider!.rate_unit
+                                )}) बद्दल माहिती हवी आहे.`
+                            : language === "hi"
+                            ? isShop
+                              ? `नमस्ते ${ownerName}, MeKisan OS से "${businessName}" के उत्पादों और जानकारी के लिए संपर्क कर रहा हूँ।`
+                              : `नमस्ते ${ownerName}, MeKisan OS से "${businessName}" (₹${activeProvider!.rate}/${formatRateUnit(
+                                  activeProvider!.rate_unit
+                                )}) के बारे में जानकारी चाहिए।`
+                            : isShop
+                            ? `Hello ${ownerName}, I found "${businessName}" on MeKisan OS and would like product details.`
+                            : `Hello ${ownerName}, I found "${businessName}" (₹${activeProvider!.rate}/${formatRateUnit(
                                 activeProvider!.rate_unit
-                              )}) बद्दल माहिती हवी आहे.`
+                              )}) on MeKisan OS and would like booking details.`
                         )}`}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -2866,7 +2878,11 @@ export default function BookingsPage() {
                       .replace(/\D/g, "")
                       .slice(-10)}?text=${encodeURIComponent(
                       enqMessage.trim() ||
-                        `नमस्कार, MeKisan OS वरून "${enquiryTarget.name}" बद्दल माहिती हवी आहे.`
+                        (language === "mr"
+                          ? `नमस्कार, MeKisan OS वरून "${enquiryTarget.name}" बद्दल माहिती हवी आहे.`
+                          : language === "hi"
+                          ? `नमस्ते, MeKisan OS से "${enquiryTarget.name}" के बारे में जानकारी चाहिए।`
+                          : `Hello, I found "${enquiryTarget.name}" on MeKisan OS and would like more details.`)
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -2905,8 +2921,7 @@ export default function BookingsPage() {
             (sum, p) => sum + (shopCartQty[p.id] || 0) * Number(p.price || 0),
             0
           );
-          const allChipLabel =
-            language === "mr" ? "सर्व" : language === "hi" ? "सभी" : "All";
+          const allChipLabel = t.allFilterLabel || "All";
 
           return (
             <div className="fixed inset-0 z-50 flex flex-col bg-[#F5F8F4] text-[#142815] dark:bg-[#0B120E] dark:text-[#F1F5F2]">
@@ -3435,14 +3450,14 @@ export default function BookingsPage() {
                         <div>
                           <label className="text-xs font-bold">
                             {cartProducts.length > 0
-                              ? "Note / Custom Item (Optional)"
-                              : "Item / Medicine Name & Quantity *"}
+                              ? t.customItemOptionalLabel
+                              : t.customItemRequiredLabel}
                           </label>
                           <input
                             type="text"
                             value={customOrderNote}
                             onChange={(e) => setCustomOrderNote(e.target.value)}
-                            placeholder="e.g. Neem Oil 1L × 2"
+                            placeholder={t.customItemPlaceholder}
                             className="mt-1 w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2.5 text-xs font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
                           />
                         </div>

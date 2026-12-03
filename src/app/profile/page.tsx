@@ -192,12 +192,12 @@ export default function ProfilePage() {
               {isSellerView ? (
                 <>
                   <ShoppingBag className="h-3.5 w-3.5" />
-                  <span>Buyer</span>
+                  <span>{t.buyerRoleChip}</span>
                 </>
               ) : (
                 <>
                   <Store className="h-3.5 w-3.5" />
-                  <span>Seller</span>
+                  <span>{t.sellerRoleChip}</span>
                 </>
               )}
             </button>
@@ -623,19 +623,19 @@ export default function ProfilePage() {
               {isSellerView ? (
                 <>
                   <p className="leading-relaxed text-gray-600 dark:text-gray-300">
-                    • <strong>Catalog & Stock:</strong> तुमची उत्पादने, खते, बियाणे व रोपवाटिका किंमत प्रोफाइलमधील &ldquo;{t.sellerListingsLabel}&rdquo; मधून कधीही अपडेट करा.
+                    • <strong>{t.helpSellerCatalogTitle}</strong> {t.helpSellerCatalogDesc}
                   </p>
                   <p className="leading-relaxed text-gray-600 dark:text-gray-300">
-                    • <strong>Auto-Dispatch:</strong> नवीन ऑर्डर आल्यावर थेट जवळच्या डिलिव्हरी पार्टनरकडे पाठवली जाते.
+                    • <strong>{t.helpSellerDispatchTitle}</strong> {t.helpSellerDispatchDesc}
                   </p>
                 </>
               ) : (
                 <>
                   <p className="leading-relaxed text-gray-600 dark:text-gray-300">
-                    • <strong>Live Tracking & OTP:</strong> ऑर्डर ट्रॅक करण्यासाठी आणि डिलिव्हरी OTP पाहण्यासाठी &ldquo;{t.myOrdersLabel}&rdquo; उघडा.
+                    • <strong>{t.helpBuyerTrackTitle}</strong> {t.helpBuyerTrackDesc}
                   </p>
                   <p className="leading-relaxed text-gray-600 dark:text-gray-300">
-                    • <strong>Scan History:</strong> स्कॅन केलेले पान किंवा फळ रिपोर्ट्स कधीही पुन्हा वाचता येतात.
+                    • <strong>{t.helpBuyerScanTitle}</strong> {t.helpBuyerScanDesc}
                   </p>
                 </>
               )}

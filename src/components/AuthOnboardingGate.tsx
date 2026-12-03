@@ -80,6 +80,37 @@ export default function AuthOnboardingGate({
     }
   }, [supabaseUser, customFarmerName, farmerPhone, nameInput, phoneInput]);
 
+  const hasVerifiedGps = Boolean(
+    location &&
+      location.source === "gps" &&
+      typeof location.lat === "number" &&
+      typeof location.lon === "number" &&
+      Number.isFinite(location.lat) &&
+      Number.isFinite(location.lon) &&
+      !(location.lat === 0 && location.lon === 0)
+  );
+
+  // Sync newly captured live GPS into Supabase user_metadata for returning users
+  useEffect(() => {
+    if (!supabaseUser || !hasVerifiedGps || !location) return;
+    const meta = (supabaseUser.user_metadata || {}) as Record<string, unknown>;
+    if (meta.farmer_location_source === "gps" && typeof meta.farmer_lat === "number") return;
+    const sb = getSupabaseBrowserClient();
+    if (!sb) return;
+    void sb.auth
+      .updateUser({
+        data: {
+          farmer_village: location.name,
+          farmer_district: location.district || "",
+          farmer_state: location.state || "",
+          farmer_lat: location.lat,
+          farmer_lon: location.lon,
+          farmer_location_source: "gps",
+        },
+      })
+      .catch(() => {});
+  }, [supabaseUser, hasVerifiedGps, location]);
+
   if (isPublicPath) {
     return <>{children}</>;
   }
@@ -223,42 +254,11 @@ export default function AuthOnboardingGate({
   }
 
   // Step 2: Farmer & Seller Profile Onboarding + Compulsory Live GPS Gate
-  const hasVerifiedGps = Boolean(
-    location &&
-      location.source === "gps" &&
-      typeof location.lat === "number" &&
-      typeof location.lon === "number" &&
-      Number.isFinite(location.lat) &&
-      Number.isFinite(location.lon) &&
-      !(location.lat === 0 && location.lon === 0)
-  );
-
   const needsProfileOnboarding =
     supabaseUser &&
     (!onboardingCompleted ||
       !farmerPhone ||
       farmerPhone.replace(/\D/g, "").length < 10);
-
-  // Sync newly captured live GPS into Supabase user_metadata for returning users
-  useEffect(() => {
-    if (!supabaseUser || !hasVerifiedGps || !location) return;
-    const meta = (supabaseUser.user_metadata || {}) as Record<string, unknown>;
-    if (meta.farmer_location_source === "gps" && typeof meta.farmer_lat === "number") return;
-    const sb = getSupabaseBrowserClient();
-    if (!sb) return;
-    void sb.auth
-      .updateUser({
-        data: {
-          farmer_village: location.name,
-          farmer_district: location.district || "",
-          farmer_state: location.state || "",
-          farmer_lat: location.lat,
-          farmer_lon: location.lon,
-          farmer_location_source: "gps",
-        },
-      })
-      .catch(() => {});
-  }, [supabaseUser, hasVerifiedGps, location]);
 
   if (needsProfileOnboarding || (supabaseUser && !hasVerifiedGps)) {
     // Returning user whose profile is complete but live GPS hasn't been captured yet

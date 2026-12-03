@@ -7,6 +7,7 @@ export type ProductCategoryId =
   | "seed"
   | "fertilizer"
   | "pump"
+  | "tool"
   | "medicine"
   | "organic"
   | "nursery";
@@ -80,14 +81,14 @@ export const PRODUCT_CATEGORY_META: Record<
   pump: {
     emoji: "🎒",
     labels: {
-      mr: "फवारणी पंप व अवजारे",
-      en: "Spray Pumps & Tools",
-      hi: "स्प्रे पंप व उपकरण",
-      kn: "ಸ್ಪ್ರೇ ಪಂಪ್ ಮತ್ತು ಉಪಕರಣಗಳು",
-      bn: "স্প্রে পাম্প ও সরঞ্জাম",
-      te: "స్ప్రే పంప్ & పరికరాలు",
-      ta: "தெளிப்பான் & கருவிகள்",
-      gu: "સ્પ્રે પંપ અને સાધનો",
+      mr: "फवारणी पंप",
+      en: "Spray Pumps",
+      hi: "स्प्रे पंप",
+      kn: "ಸ್ಪ್ರೇ ಪಂಪ್",
+      bn: "স্প্রে পাম্প",
+      te: "స్ప్రే పంప్",
+      ta: "தெளிப்பான்",
+      gu: "સ્પ્રે પંપ",
     },
     dbType: "chemical",
     searchAliases: [
@@ -99,12 +100,57 @@ export const PRODUCT_CATEGORY_META: Record<
       "knapsack",
       "nozzle",
       "drip",
-      "tool",
-      "tools",
       "पंप",
       "फवारणी",
       "स्प्रे",
+    ],
+  },
+  tool: {
+    emoji: "🛠️",
+    labels: {
+      mr: "शेती अवजारे व साधने",
+      en: "Farm Tools & Equipment",
+      hi: "कृषि औजार व उपकरण",
+      kn: "ಕೃಷಿ ಉಪಕರಣಗಳು",
+      bn: "কৃষি সরঞ্জাম",
+      te: "వ్యవసాయ పనిముట్లు",
+      ta: "விவசாயக் கருவிகள்",
+      gu: "ખેતીના ઓજારો અને સાધનો",
+    },
+    dbType: "chemical",
+    searchAliases: [
+      "tool",
+      "tools",
+      "equipment",
+      "hardware",
+      "sickle",
+      "vila",
+      "weeder",
+      "khurpi",
+      "khurpe",
+      "secateur",
+      "cutter",
+      "shear",
+      "spade",
+      "shovel",
+      "hoe",
+      "tarpaulin",
+      "tadpatri",
+      "mulching",
+      "shade net",
+      "crate",
+      "gloves",
+      "avjare",
+      "avzare",
       "अवजारे",
+      "साधने",
+      "विळा",
+      "खुरपे",
+      "फावडे",
+      "ताडपत्री",
+      "मल्चिंग",
+      "औजार",
+      "उपकरण",
     ],
   },
   nursery: {
@@ -331,6 +377,72 @@ export const CATALOG_PRESETS: CatalogPresetItem[] = [
     pack_size: "1 Set",
   },
 
+  // Farm Tools & Equipment (शेती अवजारे व साधने)
+  {
+    id: "preset:tool-secateur",
+    name: "Garden Pruning Shear / Secateur Cutter (छाटणी कात्री)",
+    technical_name: "High Carbon Steel Pruning Secateur Tool",
+    category: "tool",
+    type: "chemical",
+    pack_size: "1 Unit",
+  },
+  {
+    id: "preset:tool-sickle",
+    name: "Harvest Sickle / Vila (धारदार विळा)",
+    technical_name: "Tempered Steel Serrated Harvest Sickle Tool",
+    category: "tool",
+    type: "chemical",
+    pack_size: "1 Unit",
+  },
+  {
+    id: "preset:tool-weeder",
+    name: "Hand Weeder / Khurpi Set (खुरपे / तण काढणी अवजार)",
+    technical_name: "Forged Steel Hand Weeder Tool",
+    category: "tool",
+    type: "chemical",
+    pack_size: "1 Unit",
+  },
+  {
+    id: "preset:tool-spade",
+    name: "Heavy Farm Spade / Phawda (शेती फावडे)",
+    technical_name: "Tempered Iron Blade Spade with Handle Tool",
+    category: "tool",
+    type: "chemical",
+    pack_size: "1 Unit",
+  },
+  {
+    id: "preset:tool-tarpaulin",
+    name: "Waterproof Farm Tarpaulin Sheet (ताडपत्री)",
+    technical_name: "UV Stabilized HDPE Farm Tarpaulin 18x24 ft Tool",
+    category: "tool",
+    type: "chemical",
+    pack_size: "1 Sheet",
+  },
+  {
+    id: "preset:tool-mulching",
+    name: "Silver-Black Mulching Film Roll (मल्चिंग पेपर)",
+    technical_name: "25 Micron UV Mulching Film 400m Equipment",
+    category: "tool",
+    type: "chemical",
+    pack_size: "1 Roll (400m)",
+  },
+  {
+    id: "preset:tool-crate",
+    name: "Heavy Plastic Harvest Crate 25kg (हार्वेस्ट कॅरेट)",
+    technical_name: "Food-Grade HDPE Agricultural Harvest Crate Tool",
+    category: "tool",
+    type: "chemical",
+    pack_size: "1 Crate",
+  },
+  {
+    id: "preset:tool-ppe",
+    name: "Spray Safety Kit — Gloves, Mask & Goggles (फवारणी सुरक्षा संच)",
+    technical_name: "Chemical Resistant Spray PPE Safety Kit Tool",
+    category: "tool",
+    type: "chemical",
+    pack_size: "1 Set",
+  },
+
   // Nursery / Ropvatika Saplings (रोपवाटिका / नर्सरी रोपे)
   {
     id: "preset:nursery-tomato",
@@ -394,7 +506,8 @@ export function normalizeCategoryId(raw?: string | null): ProductCategoryId {
   const val = String(raw || "").trim().toLowerCase();
   if (val === "seed" || val === "seeds") return "seed";
   if (val === "fertilizer" || val === "fertilizers") return "fertilizer";
-  if (val === "pump" || val === "tool" || val === "tools" || val === "sprayer") return "pump";
+  if (val === "pump" || val === "pumps" || val === "sprayer" || val === "sprayers") return "pump";
+  if (val === "tool" || val === "tools" || val === "equipment" || val === "hardware") return "tool";
   if (val === "nursery" || val === "ropvatika" || val === "sapling") return "nursery";
   if (val === "organic") return "organic";
   return "medicine";
@@ -409,7 +522,7 @@ export function inferProductCategory(product?: {
   if (!product) return "medicine";
   if (product.category && String(product.category).trim()) {
     const explicit = String(product.category).trim().toLowerCase();
-    if (["seed", "fertilizer", "pump", "tool", "nursery", "organic", "medicine"].includes(explicit)) {
+    if (["seed", "fertilizer", "pump", "tool", "tools", "nursery", "organic", "medicine"].includes(explicit)) {
       return normalizeCategoryId(explicit);
     }
   }
@@ -430,15 +543,42 @@ export function inferProductCategory(product?: {
     return "nursery";
   }
   if (
-    hay.includes("[pump]") ||
     hay.includes("[tool]") ||
+    hay.includes("[tools]") ||
     hay.includes("[अवजारे") ||
+    hay.includes("sickle") ||
+    hay.includes("weeder") ||
+    hay.includes("khurpi") ||
+    hay.includes("khurpe") ||
+    hay.includes("secateur") ||
+    hay.includes("pruning shear") ||
+    hay.includes("spade") ||
+    hay.includes("shovel") ||
+    hay.includes("phawda") ||
+    hay.includes("tarpaulin") ||
+    hay.includes("tadpatri") ||
+    hay.includes("mulching") ||
+    hay.includes("shade net") ||
+    hay.includes("harvest crate") ||
+    hay.includes("farm tool") ||
+    hay.includes("equipment") ||
+    hay.includes("विळा") ||
+    hay.includes("खुरपे") ||
+    hay.includes("फावडे") ||
+    hay.includes("ताडपत्री") ||
+    hay.includes("अवजारे") ||
+    hay.includes("साधने") ||
+    hay.includes("कात्री")
+  ) {
+    return "tool";
+  }
+  if (
+    hay.includes("[pump]") ||
     hay.includes("spray pump") ||
     hay.includes("sprayer") ||
     hay.includes("knapsack") ||
     hay.includes("nozzle") ||
     hay.includes("drip") ||
-    hay.includes("secateur") ||
     hay.includes("फवारणी पंप") ||
     hay.includes("पंप") ||
     hay.includes("पॉवर स्प्रेअर")

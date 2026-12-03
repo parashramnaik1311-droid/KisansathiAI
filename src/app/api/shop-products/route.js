@@ -188,17 +188,19 @@ export async function POST(request) {
       product_id = createdProd.id;
     } else if (!product_id) {
       const name = String(body?.name || "").trim();
-      const technical_name = String(body?.technical_name || "").trim();
       const category = normalizeCategoryId(body?.category || body?.type);
+      const pack_size = String(body?.pack_size || "").trim() || "1 Unit";
+      const catTag = PRODUCT_CATEGORY_META[category]?.labels?.en || category;
+      const technical_name =
+        String(body?.technical_name || "").trim() || `${name} - ${catTag}`;
       const type =
         body?.type === "organic" || PRODUCT_CATEGORY_META[category]?.dbType === "organic"
           ? "organic"
           : "chemical";
-      const pack_size = String(body?.pack_size || "").trim();
 
-      if (!name || !technical_name || !pack_size) {
+      if (!name) {
         return NextResponse.json(
-          { error: "Select a product_id or provide name, technical_name, and pack_size.", code: "VALIDATION_ERROR" },
+          { error: "Select a product_id or provide product name.", code: "VALIDATION_ERROR" },
           { status: 400 }
         );
       }

@@ -586,17 +586,17 @@ export default function SellerHubPanel({
       setProdErr(t.selectCatalogPlaceholder);
       return;
     }
-    if (
-      !editingProdProductId &&
-      prodMode === "custom" &&
-      (!prodForm.name.trim() || !prodForm.technical_name.trim() || !prodForm.pack_size.trim())
-    ) {
-      setProdErr(`${t.productNamePlaceholder} / ${t.techBrandPlaceholder} / ${t.packSizePlaceholder}`);
+    if (!editingProdProductId && prodMode === "custom" && !prodForm.name.trim()) {
+      setProdErr(t.productNamePlaceholder);
       return;
     }
     setProdBusy(true);
     setProdErr(null);
     try {
+      const resolvedPackSize = prodForm.pack_size.trim() || "1 Unit";
+      const catLabel = PRODUCT_CATEGORY_META[prodForm.category]?.labels?.en || prodForm.category;
+      const resolvedTechName =
+        prodForm.technical_name.trim() || `${prodForm.name.trim()} - ${catLabel}`;
       const payload =
         editingProdProductId
           ? {
@@ -617,10 +617,10 @@ export default function SellerHubPanel({
           : {
               shop_id: addProdShop.id,
               name: prodForm.name.trim(),
-              technical_name: prodForm.technical_name.trim(),
+              technical_name: resolvedTechName,
               category: prodForm.category,
               type: PRODUCT_CATEGORY_META[prodForm.category]?.dbType || prodForm.type,
-              pack_size: prodForm.pack_size.trim(),
+              pack_size: resolvedPackSize,
               price: priceNum,
               in_stock: prodForm.in_stock,
               photo: prodForm.photo || undefined,
@@ -2286,7 +2286,7 @@ export default function SellerHubPanel({
                 (prodMode === "catalog" ? (
                   <>
                     <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
-                      {(["all", "fertilizer", "seed", "pump", "nursery", "medicine", "organic"] as const).map(
+                      {(["all", "fertilizer", "seed", "pump", "tool", "nursery", "medicine", "organic"] as const).map(
                         (cid) => (
                           <button
                             key={cid}
@@ -2343,6 +2343,7 @@ export default function SellerHubPanel({
                       <option value="fertilizer">{t.itemCategoryFertilizerOnly}</option>
                       <option value="seed">{t.itemCategorySeed}</option>
                       <option value="pump">{t.itemCategoryPump}</option>
+                      <option value="tool">{t.itemCategoryTools}</option>
                       <option value="nursery">{t.itemCategoryNursery}</option>
                       <option value="medicine">💊 {t.itemCategoryMedicine}</option>
                       <option value="organic">🌿 {t.itemCategoryOrganic}</option>
@@ -2357,36 +2358,42 @@ export default function SellerHubPanel({
                     />
                     <input
                       type="text"
-                      required
                       value={prodForm.technical_name}
                       onChange={(e) =>
                         setProdForm((p) => ({ ...p, technical_name: e.target.value }))
                       }
-                      placeholder={t.techBrandPlaceholder}
+                      placeholder={t.techBrandOptionalPlaceholder}
                       className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
                     />
-                    <div className="grid grid-cols-2 gap-2">
+                    <div
+                      className={
+                        prodForm.category === "tool" || prodForm.category === "pump"
+                          ? "grid grid-cols-1"
+                          : "grid grid-cols-2 gap-2"
+                      }
+                    >
                       <input
                         type="text"
-                        required
                         value={prodForm.pack_size}
                         onChange={(e) => setProdForm((p) => ({ ...p, pack_size: e.target.value }))}
-                        placeholder={t.packSizePlaceholder}
+                        placeholder={t.packSizeOptionalPlaceholder}
                         className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
                       />
-                      <select
-                        value={prodForm.type}
-                        onChange={(e) =>
-                          setProdForm((p) => ({
-                            ...p,
-                            type: e.target.value === "organic" ? "organic" : "chemical",
-                          }))
-                        }
-                        className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
-                      >
-                        <option value="chemical">{t.chemicalOptionLabel}</option>
-                        <option value="organic">{t.organicOptionLabel}</option>
-                      </select>
+                      {prodForm.category !== "tool" && prodForm.category !== "pump" && (
+                        <select
+                          value={prodForm.type}
+                          onChange={(e) =>
+                            setProdForm((p) => ({
+                              ...p,
+                              type: e.target.value === "organic" ? "organic" : "chemical",
+                            }))
+                          }
+                          className="rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-semibold dark:border-[#26382E] dark:bg-[#0B120E]"
+                        >
+                          <option value="chemical">{t.chemicalOptionLabel}</option>
+                          <option value="organic">{t.organicOptionLabel}</option>
+                        </select>
+                      )}
                     </div>
                   </>
                 ))}

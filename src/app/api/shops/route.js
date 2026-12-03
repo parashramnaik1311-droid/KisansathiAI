@@ -485,14 +485,15 @@ export async function POST(request) {
         productId = up.data.id;
       } else if (!productId) {
         const pname = String(item?.name || "").trim();
-        const tech = String(item?.technical_name || "").trim();
         const pcat = normalizeCategoryId(item?.category || item?.type || (shop_type === "nursery" ? "nursery" : "medicine"));
         const ptype =
           item?.type === "organic" || PRODUCT_CATEGORY_META[pcat]?.dbType === "organic"
             ? "organic"
             : "chemical";
-        const pack = String(item?.pack_size || "1 Pack").trim();
-        if (!pname || !tech) continue;
+        const pack = String(item?.pack_size || "").trim() || "1 Unit";
+        const catTag = PRODUCT_CATEGORY_META[pcat]?.labels?.en || pcat;
+        const tech = String(item?.technical_name || "").trim() || `${pname} - ${catTag}`;
+        if (!pname) continue;
 
         let up = await supabase
           .from("products")

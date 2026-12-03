@@ -982,7 +982,7 @@ export default function BookingsPage() {
           .filter(
             (item) =>
               Number(item.price) > 0 &&
-              (item.product_id || (item.name.trim() && item.technical_name.trim()))
+              (item.product_id || item.name.trim())
           )
           .map((item) => {
             const cat = item.categoryTag || (isNursery ? "nursery" : "medicine");
@@ -990,13 +990,17 @@ export default function BookingsPage() {
               cat === "organic" || cat === "seed" || cat === "nursery"
                 ? "organic"
                 : "chemical";
+            const pack = item.pack_size.trim() || "1 Unit";
+            const techFallback = `${item.name.trim()} - ${
+              PRODUCT_CATEGORY_META[cat]?.labels?.en || cat
+            }`;
             return {
               product_id: item.isCustom ? "" : item.product_id,
               name: item.name.trim(),
-              technical_name: item.technical_name.trim(),
+              technical_name: item.technical_name.trim() || techFallback,
               category: cat,
               type: dbType,
-              pack_size: item.pack_size.trim() || "1 Pack",
+              pack_size: pack,
               price: Number(item.price),
               in_stock: item.in_stock,
               photo: item.photo || "",
@@ -2503,6 +2507,7 @@ export default function BookingsPage() {
                               <option value="fertilizer">{t.itemCategoryFertilizerOnly}</option>
                               <option value="seed">{t.itemCategorySeed}</option>
                               <option value="pump">{t.itemCategoryPump}</option>
+                              <option value="tool">{t.itemCategoryTools}</option>
                               <option value="nursery">{t.itemCategoryNursery}</option>
                               <option value="medicine">{t.itemCategoryMedicine}</option>
                               <option value="organic">{t.itemCategoryOrganic}</option>

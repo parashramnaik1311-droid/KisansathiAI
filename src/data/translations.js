@@ -3939,6 +3939,10 @@ const FULL_UI_LOCALIZATION_2 = {
     helpBuyerTrackDesc: "ऑर्डर ट्रॅक करण्यासाठी आणि डिलिव्हरी OTP पाहण्यासाठी माझे ऑर्डर्स उघडा.",
     helpBuyerScanTitle: "स्कॅन रिपोर्ट इतिहास:",
     helpBuyerScanDesc: "स्कॅन केलेले पान किंवा फळ रिपोर्ट्स कधीही पुन्हा वाचता येतात.",
+    itemCategoryPump: "🎒 फवारणी पंप",
+    itemCategoryTools: "🛠️ शेती अवजारे व साधने",
+    techBrandOptionalPlaceholder: "ब्रँड / कंपनी / तपशील (ऐच्छिक)",
+    packSizeOptionalPlaceholder: "साईझ / प्रमाण (उदा. 1 नग, 500 g)",
   },
   en: {
     sellerNotifBannerPrompt: "Allow notifications to get instant alerts for new enquiries, orders, and bookings.",
@@ -3969,6 +3973,10 @@ const FULL_UI_LOCALIZATION_2 = {
     helpBuyerTrackDesc: "Open My Orders to track deliveries live and view your Delivery OTP.",
     helpBuyerScanTitle: "Scan History:",
     helpBuyerScanDesc: "Revisit and read any previously scanned leaf or fruit reports anytime.",
+    itemCategoryPump: "🎒 Spray Pumps",
+    itemCategoryTools: "🛠️ Farm Tools & Equipment",
+    techBrandOptionalPlaceholder: "Brand / Model / Details (Optional)",
+    packSizeOptionalPlaceholder: "Size / Unit (e.g. 1 Unit, 500 g)",
   },
   hi: {
     sellerNotifBannerPrompt: "नई पूछताछ, ऑर्डर और बुकिंग के तुरंत अलर्ट पाने के लिए नोटिफिकेशन Allow करें।",
@@ -3999,6 +4007,10 @@ const FULL_UI_LOCALIZATION_2 = {
     helpBuyerTrackDesc: "ऑर्डर लाइव ट्रैक करने और डिलीवरी OTP देखने के लिए मेरे ऑर्डर खोलें।",
     helpBuyerScanTitle: "स्कैन इतिहास:",
     helpBuyerScanDesc: "स्कैन की गई पत्ती या फल की रिपोर्ट कभी भी दोबारा पढ़ सकते हैं।",
+    itemCategoryPump: "🎒 स्प्रे पंप",
+    itemCategoryTools: "🛠️ कृषि औजार व उपकरण",
+    techBrandOptionalPlaceholder: "ब्रांड / मॉडल / विवरण (वैकल्पिक)",
+    packSizeOptionalPlaceholder: "साइज / यूनिट (उदा. 1 Unit, 500 g)",
   },
   kn: {
     sellerNotifBannerPrompt: "ಹೊಸ ವಿಚಾರಣೆ, ಆರ್ಡರ್ ಮತ್ತು ಬುಕಿಂಗ್ ಎಚ್ಚರಿಕೆಗಳನ್ನು ಪಡೆಯಲು Notifications Allow ಮಾಡಿ.",
@@ -4029,6 +4041,10 @@ const FULL_UI_LOCALIZATION_2 = {
     helpBuyerTrackDesc: "ಆರ್ಡರ್ ಟ್ರ್ಯಾಕ್ ಮಾಡಲು ಮತ್ತು ಡೆಲಿವರಿ OTP ನೋಡಲು ನನ್ನ ಆರ್ಡರ್‌ಗಳನ್ನು ತೆರೆಯಿರಿ.",
     helpBuyerScanTitle: "ಸ್ಕ್ಯಾನ್ ಇತಿಹಾಸ:",
     helpBuyerScanDesc: "ಸ್ಕ್ಯಾನ್ ಮಾಡಿದ ಎಲೆ ಅಥವಾ ಹಣ್ಣಿನ ವರದಿಗಳನ್ನು ಯಾವಾಗ ಬೇಕಾದರೂ ಮತ್ತೆ ಓದಬಹುದು.",
+    itemCategoryPump: "🎒 ಸ್ಪ್ರೇ ಪಂಪ್",
+    itemCategoryTools: "🛠️ ಕೃಷಿ ಉಪಕರಣಗಳು",
+    techBrandOptionalPlaceholder: "ಬ್ರ್ಯಾಂಡ್ / ವಿವರ (ಐಚ್ಛಿಕ)",
+    packSizeOptionalPlaceholder: "ಅಳತೆ / ಯುನಿಟ್ (ಉದಾ. 1 Unit)",
   },
   bn: {
     sellerNotifBannerPrompt: "নতুন অর্ডার, বুকিং ও জিজ্ঞাসার তাৎক্ষণিক অ্যালার্ট পেতে Notifications Allow করুন।",
@@ -4059,6 +4075,10 @@ const FULL_UI_LOCALIZATION_2 = {
     helpBuyerTrackDesc: "অর্ডার ট্র্যাক করতে ও ডেলিভারি OTP দেখতে আমার অর্ডার খুলুন।",
     helpBuyerScanTitle: "স্ক্যান ইতিহাস:",
     helpBuyerScanDesc: "স্ক্যান করা পাতা বা ফলের রিপোর্ট যেকোনো সময় আবার দেখা যাবে।",
+    itemCategoryPump: "🎒 স্প্রে পাম্প",
+    itemCategoryTools: "🛠️ কৃষি সরঞ্জাম ও যন্ত্রপাতি",
+    techBrandOptionalPlaceholder: "ব্র্যান্ড / বিবরণ (ঐচ্ছিক)",
+    packSizeOptionalPlaceholder: "সাইজ / ইউনিট (যেমন 1 Unit)",
   },
   te: {
     sellerNotifBannerPrompt: "కొత్త విచారణలు, ఆర్డర్లు మరియు బుకింగ్ అలర్ట్‌ల కోసం Notifications Allow చేయండి.",
@@ -4089,6 +4109,10 @@ const FULL_UI_LOCALIZATION_2 = {
     helpBuyerTrackDesc: "ఆర్డర్ ట్రాక్ చేయడానికి మరియు డెలివరీ OTP చూడటానికి నా ఆర్డర్లు తెరవండి.",
     helpBuyerScanTitle: "స్కాన్ హిస్టరీ:",
     helpBuyerScanDesc: "స్కాన్ చేసిన ఆకు లేదా పండు రిపోర్ట్‌లను ఎప్పుడైనా మళ్లీ చదవవచ్చు.",
+    itemCategoryPump: "🎒 స్ప్రే పంప్",
+    itemCategoryTools: "🛠️ వ్యవసాయ పనిముట్లు",
+    techBrandOptionalPlaceholder: "బ్రాండ్ / వివరాలు (ఐచ్ఛికం)",
+    packSizeOptionalPlaceholder: "సైజ్ / యూనిట్ (ఉదా. 1 Unit)",
   },
   ta: {
     sellerNotifBannerPrompt: "புதிய ஆர்டர்கள், முன்பதிவு மற்றும் விசாரணை எச்சரிக்கைகளுக்கு Notifications Allow செய்யவும்.",
@@ -4119,6 +4143,10 @@ const FULL_UI_LOCALIZATION_2 = {
     helpBuyerTrackDesc: "ஆர்டரைக் கண்காணிக்கவும் டெலிவரி OTP பார்க்கவும் எனது ஆர்டர்கள் பக்கத்தைத் திறக்கவும்.",
     helpBuyerScanTitle: "ஸ்கேன் வரலாறு:",
     helpBuyerScanDesc: "ஸ்கேன் செய்த இலை அல்லது பழ அறிக்கைகளை எப்போது வேண்டுமானாலும் மீண்டும் படிக்கலாம்.",
+    itemCategoryPump: "🎒 தெளிப்பான்",
+    itemCategoryTools: "🛠️ விவசாயக் கருவிகள்",
+    techBrandOptionalPlaceholder: "பிராண்ட் / விவரம் (விருப்பம்)",
+    packSizeOptionalPlaceholder: "அளவு / யூனிட் (எ.கா. 1 Unit)",
   },
   gu: {
     sellerNotifBannerPrompt: "નવી પૂછપરછ, ઓર્ડર અને બુકિંગના તુરંત એલર્ટ મેળવવા Notifications Allow કરો.",
@@ -4149,6 +4177,10 @@ const FULL_UI_LOCALIZATION_2 = {
     helpBuyerTrackDesc: "ઓર્ડર ટ્રેક કરવા અને ડિલિવરી OTP જોવા મારા ઓર્ડર્સ ખોલો.",
     helpBuyerScanTitle: "સ્કેન ઇતિહાસ:",
     helpBuyerScanDesc: "સ્કેન કરેલા પાન કે ફળના રિપોર્ટ ગમે ત્યારે ફરી વાંચી શકો છો.",
+    itemCategoryPump: "🎒 સ્પ્રે પંપ",
+    itemCategoryTools: "🛠️ ખેતીના ઓજારો અને સાધનો",
+    techBrandOptionalPlaceholder: "બ્રાન્ડ / વિગત (વૈકલ્પિક)",
+    packSizeOptionalPlaceholder: "સાઇઝ / યુનિટ (દા.ત. 1 Unit)",
   },
 };
 

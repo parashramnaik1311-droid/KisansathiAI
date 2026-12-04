@@ -370,6 +370,8 @@ export default function BookingsPage() {
   const [kycGstDoc, setKycGstDoc] = useState("");
   const [kycShopFrontDoc, setKycShopFrontDoc] = useState("");
   const [kycDocBusy, setKycDocBusy] = useState(false);
+  const [kycDocConsent, setKycDocConsent] = useState(false);
+  const [kycDocErrors, setKycDocErrors] = useState<Record<string, string>>({});
   const [catalog, setCatalog] = useState<CatalogProduct[]>([]);
   const [shopItems, setShopItems] = useState<RegItemRow[]>([emptyShopItemRow()]);
 
@@ -1448,6 +1450,12 @@ export default function BookingsPage() {
             "Please upload both Owner Aadhaar / ID Photo and Shop / Krushi License Photo for Admin Verification."
           );
         }
+        if (!kycDocConsent) {
+          throw new Error(
+            "Please accept the Document Safety & Legal Proof Warning before submitting your KYC documents."
+          );
+        }
+        setKycDocErrors({});
 
         const deviceId = getDeviceFingerprintId();
         const res = await fetch("/api/shops", {
@@ -1472,6 +1480,7 @@ export default function BookingsPage() {
             gst_number: shopGstNumber.trim().toUpperCase(),
             allow_self_delivery: shopAllowSelfDelivery,
             accepted_merchant_terms: acceptedMerchantTerms,
+            kyc_consent_accepted: kycDocConsent,
             device_fingerprint_id: deviceId,
             gps_captured: listingGpsCaptured,
             products: preparedProducts,
@@ -1486,6 +1495,9 @@ export default function BookingsPage() {
         });
         const json = await res.json();
         if (!res.ok) {
+          if (json?.docErrors && typeof json.docErrors === "object") {
+            setKycDocErrors(json.docErrors as Record<string, string>);
+          }
           throw new Error(
             json?.code === "LIMIT_REACHED" ? t.maxTwoListingsMsg : json?.error || "Failed to register shop"
           );
@@ -1543,6 +1555,8 @@ export default function BookingsPage() {
       setKycLicenseDoc("");
       setKycGstDoc("");
       setKycShopFrontDoc("");
+      setKycDocConsent(false);
+      setKycDocErrors({});
       setShopItems([emptyShopItemRow()]);
       setSelectedCat("all");
       setListingSuccessBanner(t.listingAddedBanner);
@@ -3201,61 +3215,103 @@ export default function BookingsPage() {
                   <div className="grid grid-cols-2 gap-2 text-[11px]">
                     {[
                       {
+                        key: "aadhaar_doc_url",
                         label: "Owner Aadhaar / ID *",
                         val: kycAadhaarDoc,
                         set: setKycAadhaarDoc,
                       },
                       {
+                        key: "license_doc_url",
                         label: "Krushi / Shop License *",
                         val: kycLicenseDoc,
                         set: setKycLicenseDoc,
                       },
                       {
+                        key: "gst_doc_url",
                         label: "GST / PAN Doc (Opt)",
                         val: kycGstDoc,
                         set: setKycGstDoc,
                       },
                       {
+                        key: "shop_front_photo_url",
                         label: "Shop Front Photo (Opt)",
                         val: kycShopFrontDoc,
                         set: setKycShopFrontDoc,
                       },
-                    ].map((docSlot) => (
-                      <label
-                        key={docSlot.label}
-                        className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-amber-400 bg-white p-2 text-center font-bold text-amber-950 dark:border-amber-700 dark:bg-[#0B120E] dark:text-amber-200"
-                      >
-                        <span className="truncate w-full">{docSlot.label}</span>
-                        {docSlot.val ? (
-                          <img
-                            src={docSlot.val}
-                            alt={docSlot.label}
-                            className="h-12 w-full rounded-lg object-cover border border-emerald-300"
+                    ].map((docSlot) => {
+                      const slotErr = kycDocErrors[docSlot.key];
+                      return (
+                        <label
+                          key={docSlot.label}
+                          className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed p-2 text-center font-bold dark:bg-[#0B120E] ${
+                            slotErr
+                              ? "border-rose-500 bg-rose-50 text-rose-900 dark:border-rose-700 dark:text-rose-200"
+                              : "border-amber-400 bg-white text-amber-950 dark:border-amber-700 dark:text-amber-200"
+                          }`}
+                        >
+                          <span className="truncate w-full">{docSlot.label}</span>
+                          {docSlot.val ? (
+                            <img
+                              src={docSlot.val}
+                              alt={docSlot.label}
+                              className="h-12 w-full rounded-lg object-cover border border-emerald-300"
+                            />
+                          ) : (
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                              + Upload Photo
+                            </span>
+                          )}
+                          {slotErr && (
+                            <span className="text-[10px] font-black text-rose-700 leading-tight">
+                              ⚠ {slotErr}
+                            </span>
+                          )}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const f = e.target.files?.[0];
+                              e.target.value = "";
+                              if (!f) return;
+                              setKycDocBusy(true);
+                              try {
+                                const compressed = await compressImageFile(f, 720, 0.78);
+                                docSlot.set(compressed);
+                                setKycDocErrors((prev) => {
+                                  const next = { ...prev };
+                                  delete next[docSlot.key];
+                                  return next;
+                                });
+                              } finally {
+                                setKycDocBusy(false);
+                              }
+                            }}
                           />
-                        ) : (
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
-                            + Upload Photo
-                          </span>
-                        )}
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={async (e) => {
-                            const f = e.target.files?.[0];
-                            e.target.value = "";
-                            if (!f) return;
-                            setKycDocBusy(true);
-                            try {
-                              const compressed = await compressImageFile(f, 720, 0.78);
-                              docSlot.set(compressed);
-                            } finally {
-                              setKycDocBusy(false);
-                            }
-                          }}
-                        />
-                      </label>
-                    ))}
+                        </label>
+                      );
+                    })}
+                  </div>
+
+                  {/* Mandatory Legal Safety & Proof Warning Consent */}
+                  <div className="rounded-xl border border-rose-200 bg-white p-2.5 text-[11px] space-y-1.5 dark:border-rose-900/50 dark:bg-[#101D15]">
+                    <p className="font-extrabold text-rose-900 dark:text-rose-200">
+                      🛡️ दस्तऐवज सुरक्षा व कायदेशीर सूचना (Document Privacy & Proof Warning):
+                    </p>
+                    <p className="font-semibold text-gray-700 dark:text-gray-300 leading-snug">
+                      तुमचे दस्तऐवज केवळ View-Only आहेत आणि फक्त ओळख/KYC पडताळणीसाठीच वापरले जातील — त्यांचा कुठेही गैरवापर होणार नाही. परंतु कोणताही फ्रॉड, नियमभंग किंवा हिंसाचार (violence / unlawful activity) झाल्यास हे दस्तऐवज कायदेशीर पुरावा म्हणून वापरले जातील.
+                    </p>
+                    <label className="flex cursor-pointer items-start gap-2 font-black text-[#142815] dark:text-[#F1F5F2] pt-0.5">
+                      <input
+                        type="checkbox"
+                        checked={kycDocConsent}
+                        onChange={(e) => setKycDocConsent(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 accent-[#1B5E20]"
+                      />
+                      <span>
+                        मी सहमत आहे: माझे सर्व दस्तऐवज खरे आहेत आणि वरील KYC व कायदेशीर अटी मला मान्य आहेत.
+                      </span>
+                    </label>
                   </div>
                 </div>
               )}

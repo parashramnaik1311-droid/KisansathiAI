@@ -877,6 +877,10 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
           fetch("/api/bookings?scope=seller", { headers, cache: "no-store" }),
           fetch("/api/orders?scope=seller", { headers, cache: "no-store" }),
           fetch("/api/enquiries?scope=seller", { headers, cache: "no-store" }),
+          fetch(`/api/notifications?role=${_sellerFlag ? "seller" : "buyer"}`, {
+            headers,
+            cache: "no-store",
+          }),
         ];
         const responses = await Promise.all(reqs);
         const jsons = await Promise.all(responses.map((r) => r.json().catch(() => ({}))));
@@ -888,6 +892,7 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
         const sellerBk = Array.isArray(jsons[3]?.bookings) ? jsons[3].bookings : [];
         const sellerOrd = Array.isArray(jsons[4]?.orders) ? jsons[4].orders : [];
         const sellerEnq = Array.isArray(jsons[5]?.enquiries) ? jsons[5].enquiries : [];
+        const adminPushList = Array.isArray(jsons[6]?.notifications) ? jsons[6].notifications : [];
 
         const lang = languageRef.current;
         const isMr = lang === "mr";
@@ -1131,6 +1136,22 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
           }
         }
 
+        for (const n of adminPushList) {
+          if (!n?.id) continue;
+          candidates.push({
+            id: `adm:${String(n.id)}`,
+            kind:
+              n.target_role === "seller" || String(n.badge || "").startsWith("KYC")
+                ? "order"
+                : "buyer_update",
+            title: String(n.title || "Me-Kisan OS"),
+            body: String(n.message || ""),
+            href: String(n.action_route || (n.target_role === "seller" ? "/seller" : "/")),
+            createdAt: String(n.created_at || new Date().toISOString()),
+            read: false,
+          });
+        }
+
         candidates.sort(
           (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
         );
@@ -1357,6 +1378,11 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
           .on(
             "postgres_changes",
             { event: "*", schema: "public", table: "seller_enquiries" },
+            scheduleRealtimeSync
+          )
+          .on(
+            "postgres_changes",
+            { event: "INSERT", schema: "public", table: "app_notifications" },
             scheduleRealtimeSync
           )
           .subscribe()

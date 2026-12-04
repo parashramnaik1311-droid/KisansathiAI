@@ -180,6 +180,14 @@ interface OwnedShop {
   gst_doc_url?: string | null;
   shop_front_photo_url?: string | null;
   kyc_submitted_at?: string | null;
+  kyc_consent_accepted?: boolean;
+  kyc_doc_errors?: Record<string, string>;
+  kyc_auto_check?: {
+    passed?: boolean;
+    score?: number;
+    summary?: string;
+    checks?: Array<{ key: string; label: string; ok: boolean; message: string }>;
+  };
   lat: number;
   lng: number;
   verified: boolean;
@@ -329,6 +337,10 @@ export default function SellerHubPanel({
   >({});
   const [kycBusyShopId, setKycBusyShopId] = useState<string | null>(null);
   const [kycStatusNotice, setKycStatusNotice] = useState<string | null>(null);
+  const [kycConsentByShop, setKycConsentByShop] = useState<Record<string, boolean>>({});
+  const [kycDocErrorsByShop, setKycDocErrorsByShop] = useState<
+    Record<string, Record<string, string>>
+  >({});
 
   const loadSellerData = useCallback(async (silent = false) => {
     const cacheKey = "kisan_seller_hub_cache_v1";
@@ -988,9 +1000,27 @@ export default function SellerHubPanel({
   const handleSubmitKycDocs = async (shop: OwnedShop) => {
     if (!accessToken) return;
     const docs = getKycDraft(shop);
+    const consentOk = Boolean(kycConsentByShop[shop.id]);
     if (!docs.aadhaar_doc_url || !docs.license_doc_url) {
+      setKycDocErrorsByShop((prev) => ({
+        ...prev,
+        [shop.id]: {
+          ...(!docs.aadhaar_doc_url
+            ? { aadhaar_doc_url: "Owner Aadhaar / ID Card photo is required." }
+            : {}),
+          ...(!docs.license_doc_url
+            ? { license_doc_url: "Krushi / Shop License photo is required." }
+            : {}),
+        },
+      }));
       setStatusError(
         "Please upload both Owner Aadhaar / ID Card Photo and Shop / Krushi License Photo."
+      );
+      return;
+    }
+    if (!consentOk) {
+      setStatusError(
+        "Please accept the Document Safety & Legal Proof Warning before submitting KYC documents."
       );
       return;
     }
@@ -1007,13 +1037,24 @@ export default function SellerHubPanel({
         body: JSON.stringify({
           id: shop.id,
           action: "submit_kyc_docs",
+          kyc_consent_accepted: true,
           kyc_docs: docs,
         }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json?.error || "Failed to upload KYC documents");
+      if (!res.ok) {
+        if (json?.docErrors && typeof json.docErrors === "object") {
+          setKycDocErrorsByShop((prev) => ({
+            ...prev,
+            [shop.id]: json.docErrors as Record<string, string>,
+          }));
+        }
+        throw new Error(json?.error || "Failed to upload KYC documents");
+      }
+      setKycDocErrorsByShop((prev) => ({ ...prev, [shop.id]: {} }));
       setKycStatusNotice(
-        `KYC documents submitted for ${shop.shop_name}! All seller options will unlock automatically once Admin approves.`
+        json?.autoVerify?.summary ||
+          `KYC documents auto-verified for ${shop.shop_name}! All seller options will unlock automatically once Admin views & approves.`
       );
       await loadSellerData(true);
     } catch (err) {
@@ -1333,10 +1374,17 @@ export default function SellerHubPanel({
                       ] as const
                     ).map((slot) => {
                       const val = draft[slot.field];
+                      const slotErr =
+                        kycDocErrorsByShop[shop.id]?.[slot.field] ||
+                        shop.kyc_doc_errors?.[slot.field];
                       return (
                         <label
                           key={slot.field}
-                          className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-amber-300 bg-amber-50/40 p-2 text-center font-bold hover:bg-amber-50 dark:border-amber-700 dark:bg-[#0B120E]"
+                          className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed p-2 text-center font-bold dark:bg-[#0B120E] ${
+                            slotErr
+                              ? "border-rose-500 bg-rose-50 text-rose-900 dark:border-rose-700"
+                              : "border-amber-300 bg-amber-50/40 hover:bg-amber-50 dark:border-amber-700"
+                          }`}
                         >
                           <span className="truncate w-full text-[10px]">{slot.label}</span>
                           {val ? (
@@ -1350,6 +1398,11 @@ export default function SellerHubPanel({
                               <Upload className="h-3 w-3" /> Upload
                             </span>
                           )}
+                          {slotErr && (
+                            <span className="text-[10px] font-black text-rose-700 leading-tight">
+                              ⚠ {slotErr}
+                            </span>
+                          )}
                           <input
                             type="file"
                             accept="image/*"
@@ -1360,6 +1413,11 @@ export default function SellerHubPanel({
                               if (!f) return;
                               const compressed = await compressImageFile(f, 720, 0.78);
                               updateKycDraftField(shop, slot.field, compressed);
+                              setKycDocErrorsByShop((prev) => {
+                                const cur = { ...(prev[shop.id] || {}) };
+                                delete cur[slot.field];
+                                return { ...prev, [shop.id]: cur };
+                              });
                             }}
                           />
                         </label>
@@ -1367,16 +1425,42 @@ export default function SellerHubPanel({
                     })}
                   </div>
 
+                  {/* Mandatory Document Privacy & Legal Proof Warning */}
+                  <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-2.5 text-[11px] space-y-1.5 dark:border-rose-900/50 dark:bg-[#161012]">
+                    <p className="font-extrabold text-rose-900 dark:text-rose-200">
+                      🛡️ दस्तऐवज सुरक्षा व कायदेशीर सूचना (Document Safety & Legal Proof Warning):
+                    </p>
+                    <p className="font-semibold text-gray-700 dark:text-gray-300 leading-snug">
+                      तुमचे दस्तऐवज फक्त Admin कडून View-Only ओळख पडताळणीसाठीच वापरले जातील — त्यांचा कुठेही गैरवापर होणार नाही. परंतु कोणताही फ्रॉड, नियमभंग किंवा हिंसाचार (violence / unlawful activity) झाल्यास हे दस्तऐवज कायदेशीर पुरावा म्हणून वापरले जातील.
+                    </p>
+                    <label className="flex cursor-pointer items-start gap-2 font-black text-[#142815] dark:text-[#F1F5F2]">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(kycConsentByShop[shop.id])}
+                        onChange={(e) =>
+                          setKycConsentByShop((prev) => ({
+                            ...prev,
+                            [shop.id]: e.target.checked,
+                          }))
+                        }
+                        className="mt-0.5 h-4 w-4 accent-[#1B5E20]"
+                      />
+                      <span>
+                        मी सहमत आहे: सर्व दस्तऐवज खरे आहेत व वरील सुरक्षितता व कायदेशीर अटी मला मान्य आहेत.
+                      </span>
+                    </label>
+                  </div>
+
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                     <span className="inline-flex items-center gap-1 text-[11px] font-bold text-gray-500">
                       <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
-                      Once approved by Admin, all Seller features unlock automatically.
+                      Auto-verify + Admin View-Only Approval झाल्यावर Seller App unlock होईल.
                     </span>
                     <button
                       type="button"
-                      disabled={kycBusyShopId === shop.id}
+                      disabled={kycBusyShopId === shop.id || !kycConsentByShop[shop.id]}
                       onClick={() => void handleSubmitKycDocs(shop)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B5E20] px-3.5 py-2 text-xs font-black text-white shadow-sm disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B5E20] px-3.5 py-2 text-xs font-black text-white shadow-sm disabled:opacity-45"
                     >
                       {kycBusyShopId === shop.id ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />

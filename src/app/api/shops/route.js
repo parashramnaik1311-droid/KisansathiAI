@@ -9,6 +9,7 @@ import {
   uploadSellerKycDocuments,
   checkSellerListingQuota,
 } from "@/lib/listingPhotos";
+import { verifySellerKycDocuments, sendSellerAppNotification } from "@/lib/kycAutoVerify";
 import {
   CATALOG_PRESETS,
   inferProductCategory,
@@ -180,7 +181,7 @@ export async function GET(request) {
   } else {
     const buildQuery = (withExtendedCols) => {
       const shopCols = withExtendedCols
-        ? `id, owner_user_id, shop_type, shop_name, owner_name, phone, whatsapp, address, village, taluka, district, lat, lng, license_no, gst_number, allow_self_delivery, seller_rejection_count, accepted_merchant_terms, kyc_status, kyc_rejection_reason, aadhaar_doc_url, license_doc_url, gst_doc_url, shop_front_photo_url, kyc_submitted_at, kyc_verified_at, verified, created_at`
+        ? `id, owner_user_id, shop_type, shop_name, owner_name, phone, whatsapp, address, village, taluka, district, lat, lng, license_no, gst_number, allow_self_delivery, seller_rejection_count, accepted_merchant_terms, kyc_status, kyc_rejection_reason, aadhaar_doc_url, license_doc_url, gst_doc_url, shop_front_photo_url, kyc_submitted_at, kyc_verified_at, kyc_consent_accepted, kyc_doc_errors, kyc_auto_check, kyc_verified_docs, verified, created_at`
         : `id, owner_user_id, shop_name, owner_name, phone, whatsapp, address, village, taluka, district, lat, lng, license_no, verified, created_at`;
       const prodCols = withExtendedCols
         ? `id, name, technical_name, type, category, pack_size, banned`
@@ -210,7 +211,7 @@ export async function GET(request) {
       loadAllEntityPhotos(supabase),
     ]);
     let { data, error } = firstAttempt;
-    if (error && /shop_type|category|gst_number|allow_self_delivery|seller_rejection_count|accepted_merchant_terms|kyc_status|aadhaar_doc_url|license_doc_url|gst_doc_url|shop_front_photo_url|kyc_rejection_reason|kyc_submitted_at|kyc_verified_at/i.test(error.message || "")) {
+    if (error && /shop_type|category|gst_number|allow_self_delivery|seller_rejection_count|accepted_merchant_terms|kyc_status|aadhaar_doc_url|license_doc_url|gst_doc_url|shop_front_photo_url|kyc_rejection_reason|kyc_submitted_at|kyc_verified_at|kyc_consent_accepted|kyc_doc_errors|kyc_auto_check|kyc_verified_docs/i.test(error.message || "")) {
       const fallback = await buildQuery(false);
       data = fallback.data;
       error = fallback.error;
@@ -313,6 +314,18 @@ export async function GET(request) {
           shop_front_photo_url: shopFrontPhotoUrl,
           kyc_submitted_at: shop.kyc_submitted_at || null,
           kyc_verified_at: shop.kyc_verified_at || null,
+          kyc_consent_accepted: Boolean(shop.kyc_consent_accepted),
+          kyc_doc_errors:
+            shop.kyc_doc_errors && typeof shop.kyc_doc_errors === "object"
+              ? shop.kyc_doc_errors
+              : {},
+          kyc_auto_check:
+            shop.kyc_auto_check && typeof shop.kyc_auto_check === "object"
+              ? shop.kyc_auto_check
+              : {},
+          kyc_verified_docs: Array.isArray(shop.kyc_verified_docs)
+            ? shop.kyc_verified_docs
+            : [],
           verified: Boolean(shop.verified),
           isOsmUnverified: false,
           listingNote: shop.verified ? "Verified Shop" : "Pending Admin Verification",
@@ -439,6 +452,41 @@ export async function POST(request) {
         },
         { status: 400 }
       );
+    }
+
+    const rawKycDocsInput =
+      body?.kyc_docs && typeof body.kyc_docs === "object" ? body.kyc_docs : null;
+    if (rawKycDocsInput && body?.kyc_consent_accepted !== true) {
+      return NextResponse.json(
+        {
+          error:
+            "Please accept the KYC Document Safety & Legal Proof Warning before submitting documents.",
+          code: "KYC_CONSENT_REQUIRED",
+        },
+        { status: 400 }
+      );
+    }
+    if (rawKycDocsInput) {
+      const preCheck = await verifySellerKycDocuments({
+        supabase,
+        userId: user.id,
+        shopType: shop_type,
+        licenseNo: license_no,
+        gstNumber: gst_number,
+        deviceFingerprintId: device_fingerprint_id,
+        docs: rawKycDocsInput,
+      });
+      if (!preCheck.passed) {
+        return NextResponse.json(
+          {
+            error: preCheck.summary,
+            code: "KYC_AUTO_VERIFY_FAILED",
+            docErrors: preCheck.docErrors,
+            autoVerify: preCheck,
+          },
+          { status: 422 }
+        );
+      }
     }
 
     if (!isValidCoords(lat, lng) || body?.gps_captured !== true) {
@@ -667,10 +715,21 @@ export async function POST(request) {
       shop_front_photo_url: null,
     };
     let finalKycStatus = "pending";
+    let autoVerifyMeta = {};
     if (rawKycDocs) {
       kycDocUrls = await uploadSellerKycDocuments(supabase, data.id, rawKycDocs);
+      autoVerifyMeta = await verifySellerKycDocuments({
+        supabase,
+        userId: user.id,
+        shopId: data.id,
+        shopType: shop_type,
+        licenseNo: license_no,
+        gstNumber: gst_number,
+        deviceFingerprintId: device_fingerprint_id,
+        docs: kycDocUrls,
+      });
       const hasCoreDocs = Boolean(
-        kycDocUrls.aadhaar_doc_url || kycDocUrls.license_doc_url
+        kycDocUrls.aadhaar_doc_url && kycDocUrls.license_doc_url
       );
       finalKycStatus = hasCoreDocs ? "submitted" : "pending";
       try {
@@ -680,10 +739,25 @@ export async function POST(request) {
             ...kycDocUrls,
             kyc_status: finalKycStatus,
             kyc_submitted_at: hasCoreDocs ? nowIso : null,
+            kyc_consent_accepted: Boolean(body?.kyc_consent_accepted),
+            kyc_consent_accepted_at: body?.kyc_consent_accepted ? nowIso : null,
+            kyc_doc_errors: {},
+            kyc_auto_check: autoVerifyMeta,
           })
           .eq("id", data.id);
       } catch {
         // Fallback already stored in photoMap shop-kyc-docs
+      }
+
+      if (hasCoreDocs) {
+        await sendSellerAppNotification(supabase, {
+          target_user_id: user.id,
+          title: "KYC Documents Auto-Verified ✓",
+          message: `${shop_name}: Documents passed automated checks and are queued for Admin View-Only approval.`,
+          badge: "KYC_SUBMITTED",
+          action_route: "/seller",
+          cta_label: "View Seller Status",
+        });
       }
     }
 
@@ -696,6 +770,8 @@ export async function POST(request) {
           ...data,
           ...kycDocUrls,
           kyc_status: finalKycStatus,
+          kyc_doc_errors: {},
+          kyc_auto_check: autoVerifyMeta,
           shop_type: inferShopType({ ...data, shop_type }),
           avgRating: null,
           reviewCount: 0,
@@ -753,24 +829,75 @@ export async function PATCH(request) {
       return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
     }
 
-    // Handle Seller KYC Document Upload / Submission
+    // Handle Seller KYC Document Upload / Submission with Consent + Auto-Verification
     const rawKycDocs =
       body?.kyc_docs && typeof body.kyc_docs === "object" ? body.kyc_docs : null;
     let uploadedKyc = null;
+    let kycAutoResult = null;
     if (body?.action === "submit_kyc_docs" || rawKycDocs) {
+      if (body?.kyc_consent_accepted !== true) {
+        return NextResponse.json(
+          {
+            error:
+              "Please tick the KYC Document Safety & Legal Proof consent box before submitting documents.",
+            code: "KYC_CONSENT_REQUIRED",
+          },
+          { status: 400 }
+        );
+      }
       uploadedKyc = await uploadSellerKycDocuments(supabase, id, rawKycDocs || {}, {
         aadhaar_doc_url: existing.aadhaar_doc_url,
         license_doc_url: existing.license_doc_url,
         gst_doc_url: existing.gst_doc_url,
         shop_front_photo_url: existing.shop_front_photo_url,
       });
-      if (!uploadedKyc.aadhaar_doc_url || !uploadedKyc.license_doc_url) {
+      kycAutoResult = await verifySellerKycDocuments({
+        supabase,
+        userId: user.id,
+        shopId: id,
+        shopType: body?.shop_type || existing.shop_type || "agro_shop",
+        licenseNo: body?.license_no || existing.license_no || "",
+        gstNumber: body?.gst_number || existing.gst_number || "",
+        deviceFingerprintId:
+          String(body?.device_fingerprint_id || request.headers.get("x-device-id") || "").trim() ||
+          existing.device_fingerprint_id ||
+          null,
+        docs: uploadedKyc,
+      });
+
+      if (!kycAutoResult.passed) {
+        try {
+          await supabase
+            .from("agro_shops")
+            .update({
+              ...uploadedKyc,
+              kyc_status: "rejected",
+              kyc_rejection_reason: kycAutoResult.summary,
+              kyc_doc_errors: kycAutoResult.docErrors,
+              kyc_auto_check: kycAutoResult,
+              verified: false,
+            })
+            .eq("id", id);
+        } catch {}
+
+        await sendSellerAppNotification(supabase, {
+          target_user_id: user.id,
+          title: "KYC Verification Issue Detected ❌",
+          message: kycAutoResult.summary,
+          badge: "KYC_REJECTED",
+          action_route: "/seller",
+          cta_label: "Fix Documents",
+          metadata: { shopId: id, docErrors: kycAutoResult.docErrors },
+        });
+
         return NextResponse.json(
           {
-            error: "Please upload both Owner Aadhaar / ID Card Photo and Shop / Krushi License Photo.",
-            code: "KYC_DOCS_REQUIRED",
+            error: kycAutoResult.summary,
+            code: "KYC_AUTO_VERIFY_FAILED",
+            docErrors: kycAutoResult.docErrors,
+            autoVerify: kycAutoResult,
           },
-          { status: 400 }
+          { status: 422 }
         );
       }
     }
@@ -792,6 +919,10 @@ export async function PATCH(request) {
       updates.gst_doc_url = uploadedKyc.gst_doc_url;
       updates.shop_front_photo_url = uploadedKyc.shop_front_photo_url;
       updates.kyc_submitted_at = new Date().toISOString();
+      updates.kyc_consent_accepted = true;
+      updates.kyc_consent_accepted_at = new Date().toISOString();
+      updates.kyc_doc_errors = {};
+      updates.kyc_auto_check = kycAutoResult || {};
       if (!existing.verified) {
         updates.kyc_status = "submitted";
         updates.kyc_rejection_reason = null;
@@ -849,7 +980,7 @@ export async function PATCH(request) {
         .single();
       if (
         error &&
-        /shop_type|gst_number|allow_self_delivery|accepted_merchant_terms|device_fingerprint_id|kyc_status|aadhaar_doc_url|license_doc_url|gst_doc_url|shop_front_photo_url|kyc_submitted_at|kyc_rejection_reason/i.test(
+        /shop_type|gst_number|allow_self_delivery|accepted_merchant_terms|device_fingerprint_id|kyc_status|aadhaar_doc_url|license_doc_url|gst_doc_url|shop_front_photo_url|kyc_submitted_at|kyc_rejection_reason|kyc_consent_accepted|kyc_doc_errors|kyc_auto_check/i.test(
           error.message || ""
         )
       ) {
@@ -867,6 +998,10 @@ export async function PATCH(request) {
           kyc_status: _ks,
           kyc_submitted_at: _kst,
           kyc_rejection_reason: _kr,
+          kyc_consent_accepted: _kca,
+          kyc_consent_accepted_at: _kcat,
+          kyc_doc_errors: _kde,
+          kyc_auto_check: _kac,
           ...fallbackUpdates
         } = updates;
         if (Object.keys(fallbackUpdates).length > 0) {
@@ -910,8 +1045,20 @@ export async function PATCH(request) {
       savedPhotos = map[`shop:${id}`] || [];
     }
 
+    if (uploadedKyc) {
+      await sendSellerAppNotification(supabase, {
+        target_user_id: user.id,
+        title: "KYC Documents Auto-Verified ✓",
+        message: `${updatedShop.shop_name || "Your Shop"} passed automated verification and is queued for Admin View-Only Approval.`,
+        badge: "KYC_SUBMITTED",
+        action_route: "/seller",
+        cta_label: "Open Seller Hub",
+      });
+    }
+
     return NextResponse.json({
       ok: true,
+      autoVerify: kycAutoResult,
       shop: {
         ...updatedShop,
         shop_type: inferShopType(updatedShop),

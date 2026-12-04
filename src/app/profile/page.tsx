@@ -151,18 +151,73 @@ export default function ProfilePage() {
 
   const isSellerView = Boolean(isSeller && appMode === "seller");
 
+  const validPanels: ReadonlyArray<Exclude<ActivePanel, null>> = [
+    "edit",
+    "seller_listings",
+    "seller_wallet",
+    "buyer_wallet",
+    "refunds",
+    "activity",
+    "notifications",
+    "refer",
+    "help",
+    "legal",
+  ];
+
+  const openPanel = (panel: Exclude<ActivePanel, null>) => {
+    setActivePanel(panel);
+    if (typeof window !== "undefined") {
+      const current = new URLSearchParams(window.location.search).get("panel");
+      if (current !== panel) {
+        window.history.pushState({ profilePanel: panel }, "", `/profile?panel=${panel}`);
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const closePanel = () => {
+    if (
+      typeof window !== "undefined" &&
+      (window.history.state as { profilePanel?: string } | null)?.profilePanel
+    ) {
+      window.history.back();
+      return;
+    }
+    setActivePanel(null);
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", "/profile");
+    }
+  };
+
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const sp = new URLSearchParams(window.location.search);
-    const panelParam = sp.get("panel");
-    if (panelParam === "seller_wallet" && isSeller) {
-      setAppMode("seller");
-      setActivePanel("seller_wallet");
-    } else if (panelParam === "buyer_wallet") {
-      setActivePanel("buyer_wallet");
-    } else if (panelParam === "refunds") {
-      setActivePanel("refunds");
-    }
+    const syncPanelFromUrl = () => {
+      const sp = new URLSearchParams(window.location.search);
+      const panelParam = sp.get("panel") as Exclude<ActivePanel, null> | null;
+      if (!panelParam || !validPanels.includes(panelParam)) {
+        setActivePanel(null);
+        return;
+      }
+      if (panelParam === "seller_wallet" || panelParam === "seller_listings") {
+        if (isSeller) {
+          setAppMode("seller");
+          setActivePanel(panelParam);
+        } else {
+          setActivePanel(null);
+        }
+        return;
+      }
+      if (panelParam === "edit") {
+        setNameDraft(customFarmerName || farmerName);
+        setSavedNotice(false);
+      }
+      setActivePanel(panelParam);
+    };
+
+    syncPanelFromUrl();
+    window.addEventListener("popstate", syncPanelFromUrl);
+    return () => window.removeEventListener("popstate", syncPanelFromUrl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSeller, setAppMode]);
 
   useEffect(() => {
@@ -339,7 +394,11 @@ export default function ProfilePage() {
 
   return (
     <div className="bg-transparent text-[#142815] dark:text-[#F1F5F2]">
-      <PageHeader title={t.profileTitle} subtitle={t.profileSubtitle} />
+      <PageHeader
+        title={t.profileTitle}
+        subtitle={t.profileSubtitle}
+        onBack={activePanel !== null ? closePanel : undefined}
+      />
 
       <div className="space-y-4 px-4 pt-4 pb-8 lg:px-0">
         {/* Top User Identity Banner */}
@@ -377,7 +436,7 @@ export default function ProfilePage() {
             <button
               type="button"
               onClick={() => {
-                setActivePanel(null);
+                closePanel();
                 setAppMode(isSellerView ? "buyer" : "seller");
               }}
               className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#F1F8E9] px-3 py-1.5 text-xs font-extrabold text-[#1B5E20] border border-[#CBE0C4] dark:bg-[#0B120E] dark:border-[#26382E] dark:text-[#8BC34A]"
@@ -401,7 +460,7 @@ export default function ProfilePage() {
         {activePanel !== null && (
           <button
             type="button"
-            onClick={() => setActivePanel(null)}
+            onClick={closePanel}
             className="inline-flex items-center gap-2 rounded-full border border-[#CBE0C4] bg-white px-4 py-2 text-xs font-extrabold text-[#1B5E20] shadow-sm dark:border-[#26382E] dark:bg-[#16241C] dark:text-[#8BC34A]"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -419,7 +478,7 @@ export default function ProfilePage() {
                 onClick={() => {
                   setNameDraft(customFarmerName || farmerName);
                   setSavedNotice(false);
-                  setActivePanel("edit");
+                  openPanel("edit");
                 }}
                 className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-[#F5FAF5] dark:hover:bg-[#1D2D23]"
               >
@@ -439,7 +498,7 @@ export default function ProfilePage() {
                 <>
                   <button
                     type="button"
-                    onClick={() => setActivePanel("seller_wallet")}
+                    onClick={() => openPanel("seller_wallet")}
                     className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-[#F5FAF5] dark:hover:bg-[#1D2D23]"
                   >
                     <span className="flex min-w-0 items-center gap-3">
@@ -462,7 +521,7 @@ export default function ProfilePage() {
 
                   <button
                     type="button"
-                    onClick={() => setActivePanel("seller_listings")}
+                    onClick={() => openPanel("seller_listings")}
                     className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-[#F5FAF5] dark:hover:bg-[#1D2D23]"
                   >
                     <span className="flex min-w-0 items-center gap-3">
@@ -481,7 +540,7 @@ export default function ProfilePage() {
                 <>
                   <button
                     type="button"
-                    onClick={() => setActivePanel("buyer_wallet")}
+                    onClick={() => openPanel("buyer_wallet")}
                     className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-[#F5FAF5] dark:hover:bg-[#1D2D23]"
                   >
                     <span className="flex min-w-0 items-center gap-3">
@@ -519,7 +578,7 @@ export default function ProfilePage() {
                     type="button"
                     onClick={() => {
                       setRefundSuccessMsg(null);
-                      setActivePanel("refunds");
+                      openPanel("refunds");
                     }}
                     className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-[#F5FAF5] dark:hover:bg-[#1D2D23]"
                   >
@@ -541,7 +600,7 @@ export default function ProfilePage() {
 
                   <button
                     type="button"
-                    onClick={() => setActivePanel("activity")}
+                    onClick={() => openPanel("activity")}
                     className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-[#F5FAF5] dark:hover:bg-[#1D2D23]"
                   >
                     <span className="flex min-w-0 items-center gap-3">
@@ -566,7 +625,7 @@ export default function ProfilePage() {
               {notificationPermission !== "unsupported" && (
                 <button
                   type="button"
-                  onClick={() => setActivePanel("notifications")}
+                  onClick={() => openPanel("notifications")}
                   className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-[#F5FAF5] dark:hover:bg-[#1D2D23]"
                 >
                   <span className="flex min-w-0 items-center gap-3">
@@ -599,7 +658,7 @@ export default function ProfilePage() {
               {/* 4. Refer & Earn */}
               <button
                 type="button"
-                onClick={() => setActivePanel("refer")}
+                onClick={() => openPanel("refer")}
                 className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-[#F5FAF5] dark:hover:bg-[#1D2D23]"
               >
                 <span className="flex min-w-0 items-center gap-3">
@@ -616,7 +675,7 @@ export default function ProfilePage() {
               {/* 5. Help & Support */}
               <button
                 type="button"
-                onClick={() => setActivePanel("help")}
+                onClick={() => openPanel("help")}
                 className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-[#F5FAF5] dark:hover:bg-[#1D2D23]"
               >
                 <span className="flex min-w-0 items-center gap-3">
@@ -633,7 +692,7 @@ export default function ProfilePage() {
               {/* 6. Terms, Privacy & Account Controls */}
               <button
                 type="button"
-                onClick={() => setActivePanel("legal")}
+                onClick={() => openPanel("legal")}
                 className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-[#F5FAF5] dark:hover:bg-[#1D2D23]"
               >
                 <span className="flex min-w-0 items-center gap-3">

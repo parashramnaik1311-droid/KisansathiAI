@@ -45,11 +45,12 @@ export async function POST(request) {
           await supabase
             .from("orders")
             .update({
+              payment_status: "paid",
               payment_collected: true,
               payment_collected_at: nowIso,
               payment_reference: rzpPaymentId || rzpOrderId,
               razorpay_payment_id: rzpPaymentId,
-              payment_gateway: "razorpay",
+              payment_gateway: method === "netbanking" ? "razorpay_netbanking" : "razorpay",
             })
             .eq("razorpay_order_id", rzpOrderId);
         } catch {}
@@ -66,6 +67,16 @@ export async function POST(request) {
             updated_at: nowIso,
           })
           .eq("razorpay_order_id", rzpOrderId);
+
+        await supabase
+          .from("orders")
+          .update({
+            payment_status: "failed",
+            razorpay_payment_id: rzpPaymentId,
+            updated_at: nowIso,
+          })
+          .eq("razorpay_order_id", rzpOrderId)
+          .neq("payment_status", "paid");
       } catch {}
     } else if (event === "refund.processed" && rzpPaymentId) {
       try {

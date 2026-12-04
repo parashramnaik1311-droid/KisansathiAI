@@ -33,10 +33,13 @@ import {
   ArrowLeft,
   Wallet,
   CreditCard,
+  Landmark,
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import CheckoutBillSummaryCard from "@/components/CheckoutBillSummaryCard";
 import PolicyTermsModal from "@/components/PolicyTermsModal";
+import NetBankingCheckoutPanel from "@/components/NetBankingCheckoutPanel";
+import type { IndianBankOption } from "@/lib/indianBanks";
 import { BOOKING_CATEGORIES } from "@/data/bookings";
 import { useKisan } from "@/context/KisanContext";
 import { compressImageFile } from "@/lib/compressImage";
@@ -294,7 +297,9 @@ export default function BookingsPage() {
   const [orderError, setOrderError] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<OrderRow | null>(null);
   const reorderAppliedRef = useRef(false);
-  const [checkoutStep, setCheckoutStep] = useState<"details" | "payment_choice" | "upi_qr">("details");
+  const [checkoutStep, setCheckoutStep] = useState<
+    "details" | "payment_choice" | "netbanking" | "upi_qr"
+  >("details");
   const [upiQrDataUrl, setUpiQrDataUrl] = useState<string>("");
   const [upiDeepLink, setUpiDeepLink] = useState<string>("");
   const [buyerWalletBalance, setBuyerWalletBalance] = useState<number>(0);
@@ -1024,12 +1029,13 @@ export default function BookingsPage() {
   };
 
   const submitOrderWithPayment = async (
-    paymentMethod: "cod" | "upi_qr" | "wallet" | "razorpay",
+    paymentMethod: "cod" | "upi_qr" | "wallet" | "razorpay" | "netbanking",
     paymentCollected: boolean,
     razorpayProof?: {
       razorpay_order_id: string;
       razorpay_payment_id: string;
       razorpay_signature: string;
+      selected_bank_code?: string;
     }
   ) => {
     if (!orderShop) return;
@@ -1146,7 +1152,7 @@ export default function BookingsPage() {
     setCheckoutStep("payment_choice");
   };
 
-  const handleSelectPayWithRazorpay = async () => {
+  const handleSelectPayWithRazorpay = async (selectedBank?: IndianBankOption) => {
     if (!orderShop) return;
     if (!hasVerifiedGps || !location) {
       setOrderError("Compulsory Live GPS Location required before placing an order.");
@@ -1188,8 +1194,12 @@ export default function BookingsPage() {
           name: orderName.trim() || farmerName,
           email: supabaseUser?.email || undefined,
           contact: orderPhone.replace(/\D/g, "").slice(-10),
+          ...(selectedBank ? { method: "netbanking" as const, bank: selectedBank.code } : {}),
         },
-        notes: { shop_id: orderShop.id },
+        notes: {
+          shop_id: orderShop.id,
+          ...(selectedBank ? { selected_bank_code: selectedBank.code } : {}),
+        },
       });
 
       const verifyRes = await fetch("/api/razorpay/verify", {
@@ -1205,7 +1215,14 @@ export default function BookingsPage() {
         throw new Error(verifyJson?.error || "Razorpay signature verification failed");
       }
 
-      await submitOrderWithPayment("razorpay", true, rzpResp);
+      if (selectedBank) {
+        await submitOrderWithPayment("netbanking", true, {
+          ...rzpResp,
+          selected_bank_code: selectedBank.code,
+        });
+      } else {
+        await submitOrderWithPayment("razorpay", true, rzpResp);
+      }
     } catch (err) {
       setOrderError(err instanceof Error ? err.message : "Razorpay payment failed");
     } finally {
@@ -3687,7 +3704,7 @@ export default function BookingsPage() {
                     <button
                       type="button"
                       onClick={() => {
-                        if (checkoutStep === "upi_qr") {
+                        if (checkoutStep === "upi_qr" || checkoutStep === "netbanking") {
                           setCheckoutStep("payment_choice");
                         } else if (checkoutStep === "payment_choice") {
                           setCheckoutStep("details");
@@ -4097,6 +4114,26 @@ export default function BookingsPage() {
                           </span>
                         </button>
 
+                        <button
+                          type="button"
+                          disabled={orderBusy}
+                          onClick={() => {
+                            setOrderError(null);
+                            setCheckoutStep("netbanking");
+                          }}
+                          className="flex min-h-[48px] w-full items-center justify-between gap-2 rounded-[12px] border border-[#1B5E20] bg-[#F8FCF6] px-4 py-3 text-[14px] font-bold leading-[1.2] text-[#1B5E20] transition hover:bg-[#E8F5E9] disabled:opacity-60 dark:border-[#8BC34A] dark:bg-[#0B120E] dark:text-[#8BC34A]"
+                        >
+                          <span className="flex items-center gap-2">
+                            <Landmark className="h-5 w-5 shrink-0" />
+                            <span>
+                              {language === "mr"
+                                ? `नेट बँकिंग (SBI, HDFC, ICICI, महाराष्ट्र • ₹${grandTotal})`
+                                : `Pay via Net Banking (SBI, HDFC, ICICI... • ₹${grandTotal})`}
+                            </span>
+                          </span>
+                          <ChevronRight className="h-4 w-4 shrink-0" />
+                        </button>
+
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <button
                             type="button"
@@ -4126,6 +4163,25 @@ export default function BookingsPage() {
                         </button>
                       </div>
                     </div>
+                  )}
+
+                  {/* STEP 2B: DEDICATED NET BANKING BANK SELECTION & DIRECT REDIRECT */}
+                  {checkoutStep === "netbanking" && (
+                    <NetBankingCheckoutPanel
+                      payableAmountInr={grandTotal}
+                      language={language}
+                      busy={orderBusy}
+                      errorText={orderError}
+                      onPayWithBank={(bank) => handleSelectPayWithRazorpay(bank)}
+                      onSwitchToUpi={() => {
+                        setOrderError(null);
+                        void handleSelectPayNowQr();
+                      }}
+                      onBack={() => {
+                        setOrderError(null);
+                        setCheckoutStep("payment_choice");
+                      }}
+                    />
                   )}
 
                   {/* STEP 3: UPI QR & APP DEEP-LINK PAYMENT */}

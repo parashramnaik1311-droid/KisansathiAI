@@ -493,6 +493,8 @@ export async function POST(request) {
         ? "upi_qr"
         : requestedMethod === "wallet"
         ? "wallet"
+        : requestedMethod === "netbanking"
+        ? "netbanking"
         : requestedMethod === "razorpay"
         ? "razorpay"
         : "cod";
@@ -500,8 +502,11 @@ export async function POST(request) {
     const rzpOrderId = body?.razorpay_order_id ? String(body.razorpay_order_id).trim() : null;
     const rzpPaymentId = body?.razorpay_payment_id ? String(body.razorpay_payment_id).trim() : null;
     const rzpSignature = body?.razorpay_signature ? String(body.razorpay_signature).trim() : null;
+    const selectedBankCode = body?.selected_bank_code
+      ? String(body.selected_bank_code).trim().toUpperCase()
+      : null;
 
-    if (paymentMethod === "razorpay") {
+    if (paymentMethod === "razorpay" || paymentMethod === "netbanking") {
       const rzpCfg = getRazorpayConfig();
       if (!rzpCfg.configured) {
         return NextResponse.json(
@@ -542,12 +547,13 @@ export async function POST(request) {
     const paymentCollected =
       (paymentMethod === "upi_qr" && Boolean(body?.payment_collected)) ||
       paymentMethod === "razorpay" ||
+      paymentMethod === "netbanking" ||
       paymentMethod === "wallet";
     const paymentReference = paymentCollected
       ? String(
           rzpPaymentId ||
             body?.payment_reference ||
-            `${paymentMethod === "wallet" ? "WALLET" : paymentMethod === "razorpay" ? "RZP" : "PREPAID"}-${Date.now()
+            `${paymentMethod === "wallet" ? "WALLET" : paymentMethod === "razorpay" || paymentMethod === "netbanking" ? "RZP" : "PREPAID"}-${Date.now()
               .toString(36)
               .toUpperCase()}`
         )
@@ -581,7 +587,14 @@ export async function POST(request) {
       ...(rzpOrderId ? { razorpay_order_id: rzpOrderId } : {}),
       ...(rzpPaymentId ? { razorpay_payment_id: rzpPaymentId } : {}),
       ...(rzpSignature ? { razorpay_signature: rzpSignature } : {}),
-      ...(paymentMethod === "razorpay" ? { payment_gateway: "razorpay" } : {}),
+      ...(selectedBankCode ? { selected_bank_code: selectedBankCode } : {}),
+      ...(paymentMethod === "razorpay" || paymentMethod === "netbanking"
+        ? {
+            payment_gateway:
+              paymentMethod === "netbanking" ? "razorpay_netbanking" : "razorpay",
+            payment_status: "paid",
+          }
+        : {}),
       ...(paymentCollected ? { payment_collected_at: nowIso, payment_reference: paymentReference } : {}),
       ...(isDelivery
         ? {

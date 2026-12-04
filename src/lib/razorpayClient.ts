@@ -48,6 +48,8 @@ export async function openRazorpayCheckout(params: {
     name?: string;
     email?: string;
     contact?: string;
+    method?: "netbanking" | "upi" | "card" | "wallet";
+    bank?: string;
   };
   notes?: Record<string, string>;
 }): Promise<RazorpaySuccessResponse> {

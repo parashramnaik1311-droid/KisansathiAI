@@ -226,11 +226,11 @@ export default function SellerWalletPanel() {
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#E8F5E9] text-[#1B5E20] dark:bg-[#0B120E] dark:text-[#FDD835]">
               <Landmark className="h-4 w-4" />
             </div>
-            <h3 className="text-sm font-extrabold">{t.withdrawYourEarningsBtn}</h3>
+            <h3 className="text-sm font-extrabold">Me-Kisan OS • {t.withdrawYourEarningsBtn}</h3>
           </div>
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
             <ShieldCheck className="h-3 w-3" />
-            {summary?.razorpayConfigured ? "Razorpay + AES-256 ✓" : t.bankEncryptedBadge}
+            {summary?.razorpayConfigured ? "Me-Kisan OS + Razorpay ✓" : t.bankEncryptedBadge}
           </span>
         </div>
 
@@ -332,12 +332,14 @@ export default function SellerWalletPanel() {
                 </button>
               </div>
               {withdrawError && (
-                <p className="text-xs font-bold text-rose-600">{withdrawError}</p>
+                <div className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2.5 text-xs font-bold text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300">
+                  Me-Kisan OS • Payout Error: {withdrawError}
+                </div>
               )}
               {withdrawSuccess && (
-                <p className="text-xs font-bold text-emerald-700 dark:text-[#8BC34A]">
-                  ✓ {withdrawSuccess}
-                </p>
+                <div className="rounded-xl border border-emerald-400 bg-emerald-50 px-3 py-2.5 text-xs font-extrabold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+                  Me-Kisan OS • Withdrawal Successful ✓ — {withdrawSuccess}
+                </div>
               )}
             </form>
           </>
@@ -384,7 +386,11 @@ export default function SellerWalletPanel() {
               placeholder="Bank Name (Optional)"
               className="w-full rounded-xl border border-[#DCE8D8] bg-white px-3 py-2.5 font-semibold dark:border-[#26382E] dark:bg-[#16241C]"
             />
-            {bankError && <p className="font-bold text-rose-600">{bankError}</p>}
+            {bankError && (
+              <p className="rounded-xl bg-rose-50 px-3 py-2 font-bold text-rose-700">
+                Me-Kisan OS • Bank Error: {bankError}
+              </p>
+            )}
             <div className="flex gap-2">
               <button
                 type="button"

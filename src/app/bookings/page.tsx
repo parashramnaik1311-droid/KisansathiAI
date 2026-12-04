@@ -39,7 +39,9 @@ import PageHeader from "@/components/PageHeader";
 import CheckoutBillSummaryCard from "@/components/CheckoutBillSummaryCard";
 import PolicyTermsModal from "@/components/PolicyTermsModal";
 import NetBankingCheckoutPanel from "@/components/NetBankingCheckoutPanel";
+import UpiCheckoutPanel from "@/components/UpiCheckoutPanel";
 import type { IndianBankOption } from "@/lib/indianBanks";
+import type { UpiAppOption } from "@/lib/upiApps";
 import { BOOKING_CATEGORIES } from "@/data/bookings";
 import { useKisan } from "@/context/KisanContext";
 import { compressImageFile } from "@/lib/compressImage";
@@ -1029,6 +1031,7 @@ export default function BookingsPage() {
   };
 
   const [delayedBankPolling, setDelayedBankPolling] = useState(false);
+  const [lastPaidMethodLabel, setLastPaidMethodLabel] = useState<string | null>(null);
 
   const submitOrderWithPayment = async (
     paymentMethod: "cod" | "upi_qr" | "wallet" | "razorpay" | "netbanking",
@@ -1156,21 +1159,37 @@ export default function BookingsPage() {
     setCheckoutStep("payment_choice");
   };
 
-  const handleSelectPayWithRazorpay = async (netBankingArgs?: {
-    bank: IndianBankOption;
-    customerName: string;
-    customerPhone: string;
-  }) => {
+  const handleSelectPayWithRazorpay = async (
+    args?:
+      | {
+          bank: IndianBankOption;
+          customerName: string;
+          customerPhone: string;
+        }
+      | {
+          upiApp: UpiAppOption;
+          upiId?: string;
+        }
+  ) => {
     if (!orderShop) return;
     if (!hasVerifiedGps || !location) {
-      setOrderError("Compulsory Live GPS Location required before placing an order.");
+      setOrderError("Me-Kisan OS • Compulsory Live GPS Location required before placing an order.");
       return;
     }
     const { grandTotal } = getCheckoutAmounts();
     const payable = Math.max(1, grandTotal);
-    const selectedBank = netBankingArgs?.bank;
-    const customerName = netBankingArgs?.customerName?.trim() || orderName.trim() || farmerName;
-    const customerPhone = (netBankingArgs?.customerPhone || orderPhone).replace(/\D/g, "").slice(-10);
+    const selectedBank = args && "bank" in args ? args.bank : undefined;
+    const selectedUpiApp = args && "upiApp" in args ? args.upiApp : undefined;
+    const customUpiId = args && "upiId" in args ? args.upiId?.trim() : undefined;
+    const customerName =
+      (args && "customerName" in args ? args.customerName?.trim() : "") ||
+      orderName.trim() ||
+      farmerName;
+    const customerPhone = (
+      (args && "customerPhone" in args ? args.customerPhone : "") || orderPhone
+    )
+      .replace(/\D/g, "")
+      .slice(-10);
 
     setOrderBusy(true);
     setOrderError(null);
@@ -1184,9 +1203,14 @@ export default function BookingsPage() {
         },
         body: JSON.stringify({
           amount: payable,
-          purpose: selectedBank ? "buyer_netbanking" : "buyer_order",
+          purpose: selectedBank
+            ? "buyer_netbanking"
+            : selectedUpiApp
+            ? "buyer_upi"
+            : "buyer_order",
           shopId: orderShop.id,
           ...(selectedBank ? { bankCode: selectedBank.code } : {}),
+          ...(selectedUpiApp ? { upiApp: selectedUpiApp.id } : {}),
         }),
       });
       const json = await res.json();
@@ -1194,7 +1218,7 @@ export default function BookingsPage() {
 
       if (!json.configured || !json.keyId) {
         setOrderError(
-          "Razorpay Live Setup Ready! Live Keys सक्रिय झाल्यावर Net Banking थेट सुरू होईल."
+          "Me-Kisan OS • Payment Gateway Error: Razorpay live API keys are missing on server deployment. Configure RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET & NEXT_PUBLIC_RAZORPAY_KEY_ID in Vercel/Netlify environment variables."
         );
         return;
       }
@@ -1203,16 +1227,28 @@ export default function BookingsPage() {
         keyId: json.keyId,
         orderId: json.order.id,
         amountPaise: json.order.amount,
-        description: `MeKisan Order • ${orderShop.shop_name}`,
+        name: "Me-Kisan OS",
+        description: selectedBank
+          ? `Me-Kisan OS • ${orderShop.shop_name} (${selectedBank.shortName} NetBanking)`
+          : selectedUpiApp
+          ? `Me-Kisan OS • ${orderShop.shop_name} (${selectedUpiApp.shortName} UPI)`
+          : `Me-Kisan OS • ${orderShop.shop_name}`,
         prefill: {
           name: customerName,
           email: supabaseUser?.email || undefined,
           contact: customerPhone,
           ...(selectedBank ? { method: "netbanking" as const, bank: selectedBank.code } : {}),
+          ...(selectedUpiApp
+            ? {
+                method: "upi" as const,
+                ...(customUpiId ? { vpa: customUpiId } : {}),
+              }
+            : {}),
         },
         notes: {
           shop_id: orderShop.id,
           ...(selectedBank ? { selected_bank_code: selectedBank.code } : {}),
+          ...(selectedUpiApp ? { upi_app: selectedUpiApp.shortName } : {}),
         },
       });
 
@@ -1235,17 +1271,30 @@ export default function BookingsPage() {
       if (selectedBank) {
         setOrderName(customerName);
         setOrderPhone(customerPhone);
+        setLastPaidMethodLabel(`${selectedBank.shortName} NetBanking`);
         await submitOrderWithPayment("netbanking", true, {
           ...rzpResp,
           selected_bank_code: selectedBank.code,
           customerName,
           customerPhone,
         });
+      } else if (selectedUpiApp) {
+        setLastPaidMethodLabel(`${selectedUpiApp.shortName} UPI`);
+        await submitOrderWithPayment("razorpay", true, {
+          ...rzpResp,
+          customerName,
+          customerPhone,
+        });
       } else {
+        setLastPaidMethodLabel("Razorpay Online");
         await submitOrderWithPayment("razorpay", true, rzpResp);
       }
     } catch (err) {
-      setOrderError(err instanceof Error ? err.message : "Razorpay payment failed");
+      setOrderError(
+        `Me-Kisan OS • Payment Failed: ${
+          err instanceof Error ? err.message : "Razorpay payment was cancelled or failed."
+        }`
+      );
     } finally {
       setOrderBusy(false);
     }
@@ -1594,7 +1643,20 @@ export default function BookingsPage() {
         )}
 
         {confirmedOrder && (
-          <div className="rounded-[22px] border-2 border-[#8BC34A] bg-white p-4 text-xs shadow-card dark:border-[#2E7D32] dark:bg-[#16221B]">
+          <div className="rounded-[22px] border-2 border-[#2E7D32] bg-white p-4 text-xs shadow-card dark:border-[#8BC34A] dark:bg-[#16221B]">
+            <div className="mb-2 flex items-center justify-between gap-2 rounded-xl bg-emerald-50 px-3 py-1.5 dark:bg-emerald-950/50">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-black text-emerald-800 dark:text-emerald-200">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-[#8BC34A]" />
+                {confirmedOrder.payment_collected || confirmedOrder.payment_method === "wallet"
+                  ? "Me-Kisan OS • Payment Successful ✓ (पेमेंट यशस्वी)"
+                  : "Me-Kisan OS • Order Confirmed (Cash on Delivery)"}
+              </span>
+              {lastPaidMethodLabel && confirmedOrder.payment_collected && (
+                <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-extrabold text-emerald-800 dark:bg-[#102016] dark:text-[#8BC34A]">
+                  {lastPaidMethodLabel}
+                </span>
+              )}
+            </div>
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2 text-[#1B5E20] dark:text-[#8BC34A]">
                 <CheckCircle2 className="h-5 w-5 shrink-0" />
@@ -1610,7 +1672,7 @@ export default function BookingsPage() {
                       : confirmedOrder.payment_method === "netbanking" && confirmedOrder.payment_collected
                       ? " • PAID (Net Banking) ✓"
                       : confirmedOrder.payment_collected
-                      ? " • PAID Online ✓"
+                      ? ` • PAID Online (${lastPaidMethodLabel || "UPI/Razorpay"}) ✓`
                       : " • Cash on Delivery"}
                   </p>
                   {(() => {
@@ -3966,9 +4028,13 @@ export default function BookingsPage() {
                       </div>
 
                       {orderError && (
-                        <p className="rounded-xl bg-rose-50 px-3 py-2.5 text-xs font-bold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
-                          {orderError}
-                        </p>
+                        <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
+                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                          <div className="space-y-0.5">
+                            <p className="font-black">Me-Kisan OS • Payment Alert</p>
+                            <p className="font-semibold">{orderError}</p>
+                          </div>
+                        </div>
                       )}
 
                       {/* Products Subtotal Preview + Anti-Fraud Self-Order Check + Place Order Button */}
@@ -4086,9 +4152,13 @@ export default function BookingsPage() {
                       />
 
                       {orderError && (
-                        <p className="rounded-xl bg-rose-50 px-3 py-2.5 text-xs font-bold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
-                          {orderError}
-                        </p>
+                        <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
+                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                          <div className="space-y-0.5">
+                            <p className="font-black">Me-Kisan OS • Payment Alert</p>
+                            <p className="font-semibold">{orderError}</p>
+                          </div>
+                        </div>
                       )}
 
                       {/* Payment Options: Wallet Suggestion (if balance >= order total) + Continue to UPI / Cash on Delivery */}
@@ -4165,7 +4235,11 @@ export default function BookingsPage() {
                             className="flex min-h-[48px] items-center justify-center gap-2 rounded-[12px] bg-[#1B5E20] px-4 py-3 text-[15px] font-semibold leading-[1.2] text-white shadow-sm transition hover:bg-[#14532D] disabled:opacity-60 dark:bg-[#8BC34A] dark:text-[#0B120E]"
                           >
                             <QrCode className="h-5 w-5 shrink-0" />
-                            <span>{t.continueToUpiBtn}</span>
+                            <span>
+                              {language === "mr"
+                                ? "UPI अ‍ॅप्स (GPay, PhonePe, Paytm)"
+                                : "UPI Apps (GPay, PhonePe, Paytm)"}
+                            </span>
                           </button>
                           <button
                             type="button"
@@ -4213,58 +4287,30 @@ export default function BookingsPage() {
                     />
                   )}
 
-                  {/* STEP 3: UPI QR & APP DEEP-LINK PAYMENT */}
+                  {/* STEP 3: UPI APP SELECTOR (GPAY / PHONEPE / PAYTM / BHIM) & DIRECT REDIRECT */}
                   {checkoutStep === "upi_qr" && (
-                    <div className="space-y-3 rounded-2xl border-2 border-[#8BC34A] bg-white p-5 text-center shadow-sm dark:border-[#2E7D32] dark:bg-[#16221B]">
-                      <p className="text-base font-black text-[#14532D] dark:text-[#A5D6A7]">
-                        ₹{grandTotal} • {t.continueToUpiBtn}
-                      </p>
-                      {upiQrDataUrl && (
-                        <div className="mx-auto inline-block rounded-2xl border border-[#DCE8D8] bg-white p-3 shadow-sm">
-                          <img
-                            src={upiQrDataUrl}
-                            alt="MeKisan Order Payment QR"
-                            className="h-48 w-48 object-contain"
-                          />
-                        </div>
-                      )}
-                      <p className="text-xs leading-[1.4] font-semibold text-gray-500">
-                        {t.scanPayQrInstruction}
-                      </p>
-
-                      {upiDeepLink && (
-                        <a
-                          href={upiDeepLink}
-                          className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[12px] border border-[#1B5E20] bg-[#E8F5E9] px-4 py-3 text-[15px] font-semibold leading-[1.2] text-[#1B5E20] dark:border-[#8BC34A] dark:bg-[#0B120E] dark:text-[#8BC34A]"
-                        >
-                          <QrCode className="h-4 w-4 shrink-0" />
-                          <span>{t.openUpiAppBtn}</span>
-                        </a>
-                      )}
-
-                      {orderError && (
-                        <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
-                          {orderError}
-                        </p>
-                      )}
-
-                      <button
-                        type="button"
-                        disabled={orderBusy}
-                        onClick={() => void submitOrderWithPayment("upi_qr", true)}
-                        className="w-full min-h-[48px] rounded-[12px] bg-emerald-700 py-3.5 text-[15px] sm:text-base font-semibold leading-[1.2] text-white shadow-sm transition hover:bg-emerald-800 disabled:opacity-60"
-                      >
-                        {orderBusy ? t.savingLabel : t.paymentSuccessPlaceBtn}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={orderBusy}
-                        onClick={() => setCheckoutStep("payment_choice")}
-                        className="w-full py-1 text-xs leading-[1.4] font-bold text-gray-500 hover:underline"
-                      >
-                        {t.changePaymentMethodBtn}
-                      </button>
-                    </div>
+                    <UpiCheckoutPanel
+                      payableAmountInr={grandTotal}
+                      payeeName={orderShop?.shop_name || "Me-Kisan OS"}
+                      payeeVpa="mekisan.pay@okaxis"
+                      orderNote={`Me-Kisan OS • ${orderShop?.shop_name || "Order"}`}
+                      qrDataUrl={upiQrDataUrl}
+                      language={language}
+                      busy={orderBusy}
+                      errorText={orderError}
+                      onPayWithRazorpayUpi={({ app, upiId }) =>
+                        handleSelectPayWithRazorpay({ upiApp: app, upiId })
+                      }
+                      onConfirmDirectUpi={() => submitOrderWithPayment("upi_qr", true)}
+                      onSwitchToNetBanking={() => {
+                        setOrderError(null);
+                        setCheckoutStep("netbanking");
+                      }}
+                      onBack={() => {
+                        setOrderError(null);
+                        setCheckoutStep("payment_choice");
+                      }}
+                    />
                   )}
                 </div>
               </form>

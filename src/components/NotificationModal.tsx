@@ -160,8 +160,22 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
 
         <div className="space-y-2.5">
           {liveNotifications.map((item) => {
-            const Icon = getLiveIcon(item.kind);
+            const Icon = item.isAdminPush ? BellRing : getLiveIcon(item.kind);
             const isSellerAlert = item.kind !== "buyer_update";
+            const badgeText = item.isAdminPush
+              ? (item.badge || "LIVE").replace(/_/g, " ")
+              : isSellerAlert
+              ? "Seller Hub"
+              : "Order/Booking";
+            const badgeClass = item.isAdminPush
+              ? item.badge === "URGENT" || item.badge === "KYC_REJECTED"
+                ? "bg-rose-600 text-white"
+                : item.badge === "PROMO" || item.badge === "INCENTIVE"
+                ? "bg-[#FDD835] text-[#142815]"
+                : "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+              : isSellerAlert
+              ? "bg-[#FDD835] text-[#142815]"
+              : "bg-emerald-700 text-white dark:bg-emerald-500 dark:text-[#0B120E]";
             return (
               <Link
                 key={item.id}
@@ -181,13 +195,9 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-1.5">
                       <span
-                        className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium leading-[1.2] ${
-                          isSellerAlert
-                            ? "bg-[#FDD835] text-[#142815]"
-                            : "bg-emerald-700 text-white dark:bg-emerald-500 dark:text-[#0B120E]"
-                        }`}
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase leading-[1.2] ${badgeClass}`}
                       >
-                        {isSellerAlert ? "Seller Hub" : "Order/Booking"}
+                        {badgeText}
                       </span>
                       <p className="truncate text-base font-semibold leading-[1.4] text-[#1B5E20] dark:text-[#8BC34A]">
                         {item.title}
@@ -203,6 +213,11 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
                   <p className="mt-0.5 line-clamp-2 text-[15px] font-normal leading-[1.55] text-[#142815] dark:text-gray-200">
                     {item.body}
                   </p>
+                  {item.ctaLabel && (
+                    <span className="mt-1.5 inline-flex items-center rounded-md bg-[#1B5E20]/10 px-2 py-0.5 text-[11px] font-bold text-[#1B5E20] dark:bg-[#8BC34A]/20 dark:text-[#8BC34A]">
+                      {item.ctaLabel} →
+                    </span>
+                  )}
                 </div>
               </Link>
             );

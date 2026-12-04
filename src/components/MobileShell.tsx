@@ -48,7 +48,8 @@ export default function MobileShell({ children }: { children: React.ReactNode })
 
   useEffect(() => {
     if (!toastAlert) return;
-    const timer = window.setTimeout(() => dismissToastAlert(), 6500);
+    const durationMs = toastAlert.isAdminPush ? 16000 : 7500;
+    const timer = window.setTimeout(() => dismissToastAlert(), durationMs);
     return () => window.clearTimeout(timer);
   }, [toastAlert, dismissToastAlert]);
 
@@ -163,38 +164,75 @@ export default function MobileShell({ children }: { children: React.ReactNode })
         </div>
       </div>
 
-      {/* Live In-App Toast Notification Banner */}
-      {isUnlocked && toastAlert && (
-        <div className="fixed inset-x-0 top-16 z-50 mx-auto max-w-md px-4">
-          <div className="flex items-start gap-2.5 rounded-2xl border-2 border-[#8BC34A] bg-white p-3 text-[#142815] shadow-2xl dark:border-[#8BC34A]/60 dark:bg-[#14221A] dark:text-[#F1F5F2]">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E8F5E9] text-[#1B5E20] dark:bg-[#2E7D32]/40 dark:text-[#8BC34A]">
-              <BellRing className="h-4 w-4" />
+      {/* Live Zomato-Style In-App Push Alert Banner */}
+      {!isPublicPath && toastAlert && (isUnlocked || toastAlert.isAdminPush) && (
+        <div className="fixed inset-x-0 top-16 z-50 mx-auto max-w-md px-3 sm:px-4 animate-in fade-in slide-in-from-top-3">
+          <div
+            className={`rounded-2xl border-2 p-3.5 shadow-2xl ${
+              toastAlert.badge === "URGENT" || toastAlert.badge === "KYC_REJECTED"
+                ? "border-rose-500 bg-white text-[#142815] dark:bg-[#1E1418] dark:text-[#F1F5F2]"
+                : toastAlert.isAdminPush
+                ? "border-[#FDD835] bg-gradient-to-br from-white to-[#F7FBF3] text-[#142815] dark:from-[#132219] dark:to-[#0D1A12] dark:text-[#F1F5F2]"
+                : "border-[#8BC34A] bg-white text-[#142815] dark:border-[#8BC34A]/60 dark:bg-[#14221A] dark:text-[#F1F5F2]"
+            }`}
+          >
+            <div className="flex items-start gap-2.5">
+              <div
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                  toastAlert.badge === "URGENT" || toastAlert.badge === "KYC_REJECTED"
+                    ? "bg-rose-600 text-white"
+                    : "bg-[#1B5E20] text-[#FDD835] dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                }`}
+              >
+                <BellRing className="h-5 w-5" />
+              </div>
+              <Link
+                href={toastAlert.href}
+                onClick={() => {
+                  if (toastAlert.href === "/seller" && isSeller) {
+                    setAppMode("seller");
+                  }
+                  dismissToastAlert();
+                }}
+                className="min-w-0 flex-1"
+              >
+                <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
+                  {toastAlert.badge && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${
+                        toastAlert.badge === "URGENT" || toastAlert.badge === "KYC_REJECTED"
+                          ? "bg-rose-600 text-white"
+                          : toastAlert.badge === "PROMO" || toastAlert.badge === "INCENTIVE"
+                          ? "bg-[#FDD835] text-[#142815]"
+                          : "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/60 dark:text-emerald-200"
+                      }`}
+                    >
+                      {toastAlert.badge.replace(/_/g, " ")}
+                    </span>
+                  )}
+                  <span className="text-[10px] font-bold text-gray-400">ME-KISAN OS • LIVE</span>
+                </div>
+                <p className="text-sm font-extrabold leading-snug text-[#1B5E20] dark:text-[#8BC34A]">
+                  {toastAlert.title}
+                </p>
+                <p className="mt-0.5 line-clamp-2 text-xs font-medium leading-relaxed text-gray-700 dark:text-gray-200">
+                  {toastAlert.body}
+                </p>
+                {toastAlert.ctaLabel && (
+                  <span className="mt-2 inline-flex items-center rounded-lg bg-[#1B5E20] px-2.5 py-1 text-[11px] font-black text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
+                    {toastAlert.ctaLabel} →
+                  </span>
+                )}
+              </Link>
+              <button
+                type="button"
+                onClick={dismissToastAlert}
+                aria-label="Dismiss notification"
+                className="rounded-full p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-[#0B120E]"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
-            <Link
-              href={toastAlert.href}
-              onClick={() => {
-                if (toastAlert.href === "/seller" && isSeller) {
-                  setAppMode("seller");
-                }
-                dismissToastAlert();
-              }}
-              className="min-w-0 flex-1"
-            >
-              <p className="truncate text-base font-semibold leading-[1.4] text-[#1B5E20] dark:text-[#8BC34A]">
-                {toastAlert.title}
-              </p>
-              <p className="line-clamp-2 text-xs font-medium leading-[1.4] text-gray-600 dark:text-gray-300">
-                {toastAlert.body}
-              </p>
-            </Link>
-            <button
-              type="button"
-              onClick={dismissToastAlert}
-              aria-label="Dismiss notification"
-              className="rounded-full p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-[#0B120E]"
-            >
-              <X className="h-4 w-4" />
-            </button>
           </div>
         </div>
       )}

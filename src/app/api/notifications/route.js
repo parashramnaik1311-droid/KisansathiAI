@@ -1,15 +1,26 @@
 import { NextResponse } from "next/server";
-import { getAuthUserFromRequest, getSupabaseAdminClient } from "@/lib/supabase";
+import {
+  getAuthUserFromRequest,
+  getSupabaseAdminClient,
+  getSupabaseEnv,
+  getSupabaseUserClient,
+} from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request) {
-  const supabase = getSupabaseAdminClient();
+  const { user, token } = await getAuthUserFromRequest(request);
+  const { hasServiceRole } = getSupabaseEnv();
+  const supabase = hasServiceRole
+    ? getSupabaseAdminClient()
+    : token
+    ? getSupabaseUserClient(token)
+    : getSupabaseAdminClient();
+
   if (!supabase) {
     return NextResponse.json({ notifications: [] });
   }
 
-  const { user } = await getAuthUserFromRequest(request);
   const { searchParams } = new URL(request.url);
   const role = searchParams.get("role") || "all";
 

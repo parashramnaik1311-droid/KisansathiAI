@@ -73,6 +73,9 @@ export interface LiveNotificationItem {
   href: string;
   createdAt: string;
   read: boolean;
+  badge?: string;
+  ctaLabel?: string;
+  isAdminPush?: boolean;
 }
 
 interface KisanContextValue {
@@ -126,7 +129,15 @@ interface KisanContextValue {
   liveNotifications: LiveNotificationItem[];
   unreadNotificationCount: number;
   markAllNotificationsRead: () => void;
-  toastAlert: { id: string; title: string; body: string; href: string } | null;
+  toastAlert: {
+    id: string;
+    title: string;
+    body: string;
+    href: string;
+    badge?: string;
+    ctaLabel?: string;
+    isAdminPush?: boolean;
+  } | null;
   dismissToastAlert: () => void;
 }
 
@@ -167,6 +178,9 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
     title: string;
     body: string;
     href: string;
+    badge?: string;
+    ctaLabel?: string;
+    isAdminPush?: boolean;
   } | null>(null);
 
   const setLocation = useCallback((loc: LocationItem) => {
@@ -866,33 +880,49 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
 
   const syncLiveEvents = useCallback(
     async (_sellerFlag: boolean, token: string) => {
-      if (!token || syncInFlightRef.current) return;
+      if (syncInFlightRef.current) return;
       syncInFlightRef.current = true;
       try {
-        const headers = { Authorization: `Bearer ${token}` };
-        const reqs: Promise<Response>[] = [
-          fetch("/api/bookings", { headers, cache: "no-store" }),
-          fetch("/api/orders", { headers, cache: "no-store" }),
-          fetch("/api/enquiries", { headers, cache: "no-store" }),
-          fetch("/api/bookings?scope=seller", { headers, cache: "no-store" }),
-          fetch("/api/orders?scope=seller", { headers, cache: "no-store" }),
-          fetch("/api/enquiries?scope=seller", { headers, cache: "no-store" }),
-          fetch(`/api/notifications?role=${_sellerFlag ? "seller" : "buyer"}`, {
-            headers,
+        const headers: Record<string, string> = token
+          ? { Authorization: `Bearer ${token}` }
+          : {};
+        const notifRole = token ? (_sellerFlag ? "seller" : "buyer") : "buyer";
+
+        let buyerBk: any[] = [];
+        let buyerOrd: any[] = [];
+        let buyerEnq: any[] = [];
+        let sellerBk: any[] = [];
+        let sellerOrd: any[] = [];
+        let sellerEnq: any[] = [];
+        let adminPushList: any[] = [];
+
+        if (token) {
+          const responses = await Promise.all([
+            fetch("/api/bookings", { headers, cache: "no-store" }),
+            fetch("/api/orders", { headers, cache: "no-store" }),
+            fetch("/api/enquiries", { headers, cache: "no-store" }),
+            fetch("/api/bookings?scope=seller", { headers, cache: "no-store" }),
+            fetch("/api/orders?scope=seller", { headers, cache: "no-store" }),
+            fetch("/api/enquiries?scope=seller", { headers, cache: "no-store" }),
+            fetch(`/api/notifications?role=${notifRole}`, { headers, cache: "no-store" }),
+          ]);
+          const jsons = await Promise.all(responses.map((r) => r.json().catch(() => ({}))));
+
+          buyerBk = Array.isArray(jsons[0]?.bookings) ? jsons[0].bookings : [];
+          buyerOrd = Array.isArray(jsons[1]?.orders) ? jsons[1].orders : [];
+          buyerEnq = Array.isArray(jsons[2]?.enquiries) ? jsons[2].enquiries : [];
+
+          sellerBk = Array.isArray(jsons[3]?.bookings) ? jsons[3].bookings : [];
+          sellerOrd = Array.isArray(jsons[4]?.orders) ? jsons[4].orders : [];
+          sellerEnq = Array.isArray(jsons[5]?.enquiries) ? jsons[5].enquiries : [];
+          adminPushList = Array.isArray(jsons[6]?.notifications) ? jsons[6].notifications : [];
+        } else {
+          const notifRes = await fetch(`/api/notifications?role=${notifRole}`, {
             cache: "no-store",
-          }),
-        ];
-        const responses = await Promise.all(reqs);
-        const jsons = await Promise.all(responses.map((r) => r.json().catch(() => ({}))));
-
-        const buyerBk = Array.isArray(jsons[0]?.bookings) ? jsons[0].bookings : [];
-        const buyerOrd = Array.isArray(jsons[1]?.orders) ? jsons[1].orders : [];
-        const buyerEnq = Array.isArray(jsons[2]?.enquiries) ? jsons[2].enquiries : [];
-
-        const sellerBk = Array.isArray(jsons[3]?.bookings) ? jsons[3].bookings : [];
-        const sellerOrd = Array.isArray(jsons[4]?.orders) ? jsons[4].orders : [];
-        const sellerEnq = Array.isArray(jsons[5]?.enquiries) ? jsons[5].enquiries : [];
-        const adminPushList = Array.isArray(jsons[6]?.notifications) ? jsons[6].notifications : [];
+          });
+          const notifJson = await notifRes.json().catch(() => ({}));
+          adminPushList = Array.isArray(notifJson?.notifications) ? notifJson.notifications : [];
+        }
 
         const lang = languageRef.current;
         const isMr = lang === "mr";
@@ -1149,6 +1179,9 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
             href: String(n.action_route || (n.target_role === "seller" ? "/seller" : "/")),
             createdAt: String(n.created_at || new Date().toISOString()),
             read: false,
+            badge: n.badge ? String(n.badge) : "INFO",
+            ctaLabel: n.cta_label ? String(n.cta_label) : "Open Now",
+            isAdminPush: true,
           });
         }
 
@@ -1168,8 +1201,11 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
         const pushedSet = new Set(pushedIds);
         const readSet = new Set(readIds);
         const brandNew = candidates.filter((c) => !seenSet.has(c.id));
+        const brandNewAdmin = brandNew.filter((c) => c.isAdminPush);
+        const isPageVisible =
+          typeof document === "undefined" || document.visibilityState === "visible";
 
-        // Always keep liveNotifications populated with latest recent Seller & Buyer alerts
+        // Always keep liveNotifications populated with latest recent Seller, Buyer & Zomato Push alerts
         if (candidates.length > 0) {
           setLiveNotifications((prev) => {
             const prevReadIds = new Set(prev.filter((p) => p.read).map((p) => p.id));
@@ -1184,18 +1220,22 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
           });
         }
 
-        if (brandNew.length > 0) {
+        // Only mark popup toast seen when page is visible so tab switches never swallow alerts
+        if (brandNew.length > 0 && isPageVisible) {
+          const firstNew = brandNewAdmin[0] ?? brandNew[0];
           const updatedSeen = [...brandNew.map((b) => b.id), ...seenIds].slice(0, 150);
           try {
             localStorage.setItem("kisan_seen_notif_ids_v1", JSON.stringify(updatedSeen));
           } catch {}
 
-          const firstNew = brandNew[0];
           setToastAlert({
             id: firstNew.id,
             title: firstNew.title,
             body: firstNew.body,
             href: firstNew.href,
+            badge: firstNew.badge,
+            ctaLabel: firstNew.ctaLabel,
+            isAdminPush: firstNew.isAdminPush,
           });
           playAlertTone();
           if (typeof window !== "undefined") {
@@ -1232,8 +1272,7 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
   );
 
   const triggerNotificationSync = useCallback(async () => {
-    const token = accessTokenRef.current;
-    if (!token) return;
+    const token = accessTokenRef.current || "";
     await syncLiveEvents(isSellerRef.current, token);
   }, [syncLiveEvents]);
 
@@ -1334,8 +1373,9 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
   }, [accessToken, refreshSellerStatus]);
 
   useEffect(() => {
-    if (!accessToken) return;
-    const triggerSync = () => syncLiveEvents(isSellerRef.current, accessToken);
+    const token = accessToken || "";
+    const triggerSync = () => syncLiveEvents(isSellerRef.current, token);
+    void triggerSync();
 
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") {
@@ -1363,29 +1403,34 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
     };
 
     const channel = sb
-      ? sb
-          .channel(`kisan-live-alerts-${supabaseUser?.id || "user"}`)
-          .on(
-            "postgres_changes",
-            { event: "*", schema: "public", table: "bookings" },
-            scheduleRealtimeSync
-          )
-          .on(
-            "postgres_changes",
-            { event: "*", schema: "public", table: "orders" },
-            scheduleRealtimeSync
-          )
-          .on(
-            "postgres_changes",
-            { event: "*", schema: "public", table: "seller_enquiries" },
-            scheduleRealtimeSync
-          )
-          .on(
-            "postgres_changes",
-            { event: "INSERT", schema: "public", table: "app_notifications" },
-            scheduleRealtimeSync
-          )
-          .subscribe()
+      ? (() => {
+          let ch = sb
+            .channel(`kisan-live-alerts-${supabaseUser?.id || "guest"}`)
+            .on(
+              "postgres_changes",
+              { event: "INSERT", schema: "public", table: "app_notifications" },
+              scheduleRealtimeSync
+            );
+          if (token) {
+            ch = ch
+              .on(
+                "postgres_changes",
+                { event: "*", schema: "public", table: "bookings" },
+                scheduleRealtimeSync
+              )
+              .on(
+                "postgres_changes",
+                { event: "*", schema: "public", table: "orders" },
+                scheduleRealtimeSync
+              )
+              .on(
+                "postgres_changes",
+                { event: "*", schema: "public", table: "seller_enquiries" },
+                scheduleRealtimeSync
+              );
+          }
+          return ch.subscribe();
+        })()
       : null;
 
     return () => {

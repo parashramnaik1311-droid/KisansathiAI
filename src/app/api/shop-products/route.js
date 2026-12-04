@@ -150,7 +150,7 @@ export async function POST(request) {
 
     const { data: shop, error: shopErr } = await supabase
       .from("agro_shops")
-      .select("id, owner_user_id, lat, lng")
+      .select("id, owner_user_id, lat, lng, verified")
       .eq("id", shop_id)
       .single();
 
@@ -158,6 +158,17 @@ export async function POST(request) {
       return NextResponse.json(
         { error: "Shop not found", code: "NOT_FOUND" },
         { status: 404 }
+      );
+    }
+
+    if (!shop.verified) {
+      return NextResponse.json(
+        {
+          error:
+            "Seller Account Locked: Please upload your KYC documents and wait for Admin approval before adding or editing shop products.",
+          code: "SELLER_KYC_PENDING",
+        },
+        { status: 403 }
       );
     }
 
@@ -322,7 +333,7 @@ export async function DELETE(request) {
 
     const { data: existing } = await supabase
       .from("shop_products")
-      .select("id, shop_id, agro_shops(owner_user_id)")
+      .select("id, shop_id, agro_shops(owner_user_id, verified)")
       .eq("id", id)
       .single();
 
@@ -331,6 +342,15 @@ export async function DELETE(request) {
     }
     if (existing.agro_shops?.owner_user_id && existing.agro_shops.owner_user_id !== user.id) {
       return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+    }
+    if (!existing.agro_shops?.verified) {
+      return NextResponse.json(
+        {
+          error: "Seller Account Locked: Your shop KYC documents must be approved by Admin first.",
+          code: "SELLER_KYC_PENDING",
+        },
+        { status: 403 }
+      );
     }
 
     const { error } = await supabase.from("shop_products").delete().eq("id", id);

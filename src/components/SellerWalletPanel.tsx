@@ -50,6 +50,7 @@ interface SellerWalletSummary {
   bankConfigured: boolean;
   bankSummary: SellerBankSummary | null;
   hasShopProfile: boolean;
+  hasVerifiedShop?: boolean;
   withdrawals: SellerWithdrawalItem[];
   razorpayConfigured?: boolean;
   razorpayPayoutReady?: boolean;
@@ -221,6 +222,11 @@ export default function SellerWalletPanel() {
 
       {/* Withdraw Your Earnings / Missing Bank Check */}
       <div className="space-y-3 rounded-[24px] border border-[#DCE8D8] bg-white p-4 shadow-card dark:border-[#26382E] dark:bg-[#16241C]">
+        {summary?.hasShopProfile && summary?.hasVerifiedShop === false && (
+          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-xs font-bold text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+            🔒 Seller KYC Verification Pending: Upload your Shop KYC documents in Seller Hub. Bank account linking and payouts remain disabled until Admin approves your shop.
+          </div>
+        )}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#E8F5E9] text-[#1B5E20] dark:bg-[#0B120E] dark:text-[#FDD835]">
@@ -241,8 +247,9 @@ export default function SellerWalletPanel() {
             </p>
             <button
               type="button"
+              disabled={Boolean(summary?.hasShopProfile && summary?.hasVerifiedShop === false)}
               onClick={() => setBankFormOpen(true)}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[12px] bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-4 py-2 text-xs font-extrabold text-white shadow-sm"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[12px] bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-4 py-2 text-xs font-extrabold text-white shadow-sm disabled:opacity-45"
             >
               <span>{t.addYourBankDetailsBtn} →</span>
             </button>
@@ -264,8 +271,9 @@ export default function SellerWalletPanel() {
               </div>
               <button
                 type="button"
+                disabled={Boolean(summary?.hasShopProfile && summary?.hasVerifiedShop === false)}
                 onClick={() => setBankFormOpen(true)}
-                className="shrink-0 rounded-lg border border-[#CBE0C4] bg-white px-2.5 py-1 text-xs font-bold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#16241C] dark:text-[#8BC34A]"
+                className="shrink-0 rounded-lg border border-[#CBE0C4] bg-white px-2.5 py-1 text-xs font-bold text-[#1B5E20] disabled:opacity-45 dark:border-[#26382E] dark:bg-[#16241C] dark:text-[#8BC34A]"
               >
                 {t.editBankDetailsBtn}
               </button>
@@ -319,7 +327,11 @@ export default function SellerWalletPanel() {
                 <button
                   type="submit"
                   disabled={
-                    withdrawing || available <= 0 || !withdrawAmt || Number(withdrawAmt) <= 0
+                    Boolean(summary?.hasShopProfile && summary?.hasVerifiedShop === false) ||
+                    withdrawing ||
+                    available <= 0 ||
+                    !withdrawAmt ||
+                    Number(withdrawAmt) <= 0
                   }
                   className="inline-flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-[12px] bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] px-4 text-xs font-extrabold text-white shadow-sm disabled:opacity-50"
                 >

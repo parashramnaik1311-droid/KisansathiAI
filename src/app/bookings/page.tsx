@@ -365,6 +365,11 @@ export default function BookingsPage() {
   const [shopAllowSelfDelivery, setShopAllowSelfDelivery] = useState(false);
   const [acceptedMerchantTerms, setAcceptedMerchantTerms] = useState(false);
   const [showSellerPolicyModal, setShowSellerPolicyModal] = useState(false);
+  const [kycAadhaarDoc, setKycAadhaarDoc] = useState("");
+  const [kycLicenseDoc, setKycLicenseDoc] = useState("");
+  const [kycGstDoc, setKycGstDoc] = useState("");
+  const [kycShopFrontDoc, setKycShopFrontDoc] = useState("");
+  const [kycDocBusy, setKycDocBusy] = useState(false);
   const [catalog, setCatalog] = useState<CatalogProduct[]>([]);
   const [shopItems, setShopItems] = useState<RegItemRow[]>([emptyShopItemRow()]);
 
@@ -1438,6 +1443,11 @@ export default function BookingsPage() {
             "Please accept the Merchant Anti-Poaching, Price Parity & Rejection Penalty Terms & Conditions."
           );
         }
+        if (!kycAadhaarDoc || !kycLicenseDoc) {
+          throw new Error(
+            "Please upload both Owner Aadhaar / ID Photo and Shop / Krushi License Photo for Admin Verification."
+          );
+        }
 
         const deviceId = getDeviceFingerprintId();
         const res = await fetch("/api/shops", {
@@ -1466,6 +1476,12 @@ export default function BookingsPage() {
             gps_captured: listingGpsCaptured,
             products: preparedProducts,
             photos: pPhotos,
+            kyc_docs: {
+              aadhaar_doc_url: kycAadhaarDoc,
+              license_doc_url: kycLicenseDoc,
+              gst_doc_url: kycGstDoc,
+              shop_front_photo_url: kycShopFrontDoc,
+            },
           }),
         });
         const json = await res.json();
@@ -1523,6 +1539,10 @@ export default function BookingsPage() {
       setShopGstNumber("");
       setShopAllowSelfDelivery(false);
       setAcceptedMerchantTerms(false);
+      setKycAadhaarDoc("");
+      setKycLicenseDoc("");
+      setKycGstDoc("");
+      setKycShopFrontDoc("");
       setShopItems([emptyShopItemRow()]);
       setSelectedCat("all");
       setListingSuccessBanner(t.listingAddedBanner);
@@ -3161,6 +3181,82 @@ export default function BookingsPage() {
                     />
                     {t.availableLabel}
                   </label>
+                </div>
+              )}
+
+              {/* Seller KYC Document Verification Uploads */}
+              {(pType === "agro" || pType === "nursery") && (
+                <div className="space-y-2 rounded-2xl border border-amber-300 bg-amber-50/70 p-3 dark:border-amber-800 dark:bg-amber-950/30">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-amber-950 dark:text-amber-200">
+                      📄 Seller KYC Documents (Required Before App Access)
+                    </span>
+                    {kycDocBusy && (
+                      <span className="text-[11px] font-bold text-amber-700">Compressing...</span>
+                    )}
+                  </div>
+                  <p className="text-[11px] font-semibold text-amber-900 dark:text-amber-300">
+                    All Seller options stay locked until Admin verifies & approves your uploaded documents.
+                  </p>
+                  <div className="grid grid-cols-2 gap-2 text-[11px]">
+                    {[
+                      {
+                        label: "Owner Aadhaar / ID *",
+                        val: kycAadhaarDoc,
+                        set: setKycAadhaarDoc,
+                      },
+                      {
+                        label: "Krushi / Shop License *",
+                        val: kycLicenseDoc,
+                        set: setKycLicenseDoc,
+                      },
+                      {
+                        label: "GST / PAN Doc (Opt)",
+                        val: kycGstDoc,
+                        set: setKycGstDoc,
+                      },
+                      {
+                        label: "Shop Front Photo (Opt)",
+                        val: kycShopFrontDoc,
+                        set: setKycShopFrontDoc,
+                      },
+                    ].map((docSlot) => (
+                      <label
+                        key={docSlot.label}
+                        className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-amber-400 bg-white p-2 text-center font-bold text-amber-950 dark:border-amber-700 dark:bg-[#0B120E] dark:text-amber-200"
+                      >
+                        <span className="truncate w-full">{docSlot.label}</span>
+                        {docSlot.val ? (
+                          <img
+                            src={docSlot.val}
+                            alt={docSlot.label}
+                            className="h-12 w-full rounded-lg object-cover border border-emerald-300"
+                          />
+                        ) : (
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                            + Upload Photo
+                          </span>
+                        )}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            e.target.value = "";
+                            if (!f) return;
+                            setKycDocBusy(true);
+                            try {
+                              const compressed = await compressImageFile(f, 720, 0.78);
+                              docSlot.set(compressed);
+                            } finally {
+                              setKycDocBusy(false);
+                            }
+                          }}
+                        />
+                      </label>
+                    ))}
+                  </div>
                 </div>
               )}
 

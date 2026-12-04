@@ -757,7 +757,7 @@ export async function PATCH(request) {
 
     const { data: existing } = await supabase
       .from("orders")
-      .select("*, agro_shops(owner_user_id, seller_rejection_count, allow_self_delivery)")
+      .select("*, agro_shops(owner_user_id, seller_rejection_count, allow_self_delivery, verified)")
       .eq("id", id)
       .single();
 
@@ -774,14 +774,24 @@ export async function PATCH(request) {
       );
     }
 
+    const isSellerActor = Boolean(user && ownerId && user.id === ownerId);
+    if (isSellerActor && !existing.agro_shops?.verified) {
+      return NextResponse.json(
+        {
+          error:
+            "Seller Account Locked: Order actions remain disabled until Admin approves your uploaded KYC documents.",
+          code: "SELLER_KYC_PENDING",
+        },
+        { status: 403 }
+      );
+    }
+
     const actorBlock = await checkAccountSuspension({
       supabase,
       user,
       shopId: user && ownerId && user.id === ownerId ? existing.shop_id : null,
     });
     if (actorBlock.blocked) return actorBlock.response;
-
-    const isSellerActor = Boolean(user && ownerId && user.id === ownerId);
 
     // Merchant Self-Delivery Option (bypass rider pool, rider payout = 0)
     if (requestedDeliveryMode === "SELLER_SELF_DELIVERY" && !status && !orderStatusInput) {

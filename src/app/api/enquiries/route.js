@@ -415,13 +415,22 @@ export async function PATCH(request) {
       const rawId = id.slice(4);
       const { data: existing } = await supabase
         .from("orders")
-        .select("*, agro_shops(owner_user_id)")
+        .select("*, agro_shops(owner_user_id, verified)")
         .eq("id", rawId)
         .single();
       if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
       const ownerId = existing.agro_shops?.owner_user_id;
       if (user.id !== ownerId && user.id !== existing.farmer_user_id) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+      if (user.id === ownerId && !existing.agro_shops?.verified) {
+        return NextResponse.json(
+          {
+            error: "Seller options are disabled until Admin approves your shop KYC documents.",
+            code: "SELLER_KYC_PENDING",
+          },
+          { status: 403 }
+        );
       }
       const { data, error } = await supabase
         .from("orders")

@@ -30,6 +30,10 @@ import {
   Trash2,
   Share2,
   Wallet,
+  Lock,
+  ShieldCheck,
+  FileCheck2,
+  Upload,
 } from "lucide-react";
 import { useKisan } from "@/context/KisanContext";
 import { compressImageFile } from "@/lib/compressImage";
@@ -169,6 +173,13 @@ interface OwnedShop {
   allow_self_delivery?: boolean;
   seller_rejection_count?: number;
   accepted_merchant_terms?: boolean;
+  kyc_status?: string | null;
+  kyc_rejection_reason?: string | null;
+  aadhaar_doc_url?: string | null;
+  license_doc_url?: string | null;
+  gst_doc_url?: string | null;
+  shop_front_photo_url?: string | null;
+  kyc_submitted_at?: string | null;
   lat: number;
   lng: number;
   verified: boolean;
@@ -303,6 +314,21 @@ export default function SellerHubPanel({
   });
   const [prodBusy, setProdBusy] = useState(false);
   const [prodErr, setProdErr] = useState<string | null>(null);
+
+  // Seller KYC document upload state per shop
+  const [kycDraftByShop, setKycDraftByShop] = useState<
+    Record<
+      string,
+      {
+        aadhaar_doc_url: string;
+        license_doc_url: string;
+        gst_doc_url: string;
+        shop_front_photo_url: string;
+      }
+    >
+  >({});
+  const [kycBusyShopId, setKycBusyShopId] = useState<string | null>(null);
+  const [kycStatusNotice, setKycStatusNotice] = useState<string | null>(null);
 
   const loadSellerData = useCallback(async (silent = false) => {
     const cacheKey = "kisan_seller_hub_cache_v1";
@@ -919,6 +945,84 @@ export default function SellerHubPanel({
     }
   };
 
+  const unverifiedShops = shops.filter((s) => !s.verified);
+  const sellerGlobalKycLocked = shops.length > 0 && !shops.some((s) => Boolean(s.verified));
+  const isShopVerified = (shopId?: string | null) => {
+    if (!shopId) return !sellerGlobalKycLocked;
+    const found = shops.find((s) => s.id === shopId);
+    return found ? Boolean(found.verified) : !sellerGlobalKycLocked;
+  };
+
+  const getKycDraft = (shop: OwnedShop) => {
+    const draft = kycDraftByShop[shop.id];
+    return {
+      aadhaar_doc_url: draft?.aadhaar_doc_url || shop.aadhaar_doc_url || "",
+      license_doc_url: draft?.license_doc_url || shop.license_doc_url || "",
+      gst_doc_url: draft?.gst_doc_url || shop.gst_doc_url || "",
+      shop_front_photo_url: draft?.shop_front_photo_url || shop.shop_front_photo_url || "",
+    };
+  };
+
+  const updateKycDraftField = (
+    shop: OwnedShop,
+    field: "aadhaar_doc_url" | "license_doc_url" | "gst_doc_url" | "shop_front_photo_url",
+    value: string
+  ) => {
+    setKycDraftByShop((prev) => {
+      const base = prev[shop.id] || {
+        aadhaar_doc_url: shop.aadhaar_doc_url || "",
+        license_doc_url: shop.license_doc_url || "",
+        gst_doc_url: shop.gst_doc_url || "",
+        shop_front_photo_url: shop.shop_front_photo_url || "",
+      };
+      return {
+        ...prev,
+        [shop.id]: {
+          ...base,
+          [field]: value,
+        },
+      };
+    });
+  };
+
+  const handleSubmitKycDocs = async (shop: OwnedShop) => {
+    if (!accessToken) return;
+    const docs = getKycDraft(shop);
+    if (!docs.aadhaar_doc_url || !docs.license_doc_url) {
+      setStatusError(
+        "Please upload both Owner Aadhaar / ID Card Photo and Shop / Krushi License Photo."
+      );
+      return;
+    }
+    setKycBusyShopId(shop.id);
+    setStatusError(null);
+    setKycStatusNotice(null);
+    try {
+      const res = await fetch("/api/shops", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({
+          id: shop.id,
+          action: "submit_kyc_docs",
+          kyc_docs: docs,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || "Failed to upload KYC documents");
+      setKycStatusNotice(
+        `KYC documents submitted for ${shop.shop_name}! All seller options will unlock automatically once Admin approves.`
+      );
+      await loadSellerData(true);
+    } catch (err) {
+      setStatusError(err instanceof Error ? err.message : "Failed to upload KYC documents");
+    } finally {
+      setKycBusyShopId(null);
+    }
+  };
+
   const pendingBookings = bookings.filter((b) => b.status === "pending").length;
   const pendingOrders = orders.filter(
     (o) =>
@@ -1038,10 +1142,20 @@ export default function SellerHubPanel({
             )}
             {!listingsOnly && !enquiriesOnly && (
               <Link
-                href="/profile?panel=seller_wallet"
-                className="inline-flex items-center gap-1 rounded-full bg-[#FDD835] px-3 py-1.5 text-xs font-semibold leading-[1.35] text-[#142815] shadow-sm"
+                href={sellerGlobalKycLocked ? "#" : "/profile?panel=seller_wallet"}
+                aria-disabled={sellerGlobalKycLocked}
+                onClick={(e) => {
+                  if (sellerGlobalKycLocked) e.preventDefault();
+                }}
+                className={`inline-flex items-center gap-1 rounded-full bg-[#FDD835] px-3 py-1.5 text-xs font-semibold leading-[1.35] text-[#142815] shadow-sm ${
+                  sellerGlobalKycLocked ? "opacity-45 cursor-not-allowed" : ""
+                }`}
               >
-                <Wallet className="h-3.5 w-3.5" />
+                {sellerGlobalKycLocked ? (
+                  <Lock className="h-3.5 w-3.5" />
+                ) : (
+                  <Wallet className="h-3.5 w-3.5" />
+                )}
                 <span>{t.sellerWalletTitle}</span>
               </Link>
             )}
@@ -1103,13 +1217,15 @@ export default function SellerHubPanel({
             <button
               key={item.id}
               type="button"
+              disabled={sellerGlobalKycLocked}
               onClick={() => setTab(item.id)}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold leading-[1.35] transition ${
+              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold leading-[1.35] transition disabled:opacity-45 disabled:cursor-not-allowed ${
                 activeTab === item.id
                   ? "bg-[#1B5E20] text-white shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
                   : "bg-white text-[#142815] border border-[#DCE8D8] dark:border-[#26382E] dark:bg-[#16221B] dark:text-gray-200"
               }`}
             >
+              {sellerGlobalKycLocked ? "🔒 " : ""}
               {item.label}
             </button>
           ))}
@@ -1129,6 +1245,166 @@ export default function SellerHubPanel({
           </p>
         )}
 
+        {kycStatusNotice && (
+          <p className="rounded-xl bg-emerald-50 p-3 text-xs font-bold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+            {kycStatusNotice}
+          </p>
+        )}
+
+        {/* SELLER KYC DOCUMENT GATE (All operational options locked until Admin approves) */}
+        {unverifiedShops.length > 0 && (
+          <div className="space-y-3 rounded-2xl border-2 border-amber-400 bg-amber-50/80 p-3.5 dark:border-amber-700 dark:bg-amber-950/30">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500 text-white">
+                  <Lock className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="text-xs sm:text-sm font-black text-amber-950 dark:text-amber-100">
+                    Seller Document Verification Required (Admin Approval Gate)
+                  </h3>
+                  <p className="text-[11px] font-semibold text-amber-900 dark:text-amber-300">
+                    Upload your shop documents below. All Seller Hub options remain disabled until Admin approves your KYC.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => void loadSellerData(false)}
+                className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[11px] font-extrabold text-amber-900 border border-amber-300 shadow-sm"
+              >
+                <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
+                <span>Check Approval Status</span>
+              </button>
+            </div>
+
+            {unverifiedShops.map((shop) => {
+              const draft = getKycDraft(shop);
+              const kycState = String(shop.kyc_status || "pending").toLowerCase();
+              const isRejected = kycState === "rejected";
+              const isSubmitted =
+                kycState === "submitted" ||
+                Boolean(shop.aadhaar_doc_url && shop.license_doc_url);
+              return (
+                <div
+                  key={shop.id}
+                  className="space-y-2.5 rounded-xl border border-amber-300 bg-white p-3 text-xs dark:border-amber-800 dark:bg-[#101D15]"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="font-black text-[#142815] dark:text-[#F1F5F2]">
+                        {shop.shop_name} • {shop.village}
+                      </p>
+                      <p className="text-[11px] text-gray-500">
+                        License: {shop.license_no || "-"}
+                        {shop.gst_number ? ` • GST: ${shop.gst_number}` : ""}
+                      </p>
+                    </div>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase ${
+                        isRejected
+                          ? "bg-rose-100 text-rose-800"
+                          : isSubmitted
+                          ? "bg-blue-100 text-blue-900"
+                          : "bg-amber-100 text-amber-900"
+                      }`}
+                    >
+                      {isRejected
+                        ? "KYC REJECTED • RE-UPLOAD"
+                        : isSubmitted
+                        ? "DOCS SUBMITTED • PENDING ADMIN APPROVAL"
+                        : "UPLOAD DOCS TO ACTIVATE"}
+                    </span>
+                  </div>
+
+                  {isRejected && shop.kyc_rejection_reason && (
+                    <p className="rounded-lg bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-700">
+                      Rejection Reason: {shop.kyc_rejection_reason}
+                    </p>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-[11px]">
+                    {(
+                      [
+                        { field: "aadhaar_doc_url", label: "Owner Aadhaar / ID *" },
+                        { field: "license_doc_url", label: "Krushi / Shop License *" },
+                        { field: "gst_doc_url", label: "GST / PAN Doc (Opt)" },
+                        { field: "shop_front_photo_url", label: "Shop Front Photo (Opt)" },
+                      ] as const
+                    ).map((slot) => {
+                      const val = draft[slot.field];
+                      return (
+                        <label
+                          key={slot.field}
+                          className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-amber-300 bg-amber-50/40 p-2 text-center font-bold hover:bg-amber-50 dark:border-amber-700 dark:bg-[#0B120E]"
+                        >
+                          <span className="truncate w-full text-[10px]">{slot.label}</span>
+                          {val ? (
+                            <img
+                              src={val}
+                              alt={slot.label}
+                              className="h-14 w-full rounded-lg object-cover border border-emerald-300"
+                            />
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                              <Upload className="h-3 w-3" /> Upload
+                            </span>
+                          )}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const f = e.target.files?.[0];
+                              e.target.value = "";
+                              if (!f) return;
+                              const compressed = await compressImageFile(f, 720, 0.78);
+                              updateKycDraftField(shop, slot.field, compressed);
+                            }}
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-gray-500">
+                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
+                      Once approved by Admin, all Seller features unlock automatically.
+                    </span>
+                    <button
+                      type="button"
+                      disabled={kycBusyShopId === shop.id}
+                      onClick={() => void handleSubmitKycDocs(shop)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B5E20] px-3.5 py-2 text-xs font-black text-white shadow-sm disabled:opacity-50"
+                    >
+                      {kycBusyShopId === shop.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <FileCheck2 className="h-3.5 w-3.5 text-[#FDD835]" />
+                      )}
+                      <span>
+                        {isSubmitted ? "Update KYC Documents" : "Submit KYC for Admin Approval"}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {sellerGlobalKycLocked && (
+          <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 text-center space-y-1 dark:border-rose-900/50 dark:bg-rose-950/30">
+            <p className="text-xs sm:text-sm font-black text-rose-900 dark:text-rose-200 flex items-center justify-center gap-1.5">
+              <Lock className="h-4 w-4" /> All Seller Options Disabled Pending Admin KYC Approval
+            </p>
+            <p className="text-[11px] font-semibold text-rose-700 dark:text-rose-300">
+              Order actions, inventory management, catalog sharing, and wallet payouts stay disabled until Admin reviews and approves your uploaded documents.
+            </p>
+          </div>
+        )}
+
         {loading && bookings.length === 0 && orders.length === 0 && enquiries.length === 0 && (
           <div className="flex items-center justify-center gap-2 py-6 text-xs font-bold text-gray-500">
             <Loader2 className="h-4 w-4 animate-spin text-[#1B5E20]" />
@@ -1137,7 +1413,7 @@ export default function SellerHubPanel({
         )}
 
         {/* INCOMING AGRO SHOP ORDERS */}
-        {visibleOrders.length > 0 && (
+        {!sellerGlobalKycLocked && visibleOrders.length > 0 && (
           <div className="space-y-2">
             <p className="flex items-center gap-1.5 text-xs leading-[1.4] font-extrabold uppercase tracking-wide text-[#1B5E20] dark:text-[#8BC34A]">
               <ShoppingBag className="h-3.5 w-3.5" />
@@ -1145,6 +1421,7 @@ export default function SellerHubPanel({
             </p>
             <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
               {visibleOrders.map((ord) => {
+                const ordShopVerified = isShopVerified(ord.agro_shops?.id);
                 const phone10 = cleanTenDigits(ord.mobile);
                 const isCancelledOrRejected =
                   ord.status === "cancelled" || ord.status === "rejected";
@@ -1341,7 +1618,7 @@ export default function SellerHubPanel({
                         <>
                           <button
                             type="button"
-                            disabled={busyId === ord.id}
+                            disabled={!ordShopVerified || busyId === ord.id}
                             onClick={() => updateOrderStatus(ord.id, "accepted")}
                             className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-xs leading-[1.4] font-extrabold text-white disabled:opacity-50"
                           >
@@ -1350,7 +1627,7 @@ export default function SellerHubPanel({
                           </button>
                           <button
                             type="button"
-                            disabled={busyId === ord.id}
+                            disabled={!ordShopVerified || busyId === ord.id}
                             onClick={() => openSellerCancelModal(ord, "rejected")}
                             className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-2.5 py-1.5 text-xs leading-[1.4] font-extrabold text-white disabled:opacity-50"
                           >
@@ -1364,7 +1641,7 @@ export default function SellerHubPanel({
                           {ord.order_status === "placed" && (
                             <button
                               type="button"
-                              disabled={busyId === ord.id}
+                              disabled={!ordShopVerified || busyId === ord.id}
                               onClick={() => updateOrderStatus(ord.id, "accepted")}
                               className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-xs leading-[1.4] font-extrabold text-white disabled:opacity-50"
                             >
@@ -1377,7 +1654,7 @@ export default function SellerHubPanel({
                             ord.delivery_status !== "out_for_delivery" && (
                               <button
                                 type="button"
-                                disabled={busyId === ord.id}
+                                disabled={!ordShopVerified || busyId === ord.id}
                                 onClick={() => updateOrderStatus(ord.id, "packed")}
                                 className="inline-flex items-center gap-1 rounded-xl bg-amber-500 px-2.5 py-1.5 text-xs leading-[1.4] font-extrabold text-emerald-950 disabled:opacity-50"
                               >
@@ -1392,7 +1669,7 @@ export default function SellerHubPanel({
                           ) : (
                             <button
                               type="button"
-                              disabled={busyId === ord.id}
+                              disabled={!ordShopVerified || busyId === ord.id}
                               onClick={() => openSellerCancelModal(ord, "cancelled")}
                               className="inline-flex items-center gap-1 rounded-xl border border-rose-500 px-2.5 py-1.5 text-xs leading-[1.4] font-extrabold text-rose-700 disabled:opacity-50 dark:text-rose-300"
                             >
@@ -1411,7 +1688,7 @@ export default function SellerHubPanel({
                         ord.delivery_status !== "out_for_delivery" && (
                           <button
                             type="button"
-                            disabled={busyId === ord.id}
+                            disabled={!ordShopVerified || busyId === ord.id}
                             onClick={() => void switchOrderToSelfDelivery(ord.id)}
                             className="inline-flex items-center gap-1 rounded-xl border border-sky-400 bg-sky-50 px-2.5 py-1.5 text-xs leading-[1.4] font-extrabold text-sky-800 disabled:opacity-50 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200"
                           >
@@ -1427,7 +1704,7 @@ export default function SellerHubPanel({
                           {ord.delivery_status !== "out_for_delivery" && (
                             <button
                               type="button"
-                              disabled={busyId === ord.id}
+                              disabled={!ordShopVerified || busyId === ord.id}
                               onClick={() => updateOrderStatus(ord.id, "out_for_delivery")}
                               className="rounded-xl bg-sky-600 px-2.5 py-1.5 text-xs font-extrabold text-white disabled:opacity-50"
                             >
@@ -1444,7 +1721,7 @@ export default function SellerHubPanel({
                           ord.delivery_mode === "SELLER_SELF_DELIVERY") && (
                           <button
                             type="button"
-                            disabled={busyId === ord.id}
+                            disabled={!ordShopVerified || busyId === ord.id}
                             onClick={() => updateOrderStatus(ord.id, "delivered")}
                             className="rounded-xl bg-[#1B5E20] px-3 py-1.5 text-xs leading-[1.4] font-extrabold text-white disabled:opacity-50"
                           >
@@ -1460,7 +1737,7 @@ export default function SellerHubPanel({
         )}
 
         {/* INCOMING MACHINERY / LABOR BOOKINGS */}
-        {visibleBookings.length > 0 && (
+        {!sellerGlobalKycLocked && visibleBookings.length > 0 && (
           <div className="space-y-2">
             <p className="flex items-center gap-1.5 text-xs leading-[1.4] font-extrabold uppercase tracking-wide text-[#1B5E20] dark:text-[#8BC34A]">
               <CalendarCheck className="h-3.5 w-3.5" />
@@ -1577,7 +1854,7 @@ export default function SellerHubPanel({
         )}
 
         {/* INCOMING ENQUIRIES (Clean Name, Phone, Address, Enquiry + Call/WhatsApp/Send Catalog) */}
-        {visibleEnquiries.length > 0 && (
+        {!sellerGlobalKycLocked && visibleEnquiries.length > 0 && (
           <div className="space-y-2">
             <p className="flex items-center gap-1.5 text-xs leading-[1.4] font-extrabold uppercase tracking-wide text-[#1B5E20] dark:text-[#8BC34A]">
               <MessageSquare className="h-3.5 w-3.5" />
@@ -1705,7 +1982,8 @@ export default function SellerHubPanel({
         )}
 
         {/* EMPTY INCOMING STATE (No Add button here) */}
-        {activeTab !== "listings" &&
+        {!sellerGlobalKycLocked &&
+          activeTab !== "listings" &&
           !loading &&
           visibleBookings.length === 0 &&
           visibleOrders.length === 0 &&
@@ -1718,7 +1996,7 @@ export default function SellerHubPanel({
           )}
 
         {/* SELLER CATALOG / MY LISTINGS (Flipkart Inventory Style) */}
-        {activeTab === "listings" && (
+        {!sellerGlobalKycLocked && activeTab === "listings" && (
           <div className="space-y-3">
             {totalListings === 0 ? (
               <div className="rounded-2xl border border-dashed border-[#CBE0C4] bg-[#F8FCF6] p-5 text-center dark:border-[#26382E] dark:bg-[#0D1711]">
@@ -1837,16 +2115,18 @@ export default function SellerHubPanel({
                             <div className="flex flex-wrap items-center gap-1.5">
                               <button
                                 type="button"
+                                disabled={!shop.verified}
                                 onClick={() => void openAddProductModal(shop)}
-                                className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold leading-[1.35] text-white shadow-sm"
+                                className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold leading-[1.35] text-white shadow-sm disabled:opacity-45 disabled:cursor-not-allowed"
                               >
                                 <Plus className="h-3 w-3" />
                                 {t.addProductBtn}
                               </button>
                               <button
                                 type="button"
+                                disabled={!shop.verified}
                                 onClick={() => void handleShareCatalog(shop)}
-                                className="inline-flex items-center gap-1 rounded-full border border-[#1B5E20] bg-white px-2.5 py-1.5 text-xs font-semibold leading-[1.35] text-[#1B5E20] dark:border-[#2E7D32] dark:bg-[#16221B] dark:text-[#8BC34A]"
+                                className="inline-flex items-center gap-1 rounded-full border border-[#1B5E20] bg-white px-2.5 py-1.5 text-xs font-semibold leading-[1.35] text-[#1B5E20] disabled:opacity-45 disabled:cursor-not-allowed dark:border-[#2E7D32] dark:bg-[#16221B] dark:text-[#8BC34A]"
                               >
                                 <Share2 className="h-3 w-3" />
                                 {t.shareCatalogBtn}
@@ -1896,9 +2176,9 @@ export default function SellerHubPanel({
                                   <div className="flex shrink-0 items-center gap-1">
                                     <button
                                       type="button"
-                                      disabled={busyId === prod.id}
+                                      disabled={!shop.verified || busyId === prod.id}
                                       onClick={() => toggleShopProductStock(shop.id, prod)}
-                                      className={`rounded-full px-2.5 py-1 text-xs font-semibold leading-[1.35] ${
+                                      className={`rounded-full px-2.5 py-1 text-xs font-semibold leading-[1.35] disabled:opacity-45 ${
                                         prod.in_stock
                                           ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
                                           : "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
@@ -1908,7 +2188,7 @@ export default function SellerHubPanel({
                                     </button>
                                     <button
                                       type="button"
-                                      disabled={busyId === prod.id}
+                                      disabled={!shop.verified || busyId === prod.id}
                                       onClick={() => void openAddProductModal(shop, prod)}
                                       aria-label={`Edit ${prod.name}`}
                                       className="rounded-lg border border-[#DCE8D8] bg-[#F8FCF6] p-1.5 text-[#1B5E20] transition hover:bg-[#E8F5E9] disabled:opacity-50 dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
@@ -1917,7 +2197,7 @@ export default function SellerHubPanel({
                                     </button>
                                     <button
                                       type="button"
-                                      disabled={busyId === prod.id}
+                                      disabled={!shop.verified || busyId === prod.id}
                                       onClick={() => void deleteShopProduct(prod)}
                                       aria-label={`Delete ${prod.name}`}
                                       className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 transition hover:bg-rose-100 disabled:opacity-50 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300"

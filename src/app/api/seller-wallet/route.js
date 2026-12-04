@@ -22,14 +22,14 @@ async function computeSellerWalletSummary(supabase, userId) {
   let shopList = [];
   const primaryShops = await supabase
     .from("agro_shops")
-    .select("id, shop_name, owner_name, phone, village, seller_rejection_count")
+    .select("id, shop_name, owner_name, phone, village, verified, seller_rejection_count")
     .eq("owner_user_id", userId);
   if (!primaryShops.error && Array.isArray(primaryShops.data)) {
     shopList = primaryShops.data;
   } else {
     const fallbackShops = await supabase
       .from("agro_shops")
-      .select("id, shop_name, owner_name, phone, village")
+      .select("id, shop_name, owner_name, phone, village, verified")
       .eq("owner_user_id", userId);
     shopList = Array.isArray(fallbackShops.data) ? fallbackShops.data : [];
   }
@@ -123,6 +123,7 @@ async function computeSellerWalletSummary(supabase, userId) {
   const hasShopProfile = shopList.some(
     (s) => Boolean(s.owner_name?.trim()) && Boolean(s.phone?.trim()) && Boolean(s.village?.trim())
   );
+  const hasVerifiedShop = shopList.some((s) => Boolean(s.verified));
 
   const rzpCfg = getRazorpayConfig();
 
@@ -137,6 +138,7 @@ async function computeSellerWalletSummary(supabase, userId) {
     bankConfigured,
     bankSummary,
     hasShopProfile,
+    hasVerifiedShop,
     withdrawals,
     razorpayConfigured: rzpCfg.configured,
     razorpayPayoutReady: rzpCfg.payoutsConfigured,
@@ -172,6 +174,17 @@ export async function PATCH(request) {
   }
 
   try {
+    const preCheck = await computeSellerWalletSummary(supabase, user.id);
+    if (preCheck.hasShopProfile && !preCheck.hasVerifiedShop) {
+      return NextResponse.json(
+        {
+          error:
+            "Seller Wallet Locked: Upload your Shop KYC documents and wait for Admin approval before adding bank details.",
+          code: "SELLER_KYC_PENDING",
+        },
+        { status: 403 }
+      );
+    }
     const body = await request.json();
     const accountHolder = String(body?.account_holder || "").trim();
     const rawAcc = String(body?.account_number || "").replace(/\s+/g, "");
@@ -228,6 +241,17 @@ export async function POST(request) {
   }
 
   try {
+    const preCheck = await computeSellerWalletSummary(supabase, user.id);
+    if (preCheck.hasShopProfile && !preCheck.hasVerifiedShop) {
+      return NextResponse.json(
+        {
+          error:
+            "Seller Wallet Locked: Upload your Shop KYC documents and wait for Admin approval before adding bank details.",
+          code: "SELLER_KYC_PENDING",
+        },
+        { status: 403 }
+      );
+    }
     const body = await request.json();
     const amount = Math.round(Number(body?.amount || 0) * 100) / 100;
     if (!Number.isFinite(amount) || amount <= 0) {
@@ -235,6 +259,16 @@ export async function POST(request) {
     }
 
     const summary = await computeSellerWalletSummary(supabase, user.id);
+    if (summary.hasShopProfile && !summary.hasVerifiedShop) {
+      return NextResponse.json(
+        {
+          error:
+            "Seller Wallet Locked: Withdrawals are disabled until Admin approves your shop KYC documents.",
+          code: "SELLER_KYC_PENDING",
+        },
+        { status: 403 }
+      );
+    }
     if (!summary.bankConfigured || !summary.bankSummary) {
       return NextResponse.json(
         { error: "Add encrypted bank account details before withdrawing.", code: "BANK_REQUIRED" },

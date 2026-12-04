@@ -87,6 +87,80 @@ export async function uploadAndSaveEntityPhotos(supabase, entityKey, rawPhotos) 
   return urls;
 }
 
+const SELLER_KYC_DOC_KEYS = [
+  "aadhaar_doc_url",
+  "license_doc_url",
+  "gst_doc_url",
+  "shop_front_photo_url",
+];
+
+/**
+ * Upload Seller KYC verification images to `kisan-photos` storage bucket and
+ * persist a backup map entry under `shop-kyc-docs:<shopId>` so docs remain
+ * visible even if migration 020 hasn't added URL columns yet.
+ */
+export async function uploadSellerKycDocuments(supabase, shopId, rawDocs = {}, existingDocs = {}) {
+  const result = {
+    aadhaar_doc_url: existingDocs.aadhaar_doc_url || null,
+    license_doc_url: existingDocs.license_doc_url || null,
+    gst_doc_url: existingDocs.gst_doc_url || null,
+    shop_front_photo_url: existingDocs.shop_front_photo_url || null,
+  };
+  if (!supabase || !shopId || !rawDocs || typeof rawDocs !== "object") {
+    return result;
+  }
+
+  const ready = await ensurePhotoBucket(supabase);
+  for (const key of SELLER_KYC_DOC_KEYS) {
+    const val = typeof rawDocs[key] === "string" ? rawDocs[key].trim() : "";
+    if (!val) continue;
+    if (val.startsWith("https://") || val.startsWith("http://")) {
+      result[key] = val;
+      continue;
+    }
+    const match = val.match(/^data:image\/(png|jpeg|jpg|webp);base64,(.+)$/i);
+    if (!match || !ready) continue;
+    const ext =
+      match[1].toLowerCase() === "png"
+        ? "png"
+        : match[1].toLowerCase() === "webp"
+        ? "webp"
+        : "jpg";
+    const mime = `image/${ext === "jpg" ? "jpeg" : ext}`;
+    try {
+      const buf = Buffer.from(match[2], "base64");
+      if (buf.length > 2.5 * 1024 * 1024) continue;
+      const safeShop = String(shopId).replace(/[^a-zA-Z0-9_-]/g, "_");
+      const filePath = `shop-kyc/${safeShop}/${key}-${Date.now()}.${ext}`;
+      const { error } = await supabase.storage.from(PHOTO_BUCKET).upload(filePath, buf, {
+        contentType: mime,
+        upsert: true,
+      });
+      if (!error) {
+        const { data: pub } = supabase.storage.from(PHOTO_BUCKET).getPublicUrl(filePath);
+        if (pub?.publicUrl) result[key] = pub.publicUrl;
+      }
+    } catch {
+      // Ignore single upload failure
+    }
+  }
+
+  const currentMap = await loadAllEntityPhotos(supabase);
+  const existingStored = Array.isArray(currentMap[`shop-kyc-docs:${shopId}`])
+    ? currentMap[`shop-kyc-docs:${shopId}`]
+    : [];
+  const merged = SELLER_KYC_DOC_KEYS.map((k, idx) => result[k] || existingStored[idx] || "");
+  currentMap[`shop-kyc-docs:${shopId}`] = merged;
+  await savePhotoMap(supabase, currentMap);
+
+  return {
+    aadhaar_doc_url: merged[0] || null,
+    license_doc_url: merged[1] || null,
+    gst_doc_url: merged[2] || null,
+    shop_front_photo_url: merged[3] || null,
+  };
+}
+
 export async function checkSellerListingQuota(supabase, userId, maxAllowed = 2) {
   if (!supabase || !userId) return { allowed: true, count: 0 };
   try {

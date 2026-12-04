@@ -6,6 +6,7 @@ import { isValidGstOrAgroLicense, syncUserSecurityProfile } from "@/lib/antiFrau
 import {
   loadAllEntityPhotos,
   uploadAndSaveEntityPhotos,
+  uploadSellerKycDocuments,
   checkSellerListingQuota,
 } from "@/lib/listingPhotos";
 import {
@@ -179,7 +180,7 @@ export async function GET(request) {
   } else {
     const buildQuery = (withExtendedCols) => {
       const shopCols = withExtendedCols
-        ? `id, owner_user_id, shop_type, shop_name, owner_name, phone, whatsapp, address, village, taluka, district, lat, lng, license_no, gst_number, allow_self_delivery, seller_rejection_count, accepted_merchant_terms, verified, created_at`
+        ? `id, owner_user_id, shop_type, shop_name, owner_name, phone, whatsapp, address, village, taluka, district, lat, lng, license_no, gst_number, allow_self_delivery, seller_rejection_count, accepted_merchant_terms, kyc_status, kyc_rejection_reason, aadhaar_doc_url, license_doc_url, gst_doc_url, shop_front_photo_url, kyc_submitted_at, kyc_verified_at, verified, created_at`
         : `id, owner_user_id, shop_name, owner_name, phone, whatsapp, address, village, taluka, district, lat, lng, license_no, verified, created_at`;
       const prodCols = withExtendedCols
         ? `id, name, technical_name, type, category, pack_size, banned`
@@ -209,7 +210,7 @@ export async function GET(request) {
       loadAllEntityPhotos(supabase),
     ]);
     let { data, error } = firstAttempt;
-    if (error && /shop_type|category|gst_number|allow_self_delivery|seller_rejection_count|accepted_merchant_terms/i.test(error.message || "")) {
+    if (error && /shop_type|category|gst_number|allow_self_delivery|seller_rejection_count|accepted_merchant_terms|kyc_status|aadhaar_doc_url|license_doc_url|gst_doc_url|shop_front_photo_url|kyc_rejection_reason|kyc_submitted_at|kyc_verified_at/i.test(error.message || "")) {
       const fallback = await buildQuery(false);
       data = fallback.data;
       error = fallback.error;
@@ -268,6 +269,21 @@ export async function GET(request) {
           });
 
         const resolvedShopType = inferShopType({ ...shop, products: shopProducts });
+        const kycFallbackArr = Array.isArray(photoMap[`shop-kyc-docs:${shop.id}`])
+          ? photoMap[`shop-kyc-docs:${shop.id}`]
+          : [];
+        const aadhaarDocUrl = shop.aadhaar_doc_url || kycFallbackArr[0] || null;
+        const licenseDocUrl = shop.license_doc_url || kycFallbackArr[1] || null;
+        const gstDocUrl = shop.gst_doc_url || kycFallbackArr[2] || null;
+        const shopFrontPhotoUrl = shop.shop_front_photo_url || kycFallbackArr[3] || null;
+        const hasUploadedDocs = Boolean(aadhaarDocUrl || licenseDocUrl || gstDocUrl || shopFrontPhotoUrl);
+        const kycStatus = shop.verified
+          ? "verified"
+          : shop.kyc_status && String(shop.kyc_status).toLowerCase() !== "pending"
+          ? String(shop.kyc_status).toLowerCase()
+          : hasUploadedDocs
+          ? "submitted"
+          : "pending";
 
         return {
           id: shop.id,
@@ -289,6 +305,14 @@ export async function GET(request) {
           allow_self_delivery: Boolean(shop.allow_self_delivery),
           seller_rejection_count: Number(shop.seller_rejection_count || 0),
           accepted_merchant_terms: Boolean(shop.accepted_merchant_terms),
+          kyc_status: kycStatus,
+          kyc_rejection_reason: shop.kyc_rejection_reason || null,
+          aadhaar_doc_url: aadhaarDocUrl,
+          license_doc_url: licenseDocUrl,
+          gst_doc_url: gstDocUrl,
+          shop_front_photo_url: shopFrontPhotoUrl,
+          kyc_submitted_at: shop.kyc_submitted_at || null,
+          kyc_verified_at: shop.kyc_verified_at || null,
           verified: Boolean(shop.verified),
           isOsmUnverified: false,
           listingNote: shop.verified ? "Verified Shop" : "Pending Admin Verification",
@@ -634,6 +658,35 @@ export async function POST(request) {
         ? await uploadAndSaveEntityPhotos(supabase, `shop:${data.id}`, rawShopPhotos)
         : [];
 
+    const rawKycDocs =
+      body?.kyc_docs && typeof body.kyc_docs === "object" ? body.kyc_docs : null;
+    let kycDocUrls = {
+      aadhaar_doc_url: null,
+      license_doc_url: null,
+      gst_doc_url: null,
+      shop_front_photo_url: null,
+    };
+    let finalKycStatus = "pending";
+    if (rawKycDocs) {
+      kycDocUrls = await uploadSellerKycDocuments(supabase, data.id, rawKycDocs);
+      const hasCoreDocs = Boolean(
+        kycDocUrls.aadhaar_doc_url || kycDocUrls.license_doc_url
+      );
+      finalKycStatus = hasCoreDocs ? "submitted" : "pending";
+      try {
+        await supabase
+          .from("agro_shops")
+          .update({
+            ...kycDocUrls,
+            kyc_status: finalKycStatus,
+            kyc_submitted_at: hasCoreDocs ? nowIso : null,
+          })
+          .eq("id", data.id);
+      } catch {
+        // Fallback already stored in photoMap shop-kyc-docs
+      }
+    }
+
     return NextResponse.json(
       {
         ok: true,
@@ -641,6 +694,8 @@ export async function POST(request) {
         updated_at: data.created_at,
         shop: {
           ...data,
+          ...kycDocUrls,
+          kyc_status: finalKycStatus,
           shop_type: inferShopType({ ...data, shop_type }),
           avgRating: null,
           reviewCount: 0,
@@ -698,7 +753,50 @@ export async function PATCH(request) {
       return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
     }
 
+    // Handle Seller KYC Document Upload / Submission
+    const rawKycDocs =
+      body?.kyc_docs && typeof body.kyc_docs === "object" ? body.kyc_docs : null;
+    let uploadedKyc = null;
+    if (body?.action === "submit_kyc_docs" || rawKycDocs) {
+      uploadedKyc = await uploadSellerKycDocuments(supabase, id, rawKycDocs || {}, {
+        aadhaar_doc_url: existing.aadhaar_doc_url,
+        license_doc_url: existing.license_doc_url,
+        gst_doc_url: existing.gst_doc_url,
+        shop_front_photo_url: existing.shop_front_photo_url,
+      });
+      if (!uploadedKyc.aadhaar_doc_url || !uploadedKyc.license_doc_url) {
+        return NextResponse.json(
+          {
+            error: "Please upload both Owner Aadhaar / ID Card Photo and Shop / Krushi License Photo.",
+            code: "KYC_DOCS_REQUIRED",
+          },
+          { status: 400 }
+        );
+      }
+    }
+
+    if (!existing.verified && typeof body?.allow_self_delivery === "boolean" && !uploadedKyc) {
+      return NextResponse.json(
+        {
+          error: "Seller operational toggles are disabled until Admin approves your uploaded KYC documents.",
+          code: "SELLER_KYC_PENDING",
+        },
+        { status: 403 }
+      );
+    }
+
     const updates = {};
+    if (uploadedKyc) {
+      updates.aadhaar_doc_url = uploadedKyc.aadhaar_doc_url;
+      updates.license_doc_url = uploadedKyc.license_doc_url;
+      updates.gst_doc_url = uploadedKyc.gst_doc_url;
+      updates.shop_front_photo_url = uploadedKyc.shop_front_photo_url;
+      updates.kyc_submitted_at = new Date().toISOString();
+      if (!existing.verified) {
+        updates.kyc_status = "submitted";
+        updates.kyc_rejection_reason = null;
+      }
+    }
     if (body?.shop_type === "nursery" || body?.shop_type === "agro_shop") updates.shop_type = body.shop_type;
     if (typeof body?.shop_name === "string" && body.shop_name.trim()) updates.shop_name = body.shop_name.trim();
     if (typeof body?.owner_name === "string" && body.owner_name.trim()) updates.owner_name = body.owner_name.trim();
@@ -751,7 +849,7 @@ export async function PATCH(request) {
         .single();
       if (
         error &&
-        /shop_type|gst_number|allow_self_delivery|accepted_merchant_terms|device_fingerprint_id/i.test(
+        /shop_type|gst_number|allow_self_delivery|accepted_merchant_terms|device_fingerprint_id|kyc_status|aadhaar_doc_url|license_doc_url|gst_doc_url|shop_front_photo_url|kyc_submitted_at|kyc_rejection_reason/i.test(
           error.message || ""
         )
       ) {
@@ -762,6 +860,13 @@ export async function PATCH(request) {
           accepted_merchant_terms: _t,
           accepted_merchant_terms_at: _ta,
           device_fingerprint_id: _d,
+          aadhaar_doc_url: _ad,
+          license_doc_url: _ld,
+          gst_doc_url: _gd,
+          shop_front_photo_url: _sf,
+          kyc_status: _ks,
+          kyc_submitted_at: _kst,
+          kyc_rejection_reason: _kr,
           ...fallbackUpdates
         } = updates;
         if (Object.keys(fallbackUpdates).length > 0) {

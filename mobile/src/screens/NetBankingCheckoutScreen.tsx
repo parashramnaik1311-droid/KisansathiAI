@@ -28,6 +28,9 @@ export interface NetBankingCheckoutScreenProps {
   shopId: string;
   shopName: string;
   cartItems: CartCheckoutItem[];
+  itemTotalInr?: number;
+  deliveryFeeInr?: number;
+  platformFeeInr?: number;
   payableAmountInr: number;
   deliveryMode: "delivery" | "pickup" | "SELLER_SELF_DELIVERY";
   buyerProfile: BuyerProfileInput;
@@ -63,6 +66,9 @@ export const NetBankingCheckoutScreen: React.FC<NetBankingCheckoutScreenProps> =
   shopId,
   shopName,
   cartItems,
+  itemTotalInr,
+  deliveryFeeInr = 0,
+  platformFeeInr = 5,
   payableAmountInr,
   deliveryMode,
   buyerProfile,
@@ -74,8 +80,13 @@ export const NetBankingCheckoutScreen: React.FC<NetBankingCheckoutScreenProps> =
   onBack,
 }) => {
   const isMr = language === "mr";
-  const [selectedBank, setSelectedBank] = useState<BankOption>(POPULAR_INDIAN_BANKS[1]); // HDFC default or user picks
+  // No bank pre-selected initially — user explicitly selects a bank before Pay CTA unlocks
+  const [selectedBank, setSelectedBank] = useState<BankOption | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [receiptName, setReceiptName] = useState(buyerProfile.name || "");
+  const [receiptMobile, setReceiptMobile] = useState(
+    (buyerProfile.contact || "").replace(/\D/g, "").slice(-10)
+  );
   const [stage, setStage] = useState<NetBankingFlowStage>("select_bank");
   const [errorTitle, setErrorTitle] = useState<string>("");
   const [errorMessage, setErrorMessage] = useState<string>("");
@@ -89,6 +100,11 @@ export const NetBankingCheckoutScreen: React.FC<NetBankingCheckoutScreenProps> =
 
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const pollElapsedRef = useRef<number>(0);
+
+  const computedItemTotal = useMemo(() => {
+    if (typeof itemTotalInr === "number") return itemTotalInr;
+    return Math.max(0, payableAmountInr - deliveryFeeInr - platformFeeInr);
+  }, [itemTotalInr, payableAmountInr, deliveryFeeInr, platformFeeInr]);
 
   const filteredBanks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -112,7 +128,6 @@ export const NetBankingCheckoutScreen: React.FC<NetBankingCheckoutScreenProps> =
     return () => sub.remove();
   }, [stage]);
 
-  // Cleanup polling interval on unmount
   useEffect(() => {
     return () => {
       if (pollTimerRef.current) clearInterval(pollTimerRef.current);
@@ -126,7 +141,6 @@ export const NetBankingCheckoutScreen: React.FC<NetBankingCheckoutScreenProps> =
     }
   }, []);
 
-  // Poll Supabase `orders` table every 5 seconds (up to 60 seconds) for delayed bank webhook
   const startDelayedBankPolling = useCallback(
     (orderMeta: {
       orderId: string;
@@ -196,12 +210,24 @@ export const NetBankingCheckoutScreen: React.FC<NetBankingCheckoutScreenProps> =
   );
 
   const handlePayViaNetBanking = async () => {
+    if (!selectedBank) return;
+    const cleanPhone = receiptMobile.replace(/\D/g, "").slice(-10);
+    if (receiptName.trim().length < 2 || cleanPhone.length < 10) {
+      setErrorTitle(isMr ? "तपशील तपासा" : "Check Receipt Details");
+      setErrorMessage(
+        isMr
+          ? "कृपया खातेधारकाचे नाव आणि १० अंकी मोबाईल नंबर प्रविष्ट करा."
+          : "Please enter Account Holder Name and a valid 10-digit Mobile Number for your receipt."
+      );
+      setStage("failed_sheet");
+      return;
+    }
+
     setErrorTitle("");
     setErrorMessage("");
     setStage("connecting_bank");
 
     try {
-      // 1. Call Supabase Edge Function to validate server cart total & create Razorpay Order
       const { data: orderData, error: fnErr } =
         await supabase.functions.invoke<CreateNetBankingOrderResponse>(
           "create-netbanking-order",
@@ -215,8 +241,8 @@ export const NetBankingCheckoutScreen: React.FC<NetBankingCheckoutScreenProps> =
                 quantity: item.quantity,
               })),
               delivery_mode: deliveryMode,
-              farmer_name: buyerProfile.name,
-              mobile: buyerProfile.contact,
+              farmer_name: receiptName.trim(),
+              mobile: cleanPhone,
               village: buyerProfile.village,
               buyer_lat: buyerProfile.lat ?? null,
               buyer_lng: buyerProfile.lng ?? null,
@@ -240,8 +266,7 @@ export const NetBankingCheckoutScreen: React.FC<NetBankingCheckoutScreenProps> =
       };
       setActiveOrderInfo(orderMeta);
 
-      // 2. Open Razorpay Checkout SDK locked to chosen Net Banking bank code
-      const cleanPhone = buyerProfile.contact.replace(/\D/g, "").slice(-10);
+      // Step 3: Open RazorpayCheckout directly on selected bank's Net Banking page
       const rzpResponse = await RazorpayCheckout.open({
         description: `Me-Kisan OS • ${shopName} (#${orderData.order_code})`,
         currency: orderData.currency || "INR",
@@ -250,7 +275,7 @@ export const NetBankingCheckoutScreen: React.FC<NetBankingCheckoutScreenProps> =
         name: "Me-Kisan OS",
         order_id: orderData.razorpay_order_id,
         prefill: {
-          name: buyerProfile.name,
+          name: receiptName.trim(),
           contact: cleanPhone,
           email: buyerProfile.email || "",
           method: "netbanking",
@@ -259,7 +284,7 @@ export const NetBankingCheckoutScreen: React.FC<NetBankingCheckoutScreenProps> =
         theme: { color: "#1B5E20" },
       });
 
-      // 3. Verify HMAC SHA256 signature via `verify-netbanking-payment` Edge Function
+      // Step 4: Server-side HMAC SHA256 verification
       setStage("verifying_payment");
       try {
         const { data: verifyData, error: verifyErr } =
@@ -276,7 +301,6 @@ export const NetBankingCheckoutScreen: React.FC<NetBankingCheckoutScreenProps> =
           );
 
         if (verifyErr || !verifyData?.verified) {
-          // Network timeout or pending webhook confirmation -> switch to 60s bank confirmation poller
           startDelayedBankPolling(orderMeta);
           return;
         }
@@ -293,7 +317,9 @@ export const NetBankingCheckoutScreen: React.FC<NetBankingCheckoutScreenProps> =
       }
     } catch (err: unknown) {
       const rzpErr = err as { code?: number; description?: string; message?: string };
-      const isCancelled = rzpErr?.code === 0 || String(rzpErr?.description || "").toLowerCase().includes("cancel");
+      const isCancelled =
+        rzpErr?.code === 0 ||
+        String(rzpErr?.description || "").toLowerCase().includes("cancel");
 
       setErrorTitle(
         isCancelled
@@ -317,7 +343,6 @@ export const NetBankingCheckoutScreen: React.FC<NetBankingCheckoutScreenProps> =
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* Top Bar */}
       <View style={styles.header}>
         <TouchableOpacity
           onPress={onBack}
@@ -328,7 +353,7 @@ export const NetBankingCheckoutScreen: React.FC<NetBankingCheckoutScreenProps> =
         </TouchableOpacity>
         <View style={styles.headerTitleBox}>
           <Text style={styles.headerTitle}>
-            {isMr ? "नेट बँकिंग (Net Banking)" : "Pay via Net Banking"}
+            {isMr ? "नेट बँकिंग चेकआउट" : "Net Banking Checkout"}
           </Text>
           <Text style={styles.headerSubtitle} numberOfLines={1}>
             Me-Kisan OS • {shopName}
@@ -339,19 +364,16 @@ export const NetBankingCheckoutScreen: React.FC<NetBankingCheckoutScreenProps> =
         </View>
       </View>
 
-      {/* Delayed Bank Confirmation State (Polls Supabase every 5s up to 60s) */}
       {stage === "delayed_polling" ? (
         <View style={styles.pollingCard}>
           <ActivityIndicator size="large" color="#1B5E20" />
           <Text style={styles.pollingTitle}>
-            {isMr
-              ? "पेमेंट प्रक्रिया सुरू आहे – बँकेच्या पुष्टीची प्रतीक्षा"
-              : "Payment Processing – Waiting for bank confirmation"}
+            Payment Processing – बँकेकडून कन्फर्मेशनची प्रतीक्षा आहे (Waiting for bank confirmation)
           </Text>
           <Text style={styles.pollingSubtitle}>
-            {isMr
-              ? `${selectedBank.marathiName} कडून कन्फर्मेशन तपासत आहोत... (${pollSecondsLeft}s)`
-              : `Checking bank confirmation from ${selectedBank.shortName} automatically (${pollSecondsLeft}s left)`}
+            {selectedBank
+              ? `${selectedBank.shortName} (${selectedBank.code}) status check in progress... (${pollSecondsLeft}s left)`
+              : `Checking confirmation automatically... (${pollSecondsLeft}s left)`}
           </Text>
           {activeOrderInfo && (
             <Text style={styles.pollingRef}>Order #{activeOrderInfo.orderCode}</Text>
@@ -365,13 +387,13 @@ export const NetBankingCheckoutScreen: React.FC<NetBankingCheckoutScreenProps> =
           contentContainerStyle={styles.listContent}
           ListHeaderComponent={
             <View style={styles.listHeader}>
-              {/* Popular Indian Banks Quick-Select Grid */}
+              {/* 1. Popular Banks Quick-Select Grid */}
               <Text style={styles.sectionLabel}>
                 {isMr ? "लोकप्रिय भारतीय बँका" : "Popular Indian Banks"}
               </Text>
               <View style={styles.popularGrid}>
                 {POPULAR_INDIAN_BANKS.map((bank) => {
-                  const selected = selectedBank.code === bank.code;
+                  const selected = selectedBank?.code === bank.code;
                   return (
                     <TouchableOpacity
                       key={bank.code}
@@ -398,20 +420,16 @@ export const NetBankingCheckoutScreen: React.FC<NetBankingCheckoutScreenProps> =
                 })}
               </View>
 
-              {/* Real-time Search Bar above Full Bank List */}
+              {/* 2. Search Bar above Full Commercial / Gramin / Co-op Bank List */}
               <Text style={[styles.sectionLabel, { marginTop: 18 }]}>
-                {isMr ? "इतर सर्व बँका शोधा (ग्रामीण व राष्ट्रीयीकृत)" : "All Indian & Regional Banks"}
+                {isMr ? "तुमची बँक शोधा (राष्ट्रीयीकृत / ग्रामीण / सहकारी)" : "All Commercial, Gramin & Co-op Banks"}
               </Text>
               <View style={styles.searchWrap}>
                 <Text style={styles.searchIcon}>🔍</Text>
                 <TextInput
                   value={searchQuery}
                   onChangeText={setSearchQuery}
-                  placeholder={
-                    isMr
-                      ? "बँकेचे नाव किंवा कोड शोधा (उदा. SBI, महाराष्ट्र, सारस्वत)"
-                      : "Search bank name or code (e.g. SBI, Saraswat, BOB)"
-                  }
+                  placeholder="Search your bank / तुमची बँक शोधा"
                   placeholderTextColor="#6B7280"
                   style={styles.searchInput}
                   autoCapitalize="none"
@@ -426,7 +444,7 @@ export const NetBankingCheckoutScreen: React.FC<NetBankingCheckoutScreenProps> =
             </View>
           }
           renderItem={({ item }) => {
-            const isSelected = selectedBank.code === item.code;
+            const isSelected = selectedBank?.code === item.code;
             return (
               <TouchableOpacity
                 activeOpacity={0.75}
@@ -459,10 +477,102 @@ export const NetBankingCheckoutScreen: React.FC<NetBankingCheckoutScreenProps> =
               </Text>
             </View>
           }
+          ListFooterComponent={
+            selectedBank ? (
+              <View style={styles.confirmFormCard}>
+                <View style={styles.confirmFormHeader}>
+                  <View style={styles.confirmBankRow}>
+                    <View
+                      style={[
+                        styles.rowIcon,
+                        { backgroundColor: selectedBank.accentBg },
+                      ]}
+                    >
+                      <Text style={[styles.rowIconText, { color: selectedBank.accentText }]}>
+                        {selectedBank.shortName}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.confirmBankTitle}>
+                        {selectedBank.name} ({selectedBank.code})
+                      </Text>
+                      <Text style={styles.confirmBankSub}>
+                        {selectedBank.marathiName}
+                      </Text>
+                    </View>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => setSelectedBank(null)}
+                    style={styles.changeBankBtn}
+                  >
+                    <Text style={styles.changeBankText}>
+                      {isMr ? "बँक बदला" : "Change Bank"}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                <Text style={styles.formFieldLabel}>
+                  {isMr ? "खातेधारक / ग्राहकाचे नाव (पावतीसाठी)" : "Account Holder / Customer Name (for Receipt)"}
+                </Text>
+                <TextInput
+                  value={receiptName}
+                  onChangeText={setReceiptName}
+                  placeholder={isMr ? "पूर्ण नाव" : "Customer full name"}
+                  style={styles.formInput}
+                />
+
+                <Text style={styles.formFieldLabel}>
+                  {isMr ? "मोबाईल नंबर (OTP व पावतीसाठी)" : "Mobile Number"}
+                </Text>
+                <TextInput
+                  value={receiptMobile}
+                  onChangeText={setReceiptMobile}
+                  keyboardType="phone-pad"
+                  maxLength={10}
+                  placeholder="10-digit mobile number"
+                  style={styles.formInput}
+                />
+
+                <View style={styles.breakdownBox}>
+                  <View style={styles.breakdownRow}>
+                    <Text style={styles.breakdownLabel}>
+                      {isMr ? "वस्तूंची रक्कम (Item Total)" : "Item Total"}
+                    </Text>
+                    <Text style={styles.breakdownValue}>{formatRupees(computedItemTotal)}</Text>
+                  </View>
+                  <View style={styles.breakdownRow}>
+                    <Text style={styles.breakdownLabel}>
+                      {isMr ? "डिलिव्हरी शुल्क" : "Delivery Fee"}
+                    </Text>
+                    <Text style={styles.breakdownValue}>
+                      {deliveryFeeInr > 0 ? formatRupees(deliveryFeeInr) : "FREE"}
+                    </Text>
+                  </View>
+                  <View style={styles.breakdownRow}>
+                    <Text style={styles.breakdownLabel}>
+                      {isMr ? "प्लॅटफॉर्म शुल्क" : "Platform / Handling Fee"}
+                    </Text>
+                    <Text style={styles.breakdownValue}>{formatRupees(platformFeeInr)}</Text>
+                  </View>
+                  <View style={[styles.breakdownRow, styles.breakdownTotalRow]}>
+                    <Text style={styles.breakdownTotalLabel}>
+                      {isMr ? "एकूण देय रक्कम" : "Final Payable Amount"}
+                    </Text>
+                    <Text style={styles.breakdownTotalValue}>{formatRupees(payableAmountInr)}</Text>
+                  </View>
+                </View>
+
+                <View style={styles.securityNoteBox}>
+                  <Text style={styles.securityNoteText}>
+                    {`🔒 You will be securely redirected to ${selectedBank.name}'s official login page to complete payment via Customer ID/Password & OTP.`}
+                  </Text>
+                </View>
+              </View>
+            ) : null
+          }
         />
       )}
 
-      {/* Payment Failure / Cancellation Error Sheet (Preserves Cart) */}
       <Modal
         visible={stage === "failed_sheet"}
         transparent
@@ -482,7 +592,7 @@ export const NetBankingCheckoutScreen: React.FC<NetBankingCheckoutScreenProps> =
               }}
             >
               <Text style={styles.retryUpiBtnText}>
-                {isMr ? "UPI वापरून पुन्हा प्रयत्न करा" : "Retry with UPI or Another Bank"}
+                {isMr ? "UPI किंवा दुसरी बँक वापरा" : "Retry with UPI or Another Bank"}
               </Text>
             </TouchableOpacity>
 
@@ -491,14 +601,13 @@ export const NetBankingCheckoutScreen: React.FC<NetBankingCheckoutScreenProps> =
               onPress={() => setStage("select_bank")}
             >
               <Text style={styles.chooseBankBtnText}>
-                {isMr ? "दुसरी बँक निवडा" : "Select Another Bank"}
+                {isMr ? "बँक बदला" : "Select Another Bank"}
               </Text>
             </TouchableOpacity>
           </View>
         </View>
       </Modal>
 
-      {/* Non-Dismissible Bank Redirection / Verification Overlay */}
       <Modal
         visible={stage === "connecting_bank" || stage === "verifying_payment"}
         transparent
@@ -512,12 +621,10 @@ export const NetBankingCheckoutScreen: React.FC<NetBankingCheckoutScreenProps> =
                 ? isMr
                   ? "पेमेंटची पडताळणी होत आहे..."
                   : "Verifying Payment Signature..."
-                : isMr
-                ? `${selectedBank.shortName} बँकेशी जोडत आहोत...`
-                : `Connecting to ${selectedBank.shortName} NetBanking...`}
+                : `Connecting to ${selectedBank?.name || "Bank"}...`}
             </Text>
             <Text style={styles.overlayWarning}>
-              Do not press back or close the app while connecting to your bank.
+              {`Connecting to ${selectedBank?.name || "your bank"}... Do not press back or close the app.`}
             </Text>
             <Text style={styles.overlayWarningMr}>
               बँकेशी जोडताना कृपया Back दाबू नका किंवा अ‍ॅप बंद करू नका.
@@ -526,16 +633,20 @@ export const NetBankingCheckoutScreen: React.FC<NetBankingCheckoutScreenProps> =
         </View>
       </Modal>
 
-      {/* Sticky Bottom CTA Button */}
       {stage === "select_bank" && (
         <View style={styles.stickyFooter}>
           <TouchableOpacity
             activeOpacity={0.85}
+            disabled={!selectedBank}
             onPress={() => void handlePayViaNetBanking()}
-            style={styles.payCtaBtn}
+            style={[styles.payCtaBtn, !selectedBank && styles.payCtaBtnDisabled]}
           >
             <Text style={styles.payCtaText}>
-              {`Pay ${formatRupees(payableAmountInr)} via ${selectedBank.shortName} NetBanking`}
+              {selectedBank
+                ? `Pay ${formatRupees(payableAmountInr)} via ${selectedBank.shortName} NetBanking`
+                : isMr
+                ? "पुढे जाण्यासाठी बँक निवडा"
+                : "Select a Bank to Pay"}
             </Text>
           </TouchableOpacity>
         </View>
@@ -573,7 +684,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   amountBadgeText: { color: "#0B2915", fontSize: 13, fontWeight: "900", lineHeight: 18 },
-  listContent: { padding: 16, paddingBottom: 110 },
+  listContent: { padding: 16, paddingBottom: 120 },
   listHeader: { marginBottom: 10 },
   sectionLabel: {
     fontSize: 13,
@@ -683,6 +794,71 @@ const styles = StyleSheet.create({
   radioInner: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#1B5E20" },
   emptySearch: { padding: 24, alignItems: "center" },
   emptySearchText: { fontSize: 13, color: "#6B7280", textAlign: "center", lineHeight: 20 },
+  confirmFormCard: {
+    marginTop: 14,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: "#1B5E20",
+    padding: 16,
+    gap: 10,
+  },
+  confirmFormHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  confirmBankRow: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
+  confirmBankTitle: { fontSize: 14, fontWeight: "800", color: "#142815", lineHeight: 20 },
+  confirmBankSub: { fontSize: 12, fontWeight: "600", color: "#4B5563", lineHeight: 18 },
+  changeBankBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    backgroundColor: "#E8F5E9",
+  },
+  changeBankText: { fontSize: 12, fontWeight: "800", color: "#1B5E20", lineHeight: 16 },
+  formFieldLabel: { fontSize: 12, fontWeight: "700", color: "#374151", lineHeight: 18 },
+  formInput: {
+    borderWidth: 1,
+    borderColor: "#CBE0C4",
+    backgroundColor: "#F8FCF6",
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#142815",
+    lineHeight: 20,
+  },
+  breakdownBox: {
+    backgroundColor: "#F8FCF6",
+    borderRadius: 14,
+    padding: 12,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: "#DCE8D8",
+  },
+  breakdownRow: { flexDirection: "row", justifyContent: "space-between" },
+  breakdownLabel: { fontSize: 12.5, fontWeight: "600", color: "#4B5563", lineHeight: 18 },
+  breakdownValue: { fontSize: 12.5, fontWeight: "700", color: "#142815", lineHeight: 18 },
+  breakdownTotalRow: {
+    borderTopWidth: 1,
+    borderTopColor: "#CBE0C4",
+    paddingTop: 6,
+    marginTop: 2,
+  },
+  breakdownTotalLabel: { fontSize: 13.5, fontWeight: "800", color: "#14532D", lineHeight: 20 },
+  breakdownTotalValue: { fontSize: 14, fontWeight: "900", color: "#14532D", lineHeight: 20 },
+  securityNoteBox: {
+    backgroundColor: "#FFFBEB",
+    borderRadius: 12,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: "#FDE68A",
+  },
+  securityNoteText: { fontSize: 12, fontWeight: "600", color: "#92400E", lineHeight: 18 },
   stickyFooter: {
     position: "absolute",
     bottom: 0,
@@ -701,6 +877,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  payCtaBtnDisabled: { opacity: 0.45 },
   payCtaText: { color: "#FFFFFF", fontSize: 15, fontWeight: "800", lineHeight: 22 },
   overlayBackdrop: {
     flex: 1,

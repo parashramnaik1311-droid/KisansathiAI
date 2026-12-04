@@ -502,8 +502,8 @@ export async function POST(request) {
     const rzpOrderId = body?.razorpay_order_id ? String(body.razorpay_order_id).trim() : null;
     const rzpPaymentId = body?.razorpay_payment_id ? String(body.razorpay_payment_id).trim() : null;
     const rzpSignature = body?.razorpay_signature ? String(body.razorpay_signature).trim() : null;
-    const selectedBankCode = body?.selected_bank_code
-      ? String(body.selected_bank_code).trim().toUpperCase()
+    const selectedBankCode = body?.selected_bank_code || body?.bank_code
+      ? String(body.selected_bank_code || body.bank_code).trim().toUpperCase()
       : null;
 
     if (paymentMethod === "razorpay" || paymentMethod === "netbanking") {
@@ -587,7 +587,7 @@ export async function POST(request) {
       ...(rzpOrderId ? { razorpay_order_id: rzpOrderId } : {}),
       ...(rzpPaymentId ? { razorpay_payment_id: rzpPaymentId } : {}),
       ...(rzpSignature ? { razorpay_signature: rzpSignature } : {}),
-      ...(selectedBankCode ? { selected_bank_code: selectedBankCode } : {}),
+      ...(selectedBankCode ? { bank_code: selectedBankCode, selected_bank_code: selectedBankCode } : {}),
       ...(paymentMethod === "razorpay" || paymentMethod === "netbanking"
         ? {
             payment_gateway:
@@ -1037,6 +1037,7 @@ export async function PATCH(request) {
         existing.payment_method === "wallet" ||
         existing.payment_method === "upi_qr" ||
         existing.payment_method === "razorpay" ||
+        existing.payment_method === "netbanking" ||
         existing.order_status === "accepted" ||
         existing.order_status === "packed" ||
         existing.status === "accepted";
@@ -1070,6 +1071,7 @@ export async function PATCH(request) {
       (Boolean(existing.payment_collected) ||
         existing.payment_method === "upi_qr" ||
         existing.payment_method === "razorpay" ||
+        existing.payment_method === "netbanking" ||
         existing.payment_method === "wallet")
     ) {
       refundAmount = Math.max(

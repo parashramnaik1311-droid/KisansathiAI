@@ -1217,8 +1217,14 @@ export default function SellerHubPanel({
                       </div>
                       <p className="mt-0.5 text-xs leading-[1.4] text-gray-600 dark:text-gray-300">
                         📍 {ord.village} • 📞 {phone10}
-                        {ord.payment_method === "upi_qr" && ord.payment_collected
-                          ? ` • ${t.paidOnlineTag}`
+                        {(ord.payment_method === "upi_qr" ||
+                          ord.payment_method === "netbanking" ||
+                          ord.payment_method === "razorpay" ||
+                          ord.payment_method === "wallet") &&
+                        ord.payment_collected
+                          ? ord.payment_method === "netbanking"
+                            ? " • Net Banking Paid ✓"
+                            : ` • ${t.paidOnlineTag}`
                           : ""}
                       </p>
 

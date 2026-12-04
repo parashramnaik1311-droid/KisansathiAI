@@ -34,6 +34,7 @@ export interface CreateNetBankingOrderResponse {
   amount_inr: number;
   currency: string;
   key_id: string;
+  bank_code?: string;
   selected_bank_code: string;
   error?: string;
 }

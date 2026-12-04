@@ -485,6 +485,8 @@ export default function MyOrdersPage() {
                         •{" "}
                         {ord.payment_method === "wallet"
                           ? t.paidViaWalletLabel
+                          : ord.payment_method === "netbanking" && ord.payment_collected
+                          ? "Net Banking Paid ✓"
                           : ord.payment_collected
                           ? t.paidOnlineUpiLabel
                           : t.codLabel}

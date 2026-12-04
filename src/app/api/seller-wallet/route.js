@@ -87,6 +87,7 @@ async function computeSellerWalletSummary(supabase, userId) {
       Boolean(ord.payment_collected) ||
       ord.payment_method === "upi_qr" ||
       ord.payment_method === "razorpay" ||
+      ord.payment_method === "netbanking" ||
       ord.payment_method === "wallet";
 
     if (isPrepaidOnline) {

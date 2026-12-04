@@ -279,6 +279,7 @@ Deno.serve(async (req) => {
         buyer_device_id: body.device_fingerprint_id ?? null,
         status: "pending",
         payment_method: "netbanking",
+        bank_code: selectedBankCode,
         selected_bank_code: selectedBankCode,
         payment_status: "pending",
         payment_collected: false,
@@ -287,7 +288,7 @@ Deno.serve(async (req) => {
         created_at: nowIso,
         updated_at: nowIso,
       })
-      .select("id, order_code, total_amount, razorpay_order_id, selected_bank_code, payment_status")
+      .select("id, order_code, total_amount, razorpay_order_id, bank_code, selected_bank_code, payment_status")
       .single();
 
     if (insErr || !createdOrder) {
@@ -309,6 +310,7 @@ Deno.serve(async (req) => {
       platform_fee: platformFee,
       currency: rzpData.currency || "INR",
       key_id: razorpayKeyId,
+      bank_code: selectedBankCode,
       selected_bank_code: selectedBankCode,
     });
   } catch (err) {

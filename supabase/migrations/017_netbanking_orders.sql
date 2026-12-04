@@ -5,6 +5,7 @@
 -- ============================================================================
 
 ALTER TABLE public.orders
+  ADD COLUMN IF NOT EXISTS bank_code TEXT,
   ADD COLUMN IF NOT EXISTS selected_bank_code TEXT,
   ADD COLUMN IF NOT EXISTS razorpay_order_id TEXT,
   ADD COLUMN IF NOT EXISTS razorpay_payment_id TEXT,
@@ -57,6 +58,10 @@ END $$;
 CREATE INDEX IF NOT EXISTS idx_orders_razorpay_order_id
   ON public.orders (razorpay_order_id)
   WHERE razorpay_order_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_orders_bank_code
+  ON public.orders (bank_code)
+  WHERE bank_code IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_orders_selected_bank_code
   ON public.orders (selected_bank_code)

@@ -1028,6 +1028,8 @@ export default function BookingsPage() {
     };
   };
 
+  const [delayedBankPolling, setDelayedBankPolling] = useState(false);
+
   const submitOrderWithPayment = async (
     paymentMethod: "cod" | "upi_qr" | "wallet" | "razorpay" | "netbanking",
     paymentCollected: boolean,
@@ -1036,6 +1038,8 @@ export default function BookingsPage() {
       razorpay_payment_id: string;
       razorpay_signature: string;
       selected_bank_code?: string;
+      customerName?: string;
+      customerPhone?: string;
     }
   ) => {
     if (!orderShop) return;
@@ -1082,8 +1086,8 @@ export default function BookingsPage() {
           ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         },
         body: JSON.stringify({
-          farmer_name: orderName.trim() || farmerName,
-          mobile: cleanPhone.slice(-10),
+          farmer_name: razorpayProof?.customerName?.trim() || orderName.trim() || farmerName,
+          mobile: (razorpayProof?.customerPhone || cleanPhone).replace(/\D/g, "").slice(-10),
           village: orderVillage.trim(),
           shop_id: orderShop.id,
           delivery_mode: orderDeliveryMode,
@@ -1152,7 +1156,11 @@ export default function BookingsPage() {
     setCheckoutStep("payment_choice");
   };
 
-  const handleSelectPayWithRazorpay = async (selectedBank?: IndianBankOption) => {
+  const handleSelectPayWithRazorpay = async (netBankingArgs?: {
+    bank: IndianBankOption;
+    customerName: string;
+    customerPhone: string;
+  }) => {
     if (!orderShop) return;
     if (!hasVerifiedGps || !location) {
       setOrderError("Compulsory Live GPS Location required before placing an order.");
@@ -1160,8 +1168,13 @@ export default function BookingsPage() {
     }
     const { grandTotal } = getCheckoutAmounts();
     const payable = Math.max(1, grandTotal);
+    const selectedBank = netBankingArgs?.bank;
+    const customerName = netBankingArgs?.customerName?.trim() || orderName.trim() || farmerName;
+    const customerPhone = (netBankingArgs?.customerPhone || orderPhone).replace(/\D/g, "").slice(-10);
+
     setOrderBusy(true);
     setOrderError(null);
+    setDelayedBankPolling(false);
     try {
       const res = await fetch("/api/razorpay/create-order", {
         method: "POST",
@@ -1171,8 +1184,9 @@ export default function BookingsPage() {
         },
         body: JSON.stringify({
           amount: payable,
-          purpose: "buyer_order",
+          purpose: selectedBank ? "buyer_netbanking" : "buyer_order",
           shopId: orderShop.id,
+          ...(selectedBank ? { bankCode: selectedBank.code } : {}),
         }),
       });
       const json = await res.json();
@@ -1180,7 +1194,7 @@ export default function BookingsPage() {
 
       if (!json.configured || !json.keyId) {
         setOrderError(
-          "Razorpay Live Setup Ready! Launch वेळी Live Keys जोडल्यानंतर UPI/Cards/NetBanking थेट सुरू होईल. सध्या खालील UPI QR किंवा Cash on Delivery वापरा."
+          "Razorpay Live Setup Ready! Live Keys सक्रिय झाल्यावर Net Banking थेट सुरू होईल."
         );
         return;
       }
@@ -1191,9 +1205,9 @@ export default function BookingsPage() {
         amountPaise: json.order.amount,
         description: `MeKisan Order • ${orderShop.shop_name}`,
         prefill: {
-          name: orderName.trim() || farmerName,
+          name: customerName,
           email: supabaseUser?.email || undefined,
-          contact: orderPhone.replace(/\D/g, "").slice(-10),
+          contact: customerPhone,
           ...(selectedBank ? { method: "netbanking" as const, bank: selectedBank.code } : {}),
         },
         notes: {
@@ -1212,13 +1226,20 @@ export default function BookingsPage() {
       });
       const verifyJson = await verifyRes.json();
       if (!verifyRes.ok || !verifyJson.verified) {
+        if (selectedBank) {
+          setDelayedBankPolling(true);
+        }
         throw new Error(verifyJson?.error || "Razorpay signature verification failed");
       }
 
       if (selectedBank) {
+        setOrderName(customerName);
+        setOrderPhone(customerPhone);
         await submitOrderWithPayment("netbanking", true, {
           ...rzpResp,
           selected_bank_code: selectedBank.code,
+          customerName,
+          customerPhone,
         });
       } else {
         await submitOrderWithPayment("razorpay", true, rzpResp);
@@ -1586,8 +1607,10 @@ export default function BookingsPage() {
                     {confirmedOrder.total_amount}
                     {confirmedOrder.payment_method === "wallet"
                       ? ` • ${t.paidViaWalletLabel}`
+                      : confirmedOrder.payment_method === "netbanking" && confirmedOrder.payment_collected
+                      ? " • PAID (Net Banking) ✓"
                       : confirmedOrder.payment_collected
-                      ? " • PAID (UPI QR) ✓"
+                      ? " • PAID Online ✓"
                       : " • Cash on Delivery"}
                   </p>
                   {(() => {
@@ -4168,11 +4191,17 @@ export default function BookingsPage() {
                   {/* STEP 2B: DEDICATED NET BANKING BANK SELECTION & DIRECT REDIRECT */}
                   {checkoutStep === "netbanking" && (
                     <NetBankingCheckoutPanel
+                      itemTotalInr={itemsSubtotal}
+                      deliveryFeeInr={deliveryFee}
+                      platformFeeInr={platformFee}
                       payableAmountInr={grandTotal}
+                      initialCustomerName={orderName.trim() || farmerName}
+                      initialCustomerPhone={orderPhone || farmerPhone || ""}
                       language={language}
                       busy={orderBusy}
+                      delayedPolling={delayedBankPolling}
                       errorText={orderError}
-                      onPayWithBank={(bank) => handleSelectPayWithRazorpay(bank)}
+                      onPayWithBank={(args) => handleSelectPayWithRazorpay(args)}
                       onSwitchToUpi={() => {
                         setOrderError(null);
                         void handleSelectPayNowQr();

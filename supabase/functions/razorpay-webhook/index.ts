@@ -125,7 +125,8 @@ Deno.serve(async (req) => {
             .update({
               payment_status: "paid",
               payment_method: order.payment_method || String(paymentEntity?.method || "netbanking"),
-              selected_bank_code: order.selected_bank_code || paymentEntity?.bank || null,
+              bank_code: order.bank_code || order.selected_bank_code || paymentEntity?.bank || null,
+              selected_bank_code: order.selected_bank_code || order.bank_code || paymentEntity?.bank || null,
               payment_collected: true,
               payment_collected_at: nowIso,
               razorpay_payment_id: rzpPaymentId || order.razorpay_payment_id || null,

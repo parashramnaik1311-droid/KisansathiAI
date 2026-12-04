@@ -39,6 +39,15 @@ export async function POST(request) {
     }
 
     const purpose = String(body?.purpose || "buyer_order");
+    if (purpose === "buyer_wallet_topup") {
+      return NextResponse.json(
+        {
+          error: "Buyer Wallet is refund-only and does not accept manual top-ups.",
+          code: "BUYER_WALLET_REFUND_ONLY",
+        },
+        { status: 403 }
+      );
+    }
     const receipt = String(
       body?.receipt || `MK-${Date.now().toString(36).toUpperCase()}`
     ).slice(0, 40);

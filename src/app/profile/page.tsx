@@ -28,7 +28,6 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Camera,
-  CreditCard,
   Loader2,
   RotateCcw,
   ShieldAlert,
@@ -42,7 +41,6 @@ import SupabaseAuthBox from "@/components/SupabaseAuthBox";
 import KisanLogo from "@/components/KisanLogo";
 import SellerHubPanel from "@/components/SellerHubPanel";
 import SellerWalletPanel from "@/components/SellerWalletPanel";
-import { openRazorpayCheckout } from "@/lib/razorpayClient";
 import { compressImageFile } from "@/lib/compressImage";
 
 const FARMER_PHOTO =
@@ -137,9 +135,6 @@ export default function ProfilePage() {
   const [installedMsg, setInstalledMsg] = useState(false);
   const [buyerWalletBalance, setBuyerWalletBalance] = useState<number>(0);
   const [buyerWalletTxs, setBuyerWalletTxs] = useState<BuyerWalletTx[]>([]);
-  const [walletTopupAmt, setWalletTopupAmt] = useState("500");
-  const [walletTopupBusy, setWalletTopupBusy] = useState(false);
-  const [walletTopupMsg, setWalletTopupMsg] = useState<string | null>(null);
   const [sellerWalletBal, setSellerWalletBal] = useState<number | null>(null);
   const [deliveredOrders, setDeliveredOrders] = useState<DeliveredOrderItem[]>([]);
   const [refundRequests, setRefundRequests] = useState<BuyerRefundRequestItem[]>([]);
@@ -153,69 +148,6 @@ export default function ProfilePage() {
   const [refundBusy, setRefundBusy] = useState(false);
   const [refundErr, setRefundErr] = useState<string | null>(null);
   const [refundSuccessMsg, setRefundSuccessMsg] = useState<string | null>(null);
-
-  const handleBuyerWalletTopup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!accessToken) return;
-    const amt = Math.round(Number(walletTopupAmt) * 100) / 100;
-    if (!Number.isFinite(amt) || amt < 1) return;
-    setWalletTopupBusy(true);
-    setWalletTopupMsg(null);
-    try {
-      const orderRes = await fetch("/api/razorpay/create-order", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${accessToken}`,
-        },
-        body: JSON.stringify({ amount: amt, purpose: "buyer_wallet_topup" }),
-      });
-      const orderJson = await orderRes.json();
-      if (!orderRes.ok || !orderJson.keyId) {
-        throw new Error(orderJson?.error || "Could not start Razorpay payment");
-      }
-
-      const rzpResp = await openRazorpayCheckout({
-        keyId: orderJson.keyId,
-        orderId: orderJson.order.id,
-        amountPaise: orderJson.order.amount,
-        description: `Add ₹${amt} to MeKisan Buyer Wallet`,
-        prefill: {
-          name: customFarmerName || farmerName,
-          email: supabaseUser?.email || undefined,
-          contact: farmerPhone.replace(/\D/g, "").slice(-10),
-        },
-      });
-
-      const creditRes = await fetch("/api/wallet", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${accessToken}`,
-        },
-        body: JSON.stringify({
-          action: "topup_razorpay",
-          amount: amt,
-          ...rzpResp,
-        }),
-      });
-      const creditJson = await creditRes.json();
-      if (!creditRes.ok) {
-        throw new Error(creditJson?.error || "Failed to credit wallet");
-      }
-      if (typeof creditJson.balance === "number") {
-        setBuyerWalletBalance(creditJson.balance);
-      }
-      if (Array.isArray(creditJson.transactions)) {
-        setBuyerWalletTxs(creditJson.transactions);
-      }
-      setWalletTopupMsg(`+₹${amt} added to Buyer Wallet via Razorpay ✓`);
-    } catch (err) {
-      setWalletTopupMsg(err instanceof Error ? err.message : "Razorpay top-up cancelled");
-    } finally {
-      setWalletTopupBusy(false);
-    }
-  };
 
   const isSellerView = Boolean(isSeller && appMode === "seller");
 
@@ -821,63 +753,6 @@ export default function ProfilePage() {
                 {t.buyerWalletNoWithdrawNote}
               </p>
             </div>
-
-            {/* Add Money to Buyer Wallet via Razorpay */}
-            <form
-              onSubmit={handleBuyerWalletTopup}
-              className="space-y-3 rounded-[24px] border border-[#DCE8D8] bg-white p-4 shadow-card dark:border-[#26382E] dark:bg-[#16241C]"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-extrabold flex items-center gap-1.5">
-                  <CreditCard className="h-4 w-4 text-[#1B5E20] dark:text-[#8BC34A]" />
-                  <span>Add Money via Razorpay (UPI / Card)</span>
-                </h3>
-                <span className="rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[10px] font-extrabold text-[#1B5E20] dark:bg-[#0B120E] dark:text-[#8BC34A]">
-                  Razorpay Test ✓
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {[100, 500, 1000, 2000].map((amt) => (
-                  <button
-                    key={amt}
-                    type="button"
-                    onClick={() => setWalletTopupAmt(String(amt))}
-                    className={`rounded-full border px-3 py-1 text-xs font-extrabold ${
-                      walletTopupAmt === String(amt)
-                        ? "border-[#1B5E20] bg-[#1B5E20] text-white"
-                        : "border-[#CBE0C4] bg-[#F1F8E9] text-[#1B5E20] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]"
-                    }`}
-                  >
-                    ₹{amt}
-                  </button>
-                ))}
-              </div>
-              <div className="flex gap-2">
-                <input
-                  type="number"
-                  min="1"
-                  max="50000"
-                  step="1"
-                  required
-                  value={walletTopupAmt}
-                  onChange={(e) => setWalletTopupAmt(e.target.value)}
-                  className="flex-1 rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2.5 text-sm font-extrabold dark:border-[#26382E] dark:bg-[#0B120E]"
-                />
-                <button
-                  type="submit"
-                  disabled={walletTopupBusy || !walletTopupAmt || Number(walletTopupAmt) < 1}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[12px] bg-[#072654] px-4 py-2 text-xs font-extrabold text-white shadow-sm disabled:opacity-50"
-                >
-                  {walletTopupBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  <span>Add ₹{walletTopupAmt || 0}</span>
-                </button>
-              </div>
-              {walletTopupMsg && (
-                <p className="text-xs font-bold text-[#1B5E20] dark:text-[#8BC34A]">
-                  {walletTopupMsg}
-                </p>
-              )}
-            </form>
 
             <div className="space-y-2.5 rounded-[24px] border border-[#DCE8D8] bg-white p-4 shadow-card dark:border-[#26382E] dark:bg-[#16241C]">
               <h3 className="text-sm font-extrabold">{t.buyerWalletMenuTitle}</h3>

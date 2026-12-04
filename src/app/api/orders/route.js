@@ -15,6 +15,7 @@ import {
   syncUserSecurityProfile,
   validateBuyerSellerSeparation,
 } from "@/lib/antiFraud";
+import { checkAccountSuspension } from "@/lib/suspensionCheck";
 import {
   getAuthUserFromRequest,
   getSupabaseAdminClient,
@@ -368,6 +369,8 @@ export async function POST(request) {
   if (!supabase) return missingSupabaseResponse("Medicine orders");
 
   const { user } = await getAuthUserFromRequest(request);
+  const buyerBlock = await checkAccountSuspension({ supabase, user });
+  if (buyerBlock.blocked) return buyerBlock.response;
 
   try {
     const body = await request.json();
@@ -770,6 +773,13 @@ export async function PATCH(request) {
         { status: 403 }
       );
     }
+
+    const actorBlock = await checkAccountSuspension({
+      supabase,
+      user,
+      shopId: user && ownerId && user.id === ownerId ? existing.shop_id : null,
+    });
+    if (actorBlock.blocked) return actorBlock.response;
 
     const isSellerActor = Boolean(user && ownerId && user.id === ownerId);
 

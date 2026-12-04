@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { normalizeIndianPhone } from "@/lib/geo";
+import { checkAccountSuspension } from "@/lib/suspensionCheck";
 import {
   getAuthUserFromRequest,
   getSupabaseAdminClient,
@@ -101,6 +102,8 @@ export async function POST(request) {
   if (!supabase) return missingSupabaseResponse("Bookings");
 
   const { user } = await getAuthUserFromRequest(request);
+  const blockCheck = await checkAccountSuspension({ supabase, user });
+  if (blockCheck.blocked) return blockCheck.response;
 
   try {
     const body = await request.json();
@@ -183,6 +186,8 @@ export async function PATCH(request) {
   if (!supabase) return missingSupabaseResponse("Bookings");
 
   const { user } = await getAuthUserFromRequest(request);
+  const blockCheck = await checkAccountSuspension({ supabase, user });
+  if (blockCheck.blocked) return blockCheck.response;
 
   try {
     const body = await request.json();

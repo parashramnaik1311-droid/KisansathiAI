@@ -15,6 +15,7 @@ import {
   normalizeCategoryId,
   PRODUCT_CATEGORY_META,
 } from "@/lib/productCategories";
+import { checkAccountSuspension } from "@/lib/suspensionCheck";
 import {
   getAuthUserFromRequest,
   getSupabaseAdminClient,
@@ -342,6 +343,8 @@ export async function POST(request) {
       { status: 401 }
     );
   }
+  const sellerBlock = await checkAccountSuspension({ supabase, user });
+  if (sellerBlock.blocked) return sellerBlock.response;
 
   const quota = await checkSellerListingQuota(supabase, user.id, 2);
   if (!quota.allowed) {

@@ -243,6 +243,135 @@ export async function validateBuyerSellerSeparation(
   };
 }
 
+export async function validateSellerBuyerRadiusAndProximity(
+  supabase: SupabaseClient,
+  params: {
+    buyerUserId?: string | null;
+    buyerPhone?: string | null;
+    buyerDeviceId?: string | null;
+    buyerLat: number;
+    buyerLng: number;
+    deliveryMode: string;
+    targetShop: {
+      id: string;
+      shop_name?: string | null;
+      owner_user_id?: string | null;
+      lat?: number | null;
+      lng?: number | null;
+    };
+  }
+): Promise<{
+  allowed: boolean;
+  code?: string;
+  reason?: string;
+  distanceKm?: number | null;
+  ownShopName?: string | null;
+}> {
+  const bPhone = normPhone10(params.buyerPhone);
+  const bDev = normTextId(params.buyerDeviceId);
+
+  // 1. Check if this buyer owns (or is linked to) any Seller Agro Shop
+  try {
+    const orFilters: string[] = [];
+    if (params.buyerUserId) orFilters.push(`owner_user_id.eq.${params.buyerUserId}`);
+    if (bPhone) {
+      orFilters.push(`phone.ilike.%${bPhone}`);
+      orFilters.push(`whatsapp.ilike.%${bPhone}`);
+    }
+    if (bDev) {
+      orFilters.push(`device_fingerprint_id.eq.${params.buyerDeviceId}`);
+    }
+
+    if (orFilters.length > 0) {
+      const { data: linkedShops } = await supabase
+        .from("agro_shops")
+        .select("id, shop_name, owner_user_id, lat, lng")
+        .or(orFilters.join(","))
+        .limit(10);
+
+      for (const ownShop of linkedShops || []) {
+        if (!ownShop?.id || String(ownShop.id) === String(params.targetShop.id)) continue;
+        const sLat = Number(ownShop.lat);
+        const sLng = Number(ownShop.lng);
+        const kmFromOwn = haversineKm(params.buyerLat, params.buyerLng, sLat, sLng);
+        const metersFromOwn = calcMetersBetweenCoords(params.buyerLat, params.buyerLng, sLat, sLng);
+
+        if (kmFromOwn !== null && (kmFromOwn <= 1.0 || (metersFromOwn !== null && metersFromOwn <= 1000))) {
+          const distLabel =
+            metersFromOwn !== null && metersFromOwn < 1000
+              ? `${Math.round(metersFromOwn)}m`
+              : `${kmFromOwn.toFixed(2)} km`;
+          const reason = `1 km Violated Zone: Seller as Buyer cannot order within 1 km (${distLabel}) of your own Seller Shop "${String(
+            ownShop.shop_name || "Your Shop"
+          )}". Move beyond 1 km from your shop location to order from other shops.`;
+
+          await createFraudAlert(supabase, {
+            alertType: "SELLER_1KM_RADIUS_VIOLATION",
+            severity: "high",
+            buyerUserId: params.buyerUserId || null,
+            sellerUserId: ownShop.owner_user_id ? String(ownShop.owner_user_id) : null,
+            gpsDistanceM: metersFromOwn,
+            matchedIdentifiers: [
+              `own_shop:${String(ownShop.id)}`,
+              `target_shop:${String(params.targetShop.id)}`,
+              `distance:${distLabel}`,
+            ],
+            details: reason,
+          });
+
+          return {
+            allowed: false,
+            code: "ANTI_FRAUD_SELLER_RADIUS_BLOCKED",
+            reason,
+            distanceKm: kmFromOwn,
+            ownShopName: ownShop.shop_name ? String(ownShop.shop_name) : null,
+          };
+        }
+      }
+    }
+  } catch {
+    // Graceful fallback if query fails
+  }
+
+  // 2. If Buyer GPS & Target Seller Shop GPS are identical (<= 50m) on a Delivery order, block same-spot fake delivery
+  if (params.deliveryMode === "delivery") {
+    const tLat = Number(params.targetShop.lat);
+    const tLng = Number(params.targetShop.lng);
+    const metersToTarget = calcMetersBetweenCoords(params.buyerLat, params.buyerLng, tLat, tLng);
+    if (metersToTarget !== null && metersToTarget <= 50) {
+      const reason = `Same Location Blocked: Buyer delivery GPS and Seller shop "${String(
+        params.targetShop.shop_name || "Shop"
+      )}" are at the exact same location (${Math.round(
+        metersToTarget
+      )}m). Delivery orders from the shop's own location are restricted.`;
+
+      await createFraudAlert(supabase, {
+        alertType: "SAME_LOCATION_ORDER_BLOCKED",
+        severity: "high",
+        buyerUserId: params.buyerUserId || null,
+        sellerUserId: params.targetShop.owner_user_id
+          ? String(params.targetShop.owner_user_id)
+          : null,
+        gpsDistanceM: metersToTarget,
+        matchedIdentifiers: [
+          `target_shop:${String(params.targetShop.id)}`,
+          `gps_overlap:${Math.round(metersToTarget)}m`,
+        ],
+        details: reason,
+      });
+
+      return {
+        allowed: false,
+        code: "ANTI_FRAUD_SAME_LOCATION_BLOCKED",
+        reason,
+        distanceKm: Math.round((metersToTarget / 1000) * 100) / 100,
+      };
+    }
+  }
+
+  return { allowed: true };
+}
+
 export function calcMetersBetweenCoords(
   lat1?: number | null,
   lng1?: number | null,

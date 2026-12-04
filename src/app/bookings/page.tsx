@@ -46,6 +46,7 @@ import { BOOKING_CATEGORIES } from "@/data/bookings";
 import { useKisan } from "@/context/KisanContext";
 import { compressImageFile } from "@/lib/compressImage";
 import { getDeviceFingerprintId } from "@/lib/deviceFingerprint";
+import { haversineKm } from "@/lib/geo";
 import { openRazorpayCheckout } from "@/lib/razorpayClient";
 import {
   computeOrderBilling,
@@ -261,6 +262,7 @@ export default function BookingsPage() {
 
   const [myBookings, setMyBookings] = useState<BookingRow[]>([]);
   const [myOrders, setMyOrders] = useState<OrderRow[]>([]);
+  const [myOwnedShops, setMyOwnedShops] = useState<AgroShopRow[]>([]);
   const [platformConfig, setPlatformConfig] = useState<PlatformBillingConfig>(
     DEFAULT_PLATFORM_CONFIG
   );
@@ -529,12 +531,18 @@ export default function BookingsPage() {
     } catch {}
     if (accessToken) {
       try {
-        const [bkRes, ordRes] = await Promise.all([
+        const [bkRes, ordRes, ownShopsRes] = await Promise.all([
           fetch("/api/bookings", { headers: { Authorization: `Bearer ${accessToken}` } }),
           fetch("/api/orders", { headers: { Authorization: `Bearer ${accessToken}` } }),
+          fetch("/api/shops?ownerOnly=true&includeOsm=false", {
+            headers: { Authorization: `Bearer ${accessToken}` },
+          }),
         ]);
-        const bkJson = await bkRes.json();
-        const ordJson = await ordRes.json();
+        const [bkJson, ordJson, ownShopsJson] = await Promise.all([
+          bkRes.json().catch(() => ({})),
+          ordRes.json().catch(() => ({})),
+          ownShopsRes.json().catch(() => ({})),
+        ]);
         if (bkRes.ok && Array.isArray(bkJson.bookings)) {
           setMyBookings(bkJson.bookings);
           try {
@@ -546,6 +554,9 @@ export default function BookingsPage() {
           try {
             localStorage.setItem("kisan_orders_cache_v2", JSON.stringify(ordJson.orders.slice(0, 20)));
           } catch {}
+        }
+        if (ownShopsRes.ok && Array.isArray(ownShopsJson.shops)) {
+          setMyOwnedShops(ownShopsJson.shops);
         }
       } catch {}
     }
@@ -3932,6 +3943,36 @@ export default function BookingsPage() {
             grandTotal,
           } = getCheckoutAmounts();
 
+          const isOwnShopOrder = Boolean(
+            supabaseUser?.id &&
+              orderShop.owner_user_id &&
+              supabaseUser.id === orderShop.owner_user_id
+          );
+
+          let sellerRadiusViolation: { shopName: string; km: number } | null = null;
+          let sellerVerifiedDistKm: number | null = null;
+          if (!isOwnShopOrder && hasVerifiedGps && location && myOwnedShops.length > 0) {
+            for (const own of myOwnedShops) {
+              if (own.id === orderShop.id) continue;
+              const d = haversineKm(location.lat, location.lon, Number(own.lat), Number(own.lng));
+              if (d !== null) {
+                if (d <= 1.0) {
+                  sellerRadiusViolation = { shopName: own.shop_name, km: d };
+                  break;
+                }
+                if (sellerVerifiedDistKm === null || d < sellerVerifiedDistKm) {
+                  sellerVerifiedDistKm = d;
+                }
+              }
+            }
+          }
+
+          const sameLocDeliveryKm =
+            orderDeliveryMode === "delivery" && hasVerifiedGps && location && orderShop.lat && orderShop.lng
+              ? haversineKm(location.lat, location.lon, Number(orderShop.lat), Number(orderShop.lng))
+              : null;
+          const isSameLocationBlocked = sameLocDeliveryKm !== null && sameLocDeliveryKm <= 0.05;
+
           return (
             <div className="fixed inset-0 z-50 flex flex-col bg-[#F5F8F4] text-[#142815] dark:bg-[#0B120E] dark:text-[#F1F5F2]">
               {/* Sticky Cart Header */}
@@ -4189,14 +4230,32 @@ export default function BookingsPage() {
                         </div>
                       )}
 
-                      {/* Products Subtotal Preview + Anti-Fraud Self-Order Check + Place Order Button */}
-                      {Boolean(
-                        supabaseUser?.id &&
-                          orderShop.owner_user_id &&
-                          supabaseUser.id === orderShop.owner_user_id
-                      ) && (
+                      {/* Products Subtotal Preview + Anti-Fraud Self-Order / 1 km Radius Check + Place Order Button */}
+                      {isOwnShopOrder && (
                         <div className="rounded-2xl border border-rose-300 bg-rose-50 p-3.5 text-xs font-bold text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
-                          ⚠️ Anti-Fraud Guard: You cannot place an order from your own Agro Shop ({orderShop.shop_name}). Same-user buyer &amp; seller orders are blocked.
+                          ⚠️ Anti-Fraud Guard: You cannot place an order from your own Agro Shop ({orderShop.shop_name}). Same-user buyer &amp; seller orders are blocked. You can order from other shops after moving &gt; 1 km from your shop.
+                        </div>
+                      )}
+
+                      {!isOwnShopOrder && sellerRadiusViolation && (
+                        <div className="rounded-2xl border border-rose-300 bg-rose-50 p-3.5 text-xs font-bold text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
+                          🚫 1 km Violated Area: तुमचे Seller शॉप &ldquo;{sellerRadiusViolation.shopName}&rdquo; येथून तुम्ही फक्त{" "}
+                          {sellerRadiusViolation.km < 1
+                            ? `${Math.round(sellerRadiusViolation.km * 1000)}m`
+                            : `${sellerRadiusViolation.km.toFixed(2)} km`}{" "}
+                          अंतरावर आहात. स्वतःच्या Seller लोकेशनपासून 1 km च्या आत ऑर्डर देता येत नाही — 1 km बाहेर गेल्यावरच तुम्ही इतर दुकानातून ऑर्डर करू शकता.
+                        </div>
+                      )}
+
+                      {!isOwnShopOrder && !sellerRadiusViolation && isSameLocationBlocked && (
+                        <div className="rounded-2xl border border-rose-300 bg-rose-50 p-3.5 text-xs font-bold text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
+                          🚫 Same Location Blocked: तुमचे GPS लोकेशन आणि &ldquo;{orderShop.shop_name}&rdquo; चे लोकेशन एकच आहे ({Math.round((sameLocDeliveryKm ?? 0) * 1000)}m). समान लोकेशनवर डिलिव्हरी ऑर्डर देता येत नाही (Self Pickup वापरू शकता).
+                        </div>
+                      )}
+
+                      {!isOwnShopOrder && !sellerRadiusViolation && !isSameLocationBlocked && sellerVerifiedDistKm !== null && (
+                        <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-3 text-xs font-bold text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+                          ✓ Seller-as-Buyer Verified: तुम्ही तुमच्या शॉपपासून {sellerVerifiedDistKm.toFixed(2)} km (&gt; 1 km) अंतरावर आहात — इतर दुकानातून ऑर्डर करू शकता.
                         </div>
                       )}
 
@@ -4236,11 +4295,9 @@ export default function BookingsPage() {
                           disabled={
                             orderBusy ||
                             !hasVerifiedGps ||
-                            Boolean(
-                              supabaseUser?.id &&
-                                orderShop.owner_user_id &&
-                                supabaseUser.id === orderShop.owner_user_id
-                            )
+                            isOwnShopOrder ||
+                            Boolean(sellerRadiusViolation) ||
+                            isSameLocationBlocked
                           }
                           className="w-full min-h-[48px] rounded-[12px] bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 text-[15px] sm:text-base font-semibold leading-[1.2] text-white shadow-card transition active:scale-[0.99] disabled:opacity-50"
                         >

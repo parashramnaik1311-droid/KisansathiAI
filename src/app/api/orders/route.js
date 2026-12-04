@@ -14,6 +14,7 @@ import {
   loadPolicyConfig,
   syncUserSecurityProfile,
   validateBuyerSellerSeparation,
+  validateSellerBuyerRadiusAndProximity,
 } from "@/lib/antiFraud";
 import { checkAccountSuspension } from "@/lib/suspensionCheck";
 import {
@@ -473,6 +474,27 @@ export async function POST(request) {
           code: "GPS_LOCATION_REQUIRED",
         },
         { status: 400 }
+      );
+    }
+
+    // Seller-as-Buyer 1 km Violated Radius & Same-Location Guard
+    const radiusCheck = await validateSellerBuyerRadiusAndProximity(supabase, {
+      buyerUserId: user?.id || null,
+      buyerPhone: mobile,
+      buyerDeviceId,
+      buyerLat,
+      buyerLng,
+      deliveryMode: delivery_mode,
+      targetShop: shop,
+    });
+    if (!radiusCheck.allowed) {
+      return NextResponse.json(
+        {
+          error: radiusCheck.reason,
+          code: radiusCheck.code || "ANTI_FRAUD_SELLER_RADIUS_BLOCKED",
+          distanceKm: radiusCheck.distanceKm ?? null,
+        },
+        { status: 403 }
       );
     }
     const clientDistKm = typeof body?.distance_km === "number" && Number.isFinite(body.distance_km) ? body.distance_km : null;

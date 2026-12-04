@@ -3,10 +3,18 @@ import { NextResponse } from "next/server";
 
 let browserClient = null;
 
+function cleanEnv(value) {
+  if (!value) return "";
+  return String(value)
+    .replace(/\\n/g, "")
+    .replace(/^['"\s]+|['"\s]+$/g, "")
+    .trim();
+}
+
 export function getSupabaseEnv() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || "";
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() || "";
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || "";
+  const url = cleanEnv(process.env.NEXT_PUBLIC_SUPABASE_URL);
+  const anonKey = cleanEnv(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+  const serviceKey = cleanEnv(process.env.SUPABASE_SERVICE_ROLE_KEY);
   const validUrl =
     url.startsWith("https://") &&
     !url.includes("your-project") &&

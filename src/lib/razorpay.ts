@@ -9,13 +9,18 @@ export interface RazorpayConfig {
   mode: "live" | "test" | "unconfigured";
 }
 
+function cleanEnvVal(value: string | undefined): string {
+  if (!value) return "";
+  return value.replace(/\\n/g, "").replace(/^['"\s]+|['"\s]+$/g, "").trim();
+}
+
 export function getRazorpayConfig(): RazorpayConfig {
   const keyId =
-    (process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "").trim() ||
+    cleanEnvVal(process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID) ||
     null;
-  const keySecret = (process.env.RAZORPAY_KEY_SECRET || "").trim();
-  const webhookSecret = (process.env.RAZORPAY_WEBHOOK_SECRET || "").trim();
-  const payoutAccount = (process.env.RAZORPAYX_ACCOUNT_NUMBER || "").trim();
+  const keySecret = cleanEnvVal(process.env.RAZORPAY_KEY_SECRET);
+  const webhookSecret = cleanEnvVal(process.env.RAZORPAY_WEBHOOK_SECRET);
+  const payoutAccount = cleanEnvVal(process.env.RAZORPAYX_ACCOUNT_NUMBER);
 
   const configured = Boolean(keyId && keySecret);
   const mode = !configured

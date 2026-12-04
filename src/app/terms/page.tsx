@@ -56,8 +56,20 @@ export default function TermsPage() {
 
         <div className="rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] p-4 dark:border-[#26382E] dark:bg-[#16221B]">
           <h2 className="ios-section-heading flex items-center gap-1.5 text-[#1B5E20] dark:text-[#8BC34A]">
+            <CheckCircle2 className="h-4 w-4" />
+            {isMr ? "४. ७ दिवसांचे परतावा व रिफंड धोरण (7-Day Return & Refund Policy)" : "4. 7-Day Return & Refund Policy"}
+          </h2>
+          <p className="mt-1.5">
+            {isMr
+              ? "ऑर्डर डिलिव्हर झाल्यापासून ७ दिवसांच्या आत खराब (DAMAGED_ITEM), चुकीची (WRONG_ITEM) किंवा कमी आलेली (MISSING_ITEM) वस्तू असल्यास प्रोफाइलमधील Return / Refund विभागातून स्पष्ट फोटो पुराव्यासह परतावा/रिफंड अर्ज करता येतो. मंजूर रिफंड Buyer Wallet मध्ये जमा होतो."
+              : "Delivered Market orders are eligible for Return / Refund within 7 days of delivery strictly for DAMAGED_ITEM, WRONG_ITEM, or MISSING_ITEM by submitting clear photo proof from Profile → Return / Refund. Approved refunds credit directly to your Buyer Wallet."}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] p-4 dark:border-[#26382E] dark:bg-[#16221B]">
+          <h2 className="ios-section-heading flex items-center gap-1.5 text-[#1B5E20] dark:text-[#8BC34A]">
             <Scale className="h-4 w-4" />
-            {isMr ? "४. कायदेशीर अधिकारक्षेत्र" : "4. Governing Law"}
+            {isMr ? "५. कायदेशीर अधिकारक्षेत्र" : "5. Governing Law"}
           </h2>
           <p className="mt-1.5">
             {isMr

@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Camera,
   CheckCircle2,
   KeyRound,
   Loader2,
@@ -28,7 +27,6 @@ import LiveOrderTrackingSheet, {
   type TrackableOrderData,
 } from "@/components/LiveOrderTrackingSheet";
 import { useKisan } from "@/context/KisanContext";
-import { compressImageFile } from "@/lib/compressImage";
 
 interface OrderItemRow {
   id?: string;
@@ -119,16 +117,6 @@ export default function MyOrdersPage() {
   const [customReason, setCustomReason] = useState("");
   const [cancelBusy, setCancelBusy] = useState(false);
   const [cancelErr, setCancelErr] = useState<string | null>(null);
-
-  // Buyer photo-proof return / refund modal state
-  const [refundTarget, setRefundTarget] = useState<BuyerOrderRow | null>(null);
-  const [refundReasonCode, setRefundReasonCode] = useState<
-    "DAMAGED_ITEM" | "WRONG_ITEM" | "MISSING_ITEM"
-  >("DAMAGED_ITEM");
-  const [refundDesc, setRefundDesc] = useState("");
-  const [refundPhoto, setRefundPhoto] = useState("");
-  const [refundBusy, setRefundBusy] = useState(false);
-  const [refundErr, setRefundErr] = useState<string | null>(null);
 
   // Support deep link `/orders?tab=enquiries`
   useEffect(() => {
@@ -347,44 +335,6 @@ export default function MyOrdersPage() {
       setCancelErr(err instanceof Error ? err.message : "Failed to cancel order");
     } finally {
       setCancelBusy(false);
-    }
-  };
-
-  const handleConfirmRefundSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!refundTarget || !accessToken) return;
-    if (!refundPhoto) {
-      setRefundErr("Clear photo proof of the damaged, wrong, or missing item is mandatory.");
-      return;
-    }
-    setRefundBusy(true);
-    setRefundErr(null);
-    try {
-      const res = await fetch("/api/refunds", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${accessToken}`,
-        },
-        body: JSON.stringify({
-          order_id: refundTarget.id,
-          reason_code: refundReasonCode,
-          description: refundDesc.trim(),
-          proof_photo_url: refundPhoto,
-        }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(json?.error || "Failed to submit refund request");
-      }
-      setRefundTarget(null);
-      setRefundPhoto("");
-      setRefundDesc("");
-      await loadOrdersAndEnquiries(true);
-    } catch (err) {
-      setRefundErr(err instanceof Error ? err.message : "Failed to submit refund request");
-    } finally {
-      setRefundBusy(false);
     }
   };
 
@@ -715,28 +665,11 @@ export default function MyOrdersPage() {
                         </span>
                       ) : null}
 
-                      {!isSellerMode && !isTerminalFail && stepIdx === 5 && (
-                        existingRefund ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
-                            <ShieldAlert className="h-3.5 w-3.5" />
-                            Refund ({existingRefund.reason_code.replace("_", " ")}): {existingRefund.status}
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setRefundTarget(ord);
-                              setRefundReasonCode("DAMAGED_ITEM");
-                              setRefundDesc("");
-                              setRefundPhoto("");
-                              setRefundErr(null);
-                            }}
-                            className="inline-flex min-h-[40px] items-center gap-1 rounded-[12px] border border-amber-400 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
-                          >
-                            <Camera className="h-3.5 w-3.5" />
-                            <span>Return / Refund</span>
-                          </button>
-                        )
+                      {!isSellerMode && !isTerminalFail && stepIdx === 5 && existingRefund && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
+                          <ShieldAlert className="h-3.5 w-3.5" />
+                          Refund ({existingRefund.reason_code.replace("_", " ")}): {existingRefund.status}
+                        </span>
                       )}
 
                       {!isSellerMode &&
@@ -994,114 +927,6 @@ export default function MyOrdersPage() {
         </div>
       )}
 
-      {/* Buyer Photo-Proof Return / Refund Request Modal */}
-      {refundTarget && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center">
-          <form
-            onSubmit={handleConfirmRefundSubmit}
-            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-white p-5 text-[#142815] shadow-2xl dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] sm:rounded-[28px]"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="ios-card-title">Return / Refund Request ({refundTarget.order_code})</h3>
-              <button
-                type="button"
-                onClick={() => setRefundTarget(null)}
-                className="rounded-full bg-gray-100 p-1.5 text-gray-600 dark:bg-[#0B120E]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <p className="mt-1 text-xs font-medium text-gray-500 dark:text-gray-400">
-              Refunds are strictly restricted to Damaged Item, Wrong Item, or Missing Item with mandatory photo proof.
-            </p>
-
-            <div className="mt-3 space-y-2 text-xs">
-              {(
-                [
-                  { id: "DAMAGED_ITEM", label: "DAMAGED_ITEM — Broken / Leaking / Expired product" },
-                  { id: "WRONG_ITEM", label: "WRONG_ITEM — Received different product/brand" },
-                  { id: "MISSING_ITEM", label: "MISSING_ITEM — Item missing from delivered parcel" },
-                ] as const
-              ).map((opt) => (
-                <label
-                  key={opt.id}
-                  className={`flex cursor-pointer items-center gap-2 rounded-xl border p-3 font-bold ${
-                    refundReasonCode === opt.id
-                      ? "border-[#1B5E20] bg-[#E8F5E9] text-[#1B5E20] dark:border-[#8BC34A] dark:bg-[#0B120E] dark:text-[#8BC34A]"
-                      : "border-[#DCE8D8] bg-[#F8FCF6] dark:border-[#26382E] dark:bg-[#0B120E]"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="refund_reason_code"
-                    checked={refundReasonCode === opt.id}
-                    onChange={() => setRefundReasonCode(opt.id)}
-                  />
-                  <span>{opt.label}</span>
-                </label>
-              ))}
-
-              <textarea
-                rows={2}
-                value={refundDesc}
-                onChange={(e) => setRefundDesc(e.target.value)}
-                placeholder="Describe the issue clearly (optional)"
-                className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-medium dark:border-[#26382E] dark:bg-[#0B120E]"
-              />
-
-              <div className="rounded-xl border border-dashed border-[#8BC34A] bg-[#F8FCF6] p-3 dark:border-[#26382E] dark:bg-[#0B120E]">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
-                    Mandatory Photo Proof *
-                  </span>
-                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#1B5E20] px-3 py-1 text-xs font-bold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
-                    <Camera className="h-3.5 w-3.5" />
-                    <span>{refundPhoto ? "Change Photo" : "Upload Photo"}</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      capture="environment"
-                      className="hidden"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        e.target.value = "";
-                        if (!file) return;
-                        try {
-                          const compressed = await compressImageFile(file, 720, 0.78);
-                          setRefundPhoto(compressed);
-                          setRefundErr(null);
-                        } catch {}
-                      }}
-                    />
-                  </label>
-                </div>
-                {refundPhoto && (
-                  <div className="mt-2 flex items-center gap-2">
-                    <img src={refundPhoto} alt="Proof" className="h-16 w-20 rounded-lg object-cover border" />
-                    <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                      Photo attached ✓
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {refundErr && (
-              <p className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
-                {refundErr}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={refundBusy || !refundPhoto}
-              className="ios-btn-primary mt-4 w-full bg-[#1B5E20] px-4 text-white shadow disabled:opacity-50"
-            >
-              {refundBusy ? "Submitting..." : "Submit Photo-Proof Refund Request"}
-            </button>
-          </form>
-        </div>
-      )}
     </div>
   );
 }

@@ -25,8 +25,8 @@ const BUYER_CLAUSES = {
       body: "Free order cancellation is permitted ONLY while the order is in PLACED status. Once the Seller moves the order to ACCEPTED or PACKED, a cancellation fee (₹30 default) applies. Once DISPATCHED (Picked Up / Out for Delivery), buyer cancellation is strictly locked.",
     },
     {
-      title: "3. Return & Refund Eligibility (Photo Proof Mandatory)",
-      body: "Refund/return requests on delivered orders are accepted strictly for DAMAGED_ITEM, WRONG_ITEM, or MISSING_ITEM within the return window, and require uploading clear photo proof of the parcel/product.",
+      title: "3. 7-Day Return & Refund Policy (Photo Proof Mandatory)",
+      body: "Refund/return requests on delivered orders are accepted strictly within 7 days of delivery for DAMAGED_ITEM, WRONG_ITEM, or MISSING_ITEM via Profile → Return / Refund, and require uploading clear photo proof of the parcel/product.",
     },
     {
       title: "4. Non-Withdrawable Refund Wallet & Verified OTP",
@@ -43,8 +43,8 @@ const BUYER_CLAUSES = {
       body: "ऑर्डर फक्त PLACED अवस्थेत असताना मोफत रद्द करता येते. विक्रेत्याने ऑर्डर ACCEPTED किंवा PACKED केल्यास ₹३० रद्द शुल्क लागू होईल. ऑर्डर DISPATCHED (Picked Up / Out for Delivery) झाल्यानंतर रद्द करणे पूर्णतः बंद (Locked) असते.",
     },
     {
-      title: "३. परतावा आणि रिफंड अटी (फोटो पुरावा अनिवार्य)",
-      body: "पोहोचलेल्या ऑर्डरवर रिफंड फक्त DAMAGED_ITEM (खराब वस्तू), WRONG_ITEM (चुकीची वस्तू) किंवा MISSING_ITEM (कमी वस्तू) या ३ कारणांसाठीच मिळतो आणि त्यासाठी वस्तूचा स्पष्ट फोटो अपलोड करणे बंधनकारक आहे.",
+      title: "३. ७ दिवसांचे परतावा आणि रिफंड धोरण (फोटो पुरावा अनिवार्य)",
+      body: "पोहोचलेल्या ऑर्डरवर डिलिव्हरीपासून ७ दिवसांच्या आत प्रोफाइलमधील Return / Refund पर्यायाद्वारे फक्त DAMAGED_ITEM (खराब वस्तू), WRONG_ITEM (चुकीची वस्तू) किंवा MISSING_ITEM (कमी वस्तू) या ३ कारणांसाठी फोटो पुराव्यासह रिफंड अर्ज करता येतो.",
     },
     {
       title: "४. बायर्स रिफंड वॉलेट व OTP सुरक्षा",

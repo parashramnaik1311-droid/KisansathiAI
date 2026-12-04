@@ -10,6 +10,8 @@ import {
 export const dynamic = "force-dynamic";
 
 const ALLOWED_REASONS = new Set(["DAMAGED_ITEM", "WRONG_ITEM", "MISSING_ITEM"]);
+const RETURN_WINDOW_DAYS = 7;
+const RETURN_WINDOW_MS = RETURN_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 
 function isMissingTable(err) {
   if (!err) return false;
@@ -125,7 +127,7 @@ export async function POST(request) {
 
     const { data: order, error: ordErr } = await supabase
       .from("orders")
-      .select("id, order_code, farmer_user_id, total_amount, status, delivery_status, order_status")
+      .select("id, order_code, farmer_user_id, total_amount, status, delivery_status, order_status, delivered_at, updated_at, created_at")
       .eq("id", orderId)
       .single();
 
@@ -145,6 +147,18 @@ export async function POST(request) {
         {
           error: "Photo-proof refund requests can only be submitted after order delivery.",
           code: "ORDER_NOT_DELIVERED",
+        },
+        { status: 409 }
+      );
+    }
+
+    const deliveredRef = order.delivered_at || order.updated_at || order.created_at;
+    const deliveredMs = deliveredRef ? new Date(deliveredRef).getTime() : 0;
+    if (Number.isFinite(deliveredMs) && deliveredMs > 0 && Date.now() - deliveredMs > RETURN_WINDOW_MS) {
+      return NextResponse.json(
+        {
+          error: `Return & Refund Policy allows requests strictly within ${RETURN_WINDOW_DAYS} days of delivery.`,
+          code: "RETURN_WINDOW_EXPIRED",
         },
         { status: 409 }
       );

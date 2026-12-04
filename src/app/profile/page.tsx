@@ -27,8 +27,12 @@ import {
   IndianRupee,
   ArrowDownLeft,
   ArrowUpRight,
+  Camera,
   CreditCard,
   Loader2,
+  RotateCcw,
+  ShieldAlert,
+  X,
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import SafePhoto from "@/components/SafePhoto";
@@ -39,6 +43,7 @@ import KisanLogo from "@/components/KisanLogo";
 import SellerHubPanel from "@/components/SellerHubPanel";
 import SellerWalletPanel from "@/components/SellerWalletPanel";
 import { openRazorpayCheckout } from "@/lib/razorpayClient";
+import { compressImageFile } from "@/lib/compressImage";
 
 const FARMER_PHOTO =
   "https://images.unsplash.com/photo-1673538064334-72dcb3cbf181?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=NHwxMjA3fDA&ixlib=rb-4.1.0&q=80&w=800";
@@ -56,11 +61,37 @@ type ActivePanel =
   | "seller_listings"
   | "seller_wallet"
   | "buyer_wallet"
+  | "refunds"
   | "activity"
   | "notifications"
   | "refer"
   | "help"
   | "legal";
+
+interface DeliveredOrderItem {
+  id: string;
+  order_code?: string;
+  total_amount: number;
+  status: string;
+  delivery_status?: string | null;
+  order_status?: string | null;
+  delivered_at?: string | null;
+  updated_at?: string | null;
+  created_at: string;
+  agro_shops?: { shop_name?: string | null } | null;
+  items?: Array<{ name?: string; quantity?: number }>;
+}
+
+interface BuyerRefundRequestItem {
+  id: string;
+  order_id: string;
+  reason_code: "DAMAGED_ITEM" | "WRONG_ITEM" | "MISSING_ITEM" | string;
+  description?: string | null;
+  proof_photo_url?: string | null;
+  refund_amount: number;
+  status: string;
+  created_at: string;
+}
 
 interface BuyerWalletTx {
   id: string;
@@ -110,6 +141,18 @@ export default function ProfilePage() {
   const [walletTopupBusy, setWalletTopupBusy] = useState(false);
   const [walletTopupMsg, setWalletTopupMsg] = useState<string | null>(null);
   const [sellerWalletBal, setSellerWalletBal] = useState<number | null>(null);
+  const [deliveredOrders, setDeliveredOrders] = useState<DeliveredOrderItem[]>([]);
+  const [refundRequests, setRefundRequests] = useState<BuyerRefundRequestItem[]>([]);
+  const [refundLoading, setRefundLoading] = useState(false);
+  const [refundTarget, setRefundTarget] = useState<DeliveredOrderItem | null>(null);
+  const [refundReasonCode, setRefundReasonCode] = useState<
+    "DAMAGED_ITEM" | "WRONG_ITEM" | "MISSING_ITEM"
+  >("DAMAGED_ITEM");
+  const [refundDesc, setRefundDesc] = useState("");
+  const [refundPhoto, setRefundPhoto] = useState("");
+  const [refundBusy, setRefundBusy] = useState(false);
+  const [refundErr, setRefundErr] = useState<string | null>(null);
+  const [refundSuccessMsg, setRefundSuccessMsg] = useState<string | null>(null);
 
   const handleBuyerWalletTopup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -185,8 +228,96 @@ export default function ProfilePage() {
       setActivePanel("seller_wallet");
     } else if (panelParam === "buyer_wallet") {
       setActivePanel("buyer_wallet");
+    } else if (panelParam === "refunds") {
+      setActivePanel("refunds");
     }
   }, [isSeller, setAppMode]);
+
+  useEffect(() => {
+    if (!accessToken || isSellerView) return;
+    let alive = true;
+    const loadRefundData = async () => {
+      if (activePanel === "refunds") setRefundLoading(true);
+      try {
+        const headers = { Authorization: `Bearer ${accessToken}` };
+        const [ordRes, refRes] = await Promise.all([
+          fetch("/api/orders", { headers, cache: "no-store" }),
+          fetch("/api/refunds", { headers, cache: "no-store" }),
+        ]);
+        const [ordJson, refJson] = await Promise.all([
+          ordRes.json().catch(() => ({})),
+          refRes.json().catch(() => ({})),
+        ]);
+        if (!alive) return;
+        if (ordRes.ok && Array.isArray(ordJson?.orders)) {
+          setDeliveredOrders(
+            (ordJson.orders as DeliveredOrderItem[]).filter(
+              (o) =>
+                o.status === "delivered" ||
+                o.delivery_status === "delivered" ||
+                o.order_status === "delivered"
+            )
+          );
+        }
+        if (refRes.ok && Array.isArray(refJson?.refunds)) {
+          setRefundRequests(refJson.refunds as BuyerRefundRequestItem[]);
+        }
+      } catch {
+      } finally {
+        if (alive) setRefundLoading(false);
+      }
+    };
+    void loadRefundData();
+    return () => {
+      alive = false;
+    };
+  }, [accessToken, isSellerView, activePanel]);
+
+  const handleConfirmProfileRefund = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!refundTarget || !accessToken) return;
+    if (!refundPhoto) {
+      setRefundErr("Clear photo proof of the damaged, wrong, or missing item is mandatory.");
+      return;
+    }
+    setRefundBusy(true);
+    setRefundErr(null);
+    setRefundSuccessMsg(null);
+    try {
+      const res = await fetch("/api/refunds", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({
+          order_id: refundTarget.id,
+          reason_code: refundReasonCode,
+          description: refundDesc.trim(),
+          proof_photo_url: refundPhoto,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json?.error || "Failed to submit refund request");
+      }
+      if (json?.refund) {
+        setRefundRequests((prev) => [json.refund as BuyerRefundRequestItem, ...prev]);
+      }
+      setRefundTarget(null);
+      setRefundPhoto("");
+      setRefundDesc("");
+      setRefundSuccessMsg(
+        language === "mr"
+          ? "रिफंड / परतावा विनंती यशस्वीरीत्या नोंदवली गेली ✓"
+          : "Return / Refund request submitted successfully ✓"
+      );
+    } catch (err) {
+      setRefundErr(err instanceof Error ? err.message : "Failed to submit refund request");
+    } finally {
+      setRefundBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (!accessToken) return;
@@ -451,6 +582,30 @@ export default function ProfilePage() {
                     </span>
                     <ChevronRight className="h-4 w-4 shrink-0 text-gray-400" />
                   </Link>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRefundSuccessMsg(null);
+                      setActivePanel("refunds");
+                    }}
+                    className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-[#F5FAF5] dark:hover:bg-[#1D2D23]"
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-[#FDD835]">
+                        <RotateCcw className="h-4 w-4" />
+                      </span>
+                      <span className="truncate text-[15px] font-semibold leading-[1.4]">
+                        Return / Refund
+                      </span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold leading-[1.2] text-amber-900 dark:bg-amber-950/50 dark:text-[#FDD835]">
+                        7 Days
+                      </span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-gray-400" />
+                    </span>
+                  </button>
 
                   <button
                     type="button"
@@ -785,6 +940,144 @@ export default function ProfilePage() {
           </div>
         )}
 
+        {/* PANEL 2B-1B (BUYER ONLY): 7-DAY RETURN & REFUND POLICY PANEL */}
+        {activePanel === "refunds" && !isSellerView && (
+          <div className="space-y-4">
+            <div className="rounded-[24px] border border-amber-300 bg-amber-50 p-4 shadow-card dark:border-amber-900/60 dark:bg-amber-950/30">
+              <div className="flex items-start gap-2.5">
+                <RotateCcw className="mt-0.5 h-5 w-5 shrink-0 text-amber-800 dark:text-[#FDD835]" />
+                <div className="space-y-1">
+                  <h3 className="text-sm font-black text-amber-950 dark:text-amber-100">
+                    {language === "mr"
+                      ? "७ दिवसांचे परतावा व रिफंड धोरण (7-Day Return & Refund Policy)"
+                      : "7-Day Return & Refund Policy"}
+                  </h3>
+                  <p className="text-xs font-medium leading-relaxed text-amber-900 dark:text-amber-200">
+                    {language === "mr"
+                      ? "पोहोचलेल्या (Delivered) ऑर्डरवर डिलिव्हरीपासून ७ दिवसांच्या आत खराब वस्तू (Damaged), चुकीची वस्तू (Wrong) किंवा कमी वस्तू (Missing) असल्यास फोटो पुराव्यासह Return / Refund विनंती करता येते."
+                      : "Delivered orders are eligible for Return / Refund strictly within 7 days of delivery for Damaged, Wrong, or Missing items with mandatory photo proof."}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {refundSuccessMsg && (
+              <div className="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs font-extrabold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+                {refundSuccessMsg}
+              </div>
+            )}
+
+            <div className="space-y-3 rounded-[24px] border border-[#DCE8D8] bg-white p-4 shadow-card dark:border-[#26382E] dark:bg-[#16241C]">
+              <div className="flex items-center justify-between">
+                <h3 className="ios-card-title text-[#1B5E20] dark:text-[#8BC34A]">
+                  {language === "mr" ? "पोहोचलेल्या ऑर्डर्स (Delivered Orders)" : "Delivered Orders (7-Day Window)"}
+                </h3>
+                <span className="text-xs font-bold text-gray-500">
+                  {deliveredOrders.length} orders
+                </span>
+              </div>
+
+              {refundLoading ? (
+                <div className="flex items-center justify-center py-6 text-xs font-semibold text-gray-500">
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Loading orders...
+                </div>
+              ) : deliveredOrders.length === 0 ? (
+                <p className="rounded-2xl bg-[#F5F7F5] p-4 text-center text-xs font-semibold text-gray-500 dark:bg-[#0B120E] dark:text-gray-400">
+                  {language === "mr"
+                    ? "सध्या कोणतीही पोहोचलेली (Delivered) ऑर्डर उपलब्ध नाही."
+                    : "No delivered orders available for return or refund yet."}
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {deliveredOrders.map((ord) => {
+                    const existingRef = refundRequests.find((r) => r.order_id === ord.id);
+                    const refDateStr = ord.delivered_at || ord.updated_at || ord.created_at;
+                    const deliveredMs = refDateStr ? new Date(refDateStr).getTime() : 0;
+                    const daysElapsed =
+                      deliveredMs > 0
+                        ? Math.floor((Date.now() - deliveredMs) / (24 * 60 * 60 * 1000))
+                        : 0;
+                    const within7Days = daysElapsed <= 7;
+                    const daysLeft = Math.max(0, 7 - daysElapsed);
+
+                    return (
+                      <div
+                        key={ord.id}
+                        className="rounded-2xl border border-[#DCE8D8] bg-[#F8FCF6] p-3.5 text-xs dark:border-[#26382E] dark:bg-[#0B120E] space-y-2"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-mono font-black text-[#1B5E20] dark:text-[#8BC34A]">
+                              #{ord.order_code || ord.id.slice(0, 8)}
+                            </p>
+                            <p className="truncate font-bold text-gray-800 dark:text-gray-100">
+                              {ord.agro_shops?.shop_name || "MeKisan Agro Shop"}
+                            </p>
+                            <p className="text-[11px] text-gray-500">
+                              ₹{Number(ord.total_amount || 0).toFixed(2)} •{" "}
+                              {new Date(refDateStr).toLocaleDateString("en-IN", {
+                                day: "2-digit",
+                                month: "short",
+                                year: "numeric",
+                              })}
+                            </p>
+                          </div>
+
+                          {existingRef ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900 dark:bg-amber-950/50 dark:text-amber-200 shrink-0">
+                              <ShieldAlert className="h-3.5 w-3.5" />
+                              {existingRef.status}
+                            </span>
+                          ) : within7Days ? (
+                            <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[10.5px] font-extrabold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 shrink-0">
+                              {daysLeft === 0 ? "Last day (7d)" : `${daysLeft}d left`}
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-gray-200 px-2.5 py-1 text-[10.5px] font-bold text-gray-600 dark:bg-gray-800 dark:text-gray-400 shrink-0">
+                              7-day expired
+                            </span>
+                          )}
+                        </div>
+
+                        {existingRef ? (
+                          <div className="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 border border-amber-200 dark:bg-[#16241C] dark:border-amber-900/40">
+                            <span className="font-semibold text-gray-700 dark:text-gray-200">
+                              Reason: {existingRef.reason_code.replace(/_/g, " ")}
+                            </span>
+                            {existingRef.proof_photo_url && (
+                              <img
+                                src={existingRef.proof_photo_url}
+                                alt="Refund proof"
+                                className="h-9 w-11 rounded-md object-cover border"
+                              />
+                            )}
+                          </div>
+                        ) : within7Days ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRefundTarget(ord);
+                              setRefundReasonCode("DAMAGED_ITEM");
+                              setRefundDesc("");
+                              setRefundPhoto("");
+                              setRefundErr(null);
+                            }}
+                            className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-[12px] border border-amber-400 bg-amber-50 px-3 py-2 text-xs font-extrabold text-amber-950 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/30 dark:text-[#FDD835]"
+                          >
+                            <Camera className="h-3.5 w-3.5" />
+                            <span>Return / Refund</span>
+                          </button>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* PANEL 2B (BUYER ONLY): SCANS & CERTIFICATES */}
         {activePanel === "activity" && !isSellerView && (
           <div className="space-y-3 rounded-[24px] border border-[#DCE8D8] bg-white p-4 shadow-card dark:border-[#26382E] dark:bg-[#16241C]">
@@ -1050,6 +1343,117 @@ export default function ProfilePage() {
       </div>
 
       <LocationModal open={locOpen} onClose={() => setLocOpen(false)} />
+
+      {/* Buyer Photo-Proof 7-Day Return / Refund Modal */}
+      {refundTarget && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center">
+          <form
+            onSubmit={handleConfirmProfileRefund}
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-white p-5 text-[#142815] shadow-2xl dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] sm:rounded-[28px]"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="ios-card-title">
+                Return / Refund ({refundTarget.order_code || refundTarget.id.slice(0, 8)})
+              </h3>
+              <button
+                type="button"
+                onClick={() => setRefundTarget(null)}
+                className="rounded-full bg-gray-100 p-1.5 text-gray-600 dark:bg-[#0B120E]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="mt-1 text-xs font-medium text-gray-500 dark:text-gray-400">
+              7-Day Return Policy: strictly for Damaged Item, Wrong Item, or Missing Item with mandatory photo proof.
+            </p>
+
+            <div className="mt-3 space-y-2 text-xs">
+              {(
+                [
+                  { id: "DAMAGED_ITEM", label: "DAMAGED_ITEM — Broken / Leaking / Expired product" },
+                  { id: "WRONG_ITEM", label: "WRONG_ITEM — Received different product/brand" },
+                  { id: "MISSING_ITEM", label: "MISSING_ITEM — Item missing from delivered parcel" },
+                ] as const
+              ).map((opt) => (
+                <label
+                  key={opt.id}
+                  className={`flex cursor-pointer items-center gap-2 rounded-xl border p-3 font-bold ${
+                    refundReasonCode === opt.id
+                      ? "border-[#1B5E20] bg-[#E8F5E9] text-[#1B5E20] dark:border-[#8BC34A] dark:bg-[#0B120E] dark:text-[#8BC34A]"
+                      : "border-[#DCE8D8] bg-[#F8FCF6] dark:border-[#26382E] dark:bg-[#0B120E]"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="refund_reason_code"
+                    checked={refundReasonCode === opt.id}
+                    onChange={() => setRefundReasonCode(opt.id)}
+                  />
+                  <span>{opt.label}</span>
+                </label>
+              ))}
+
+              <textarea
+                rows={2}
+                value={refundDesc}
+                onChange={(e) => setRefundDesc(e.target.value)}
+                placeholder="Describe the issue clearly (optional)"
+                className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 font-medium dark:border-[#26382E] dark:bg-[#0B120E]"
+              />
+
+              <div className="rounded-xl border border-dashed border-[#8BC34A] bg-[#F8FCF6] p-3 dark:border-[#26382E] dark:bg-[#0B120E]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                    Mandatory Photo Proof *
+                  </span>
+                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#1B5E20] px-3 py-1 text-xs font-bold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
+                    <Camera className="h-3.5 w-3.5" />
+                    <span>{refundPhoto ? "Change Photo" : "Upload Photo"}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!file) return;
+                        try {
+                          const compressed = await compressImageFile(file, 720, 0.78);
+                          setRefundPhoto(compressed);
+                          setRefundErr(null);
+                        } catch {}
+                      }}
+                    />
+                  </label>
+                </div>
+                {refundPhoto && (
+                  <div className="mt-2 flex items-center gap-2">
+                    <img src={refundPhoto} alt="Proof" className="h-16 w-20 rounded-lg object-cover border" />
+                    <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                      Photo attached ✓
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {refundErr && (
+              <p className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
+                {refundErr}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={refundBusy || !refundPhoto}
+              className="ios-btn-primary mt-4 w-full bg-[#1B5E20] px-4 text-white shadow disabled:opacity-50"
+            >
+              {refundBusy ? "Submitting..." : "Submit Photo-Proof Refund Request"}
+            </button>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

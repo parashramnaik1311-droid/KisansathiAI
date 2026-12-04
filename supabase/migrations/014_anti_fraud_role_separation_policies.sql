@@ -64,6 +64,7 @@ ALTER TABLE public.agro_shops
 
 -- 4. Extend public.delivery_partners with full KYC docs, device lock, selfie cycle & ₹2,500 COD limit
 ALTER TABLE public.delivery_partners
+  ADD COLUMN IF NOT EXISTS kyc_status TEXT NOT NULL DEFAULT 'submitted',
   ADD COLUMN IF NOT EXISTS email TEXT,
   ADD COLUMN IF NOT EXISTS pan_url TEXT,
   ADD COLUMN IF NOT EXISTS dl_url TEXT,

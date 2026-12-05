@@ -20,8 +20,9 @@ export function rotateListCyclically<T>(
   items: readonly T[],
   slot = getCurrentRotationSlot()
 ): T[] {
-  if (items.length <= 1) return [...items];
-  const offset = ((slot % items.length) + items.length) % items.length;
+  if (!Array.isArray(items) || items.length <= 1) return Array.isArray(items) ? [...items] : [];
+  const safeSlot = Number.isFinite(slot) ? slot : 0;
+  const offset = ((safeSlot % items.length) + items.length) % items.length;
   if (offset === 0) return [...items];
   return [...items.slice(offset), ...items.slice(0, offset)];
 }

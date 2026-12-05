@@ -264,7 +264,7 @@ export default function BookingsPage() {
     catFilter: string;
     label: string;
   } | null>(null);
-  const [rotationSlot, setRotationSlot] = useState<number>(() => getCurrentRotationSlot());
+  const [rotationSlot, setRotationSlot] = useState<number>(0);
   const [providers, setProviders] = useState<ProviderRow[]>([]);
   const [shops, setShops] = useState<AgroShopRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -408,8 +408,12 @@ export default function BookingsPage() {
       const cached = localStorage.getItem(listCacheKey);
       if (cached) {
         const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed?.providers)) setProviders(parsed.providers);
-        if (Array.isArray(parsed?.shops)) setShops(parsed.shops);
+        if (Array.isArray(parsed?.providers)) {
+          setProviders(parsed.providers.filter((p: unknown) => Boolean(p && typeof p === "object")));
+        }
+        if (Array.isArray(parsed?.shops)) {
+          setShops(parsed.shops.filter((s: unknown) => Boolean(s && typeof s === "object")));
+        }
         hadCache = true;
       }
     } catch {}
@@ -529,9 +533,19 @@ export default function BookingsPage() {
   const loadMyRecords = useCallback(async () => {
     try {
       const cachedBk = localStorage.getItem("kisan_bookings_cache_v2");
-      if (cachedBk) setMyBookings(JSON.parse(cachedBk));
+      if (cachedBk) {
+        const parsedBk = JSON.parse(cachedBk);
+        if (Array.isArray(parsedBk)) {
+          setMyBookings(parsedBk.filter((b: unknown) => Boolean(b && typeof b === "object")));
+        }
+      }
       const cachedOrd = localStorage.getItem("kisan_orders_cache_v2");
-      if (cachedOrd) setMyOrders(JSON.parse(cachedOrd));
+      if (cachedOrd) {
+        const parsedOrd = JSON.parse(cachedOrd);
+        if (Array.isArray(parsedOrd)) {
+          setMyOrders(parsedOrd.filter((o: unknown) => Boolean(o && typeof o === "object")));
+        }
+      }
     } catch {}
     if (accessToken) {
       try {
@@ -819,6 +833,7 @@ export default function BookingsPage() {
 
   const matchesCarouselShopProduct = (pr: ShopProductRow): boolean => {
     if (!carouselFilter) return true;
+    if (!pr || typeof pr !== "object") return false;
     if (pr.in_stock === false) return false;
     if (carouselFilter.catFilter) {
       return inferProductCategory(pr) === carouselFilter.catFilter;
@@ -834,18 +849,20 @@ export default function BookingsPage() {
 
   const filteredProviders = carouselFilter
     ? []
-    : providers.filter((p) => {
+    : (Array.isArray(providers) ? providers : []).filter((p) => {
+        if (!p || typeof p !== "object") return false;
         if (!qLower) return true;
         return (
-          p.name.toLowerCase().includes(qLower) ||
-          p.owner_name.toLowerCase().includes(qLower) ||
-          p.village.toLowerCase().includes(qLower)
+          String(p.name || "").toLowerCase().includes(qLower) ||
+          String(p.owner_name || "").toLowerCase().includes(qLower) ||
+          String(p.village || "").toLowerCase().includes(qLower)
         );
       });
 
-  const filteredShops = shops.filter((s) => {
+  const filteredShops = (Array.isArray(shops) ? shops : []).filter((s) => {
+    if (!s || typeof s !== "object") return false;
     const resolvedShopType = inferShopType(s);
-    const prods = Array.isArray(s.products) ? s.products : [];
+    const prods = Array.isArray(s.products) ? s.products.filter(Boolean) : [];
 
     if (carouselFilter) {
       const hasMatchedProduct = prods.some((pr) => matchesCarouselShopProduct(pr));
@@ -864,9 +881,9 @@ export default function BookingsPage() {
 
     if (!qLower) return true;
     return (
-      s.shop_name.toLowerCase().includes(qLower) ||
-      s.owner_name.toLowerCase().includes(qLower) ||
-      s.village.toLowerCase().includes(qLower) ||
+      String(s.shop_name || "").toLowerCase().includes(qLower) ||
+      String(s.owner_name || "").toLowerCase().includes(qLower) ||
+      String(s.village || "").toLowerCase().includes(qLower) ||
       prods.some((pr) => matchesProductSearch(pr, qLower))
     );
   });
@@ -892,7 +909,7 @@ export default function BookingsPage() {
   };
 
   const buildBookingWhatsAppUrl = (bk: BookingRow) => {
-    const provPhone = bk.providers?.phone ? bk.providers.phone.replace(/\D/g, "").slice(-10) : "";
+    const provPhone = bk.providers?.phone ? String(bk.providers.phone).replace(/\D/g, "").slice(-10) : "";
     const msg = [
       `*MeKisan OS Booking: ${bk.booking_code}*`,
       `${bk.providers?.name || ""}`,
@@ -2168,8 +2185,8 @@ export default function BookingsPage() {
                         </h3>
                         <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#FFF8E1] px-2.5 py-0.5 text-xs font-bold leading-[1.3] text-[#8D5B00] dark:bg-[#2E2510] dark:text-[#FFD54F]">
                           <Star className="h-3 w-3 fill-current" />
-                          {prov.avgRating && prov.avgRating > 0
-                            ? prov.avgRating.toFixed(1)
+                          {Number(prov.avgRating) > 0
+                            ? Number(prov.avgRating).toFixed(1)
                             : t.newShopRating}
                         </span>
                       </div>
@@ -2262,8 +2279,8 @@ export default function BookingsPage() {
                         </h3>
                         <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#FFF8E1] px-2.5 py-0.5 text-xs font-bold leading-[1.3] text-[#8D5B00] dark:bg-[#2E2510] dark:text-[#FFD54F]">
                           <Star className="h-3 w-3 fill-current" />
-                          {shop.avgRating && shop.avgRating > 0
-                            ? shop.avgRating.toFixed(1)
+                          {Number(shop.avgRating) > 0
+                            ? Number(shop.avgRating).toFixed(1)
                             : t.newShopRating}
                         </span>
                       </div>
@@ -2416,7 +2433,7 @@ export default function BookingsPage() {
                   </h2>
                   <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#FFF8E1] px-3 py-1 text-xs font-bold leading-[1.3] text-[#8D5B00] dark:bg-[#2E2510] dark:text-[#FFD54F]">
                     <Star className="h-3.5 w-3.5 fill-current" />
-                    {avgRating && avgRating > 0 ? avgRating.toFixed(1) : t.newShopRating}
+                    {Number(avgRating) > 0 ? Number(avgRating).toFixed(1) : t.newShopRating}
                     {reviewCount && reviewCount > 0 ? ` (${reviewCount})` : ""}
                   </span>
                 </div>

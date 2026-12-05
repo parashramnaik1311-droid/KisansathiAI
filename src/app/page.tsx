@@ -25,6 +25,7 @@ import { getIrrigationAdvice, getWeatherCondition } from "@/lib/weatherUtils";
 import LocationModal from "@/components/LocationModal";
 import SafePhoto from "@/components/SafePhoto";
 import SellerHubPanel from "@/components/SellerHubPanel";
+import HomeAgriCarousel from "@/components/HomeAgriCarousel";
 
 const FARMER_PHOTO =
   "https://images.unsplash.com/photo-1673538064334-72dcb3cbf181?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=NHwxMjA3fDA&ixlib=rb-4.1.0&q=80&w=800";
@@ -481,6 +482,9 @@ export default function HomePage() {
           ))}
         </div>
       </section>
+
+      {/* Interactive Agri Inputs, Organics & Farm Tools Carousel (Above Featured Crop Advisory) */}
+      <HomeAgriCarousel language={language} />
 
       {/* Featured Crop Advisory (NO hardcoded prices!) */}
       <section className="pt-5">

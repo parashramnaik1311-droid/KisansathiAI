@@ -34,6 +34,7 @@ import {
   Wallet,
   CreditCard,
   Landmark,
+  RefreshCw,
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import CheckoutBillSummaryCard from "@/components/CheckoutBillSummaryCard";
@@ -53,6 +54,11 @@ import {
   DEFAULT_PLATFORM_CONFIG,
   type PlatformBillingConfig,
 } from "@/lib/billing";
+import {
+  getCurrentRotationSlot,
+  getMinutesUntilNextRotation,
+  rotateListCyclically,
+} from "@/lib/listingRotation";
 import {
   getCategoryLabel,
   inferProductCategory,
@@ -254,6 +260,16 @@ export default function BookingsPage() {
   const [selectedCat, setSelectedCat] = useState("all");
   const [availableOnly, setAvailableOnly] = useState(true);
   const [search, setSearch] = useState("");
+  const [carouselFilter, setCarouselFilter] = useState<{
+    product: string;
+    aliases: string[];
+    catFilter: string;
+    label: string;
+  } | null>(null);
+  const [rotationSlot, setRotationSlot] = useState<number>(() => getCurrentRotationSlot());
+  const [minsToNextRotation, setMinsToNextRotation] = useState<number>(() =>
+    getMinutesUntilNextRotation()
+  );
   const [providers, setProviders] = useState<ProviderRow[]>([]);
   const [shops, setShops] = useState<AgroShopRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -563,8 +579,31 @@ export default function BookingsPage() {
   }, [accessToken]);
 
   useEffect(() => {
+    const syncRotation = () => {
+      setRotationSlot(getCurrentRotationSlot());
+      setMinsToNextRotation(getMinutesUntilNextRotation());
+    };
+    syncRotation();
+    const timer = window.setInterval(syncRotation, 15000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
     if (typeof window !== "undefined") {
       const sp = new URLSearchParams(window.location.search);
+      if (sp.get("from") === "carousel") {
+        const product = (sp.get("product") || "").trim().toLowerCase();
+        const aliases = (sp.get("aliases") || "")
+          .split(",")
+          .map((item) => item.trim().toLowerCase())
+          .filter(Boolean);
+        const catFilter = (sp.get("catFilter") || "").trim().toLowerCase();
+        const label = (sp.get("label") || "").trim();
+        if (product || catFilter) {
+          setCarouselFilter({ product, aliases, catFilter, label });
+          setSelectedCat("all");
+        }
+      }
       const catParam = sp.get("cat");
       if (
         catParam &&
@@ -790,18 +829,42 @@ export default function BookingsPage() {
   }, [listModalOpen, pType, catalog.length]);
 
   const qLower = search.trim().toLowerCase();
-  const filteredProviders = providers.filter((p) => {
-    if (!qLower) return true;
-    return (
-      p.name.toLowerCase().includes(qLower) ||
-      p.owner_name.toLowerCase().includes(qLower) ||
-      p.village.toLowerCase().includes(qLower)
-    );
-  });
+
+  const matchesCarouselShopProduct = (pr: ShopProductRow): boolean => {
+    if (!carouselFilter) return true;
+    if (pr.in_stock === false) return false;
+    if (carouselFilter.catFilter) {
+      return inferProductCategory(pr) === carouselFilter.catFilter;
+    }
+    const tokens = [carouselFilter.product, ...carouselFilter.aliases].filter(Boolean);
+    if (tokens.length === 0) return true;
+    const haystack = [pr.name, pr.technical_name, pr.pack_size]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return tokens.some((tok) => haystack.includes(tok));
+  };
+
+  const filteredProviders = carouselFilter
+    ? []
+    : providers.filter((p) => {
+        if (!qLower) return true;
+        return (
+          p.name.toLowerCase().includes(qLower) ||
+          p.owner_name.toLowerCase().includes(qLower) ||
+          p.village.toLowerCase().includes(qLower)
+        );
+      });
 
   const filteredShops = shops.filter((s) => {
     const resolvedShopType = inferShopType(s);
     const prods = Array.isArray(s.products) ? s.products : [];
+
+    if (carouselFilter) {
+      const hasMatchedProduct = prods.some((pr) => matchesCarouselShopProduct(pr));
+      if (!hasMatchedProduct) return false;
+    }
+
     if (selectedCat === "nursery") {
       const hasNurseryItem = prods.some((pr) => inferProductCategory(pr) === "nursery");
       if (resolvedShopType !== "nursery" && !hasNurseryItem) return false;
@@ -817,6 +880,17 @@ export default function BookingsPage() {
       prods.some((pr) => matchesProductSearch(pr, qLower))
     );
   });
+
+  // Rotate Market listings cyclically every 30 minutes (top moves to bottom, 2nd moves to top, etc.)
+  const rotatedProviders = rotateListCyclically(filteredProviders, rotationSlot);
+  const rotatedShops = rotateListCyclically(filteredShops, rotationSlot);
+
+  const clearCarouselFilter = () => {
+    setCarouselFilter(null);
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", "/bookings");
+    }
+  };
 
   const openBookingModal = (prov: ProviderRow) => {
     setBookName(farmerName || "");
@@ -1935,7 +2009,10 @@ export default function BookingsPage() {
             return (
               <button
                 key={cat.id}
-                onClick={() => setSelectedCat(cat.id)}
+                onClick={() => {
+                  if (carouselFilter) clearCarouselFilter();
+                  setSelectedCat(cat.id);
+                }}
                 className={`shrink-0 rounded-full px-3.5 py-2 text-xs font-bold ${
                   selectedCat === cat.id
                     ? "bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
@@ -1948,10 +2025,60 @@ export default function BookingsPage() {
           })}
         </div>
 
-        {sourceInfo && (
-          <p className="text-xs leading-[1.4] font-semibold text-gray-500">
-            {t.sourceLabel}: {sourceInfo}
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {sourceInfo ? (
+            <p className="text-xs leading-[1.4] font-semibold text-gray-500">
+              {t.sourceLabel}: {sourceInfo}
+            </p>
+          ) : (
+            <span />
+          )}
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#CBE0C4] bg-[#F1F8E9] px-2.5 py-1 text-[11px] font-bold text-[#1B5E20] dark:border-[#2E7D32]/50 dark:bg-[#132219] dark:text-[#A5D6A7]">
+            <RefreshCw className="h-3 w-3" />
+            {language === "mr"
+              ? `फेअर लिस्टिंग रोटेशन (दर ३० मि.) • पुढील बदल ${minsToNextRotation} मि.`
+              : language === "hi"
+              ? `फेयर रोटेशन (हर 30 मि.) • अगला बदलाव ${minsToNextRotation} मि.`
+              : `Fair 30m Rotation • Next shift in ${minsToNextRotation}m`}
+          </span>
+        </div>
+
+        {carouselFilter && (
+          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#8BC34A]/60 bg-gradient-to-r from-[#E8F5E9] to-[#F1F8E9] px-4 py-3 text-xs shadow-sm dark:border-[#2E7D32] dark:from-[#13291A] dark:to-[#183121]">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
+                <Store className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="font-extrabold text-[#14532D] dark:text-[#A5D6A7]">
+                  {language === "mr"
+                    ? `कॅरोझल फिल्टर: ${carouselFilter.label || carouselFilter.product || carouselFilter.catFilter}`
+                    : language === "hi"
+                    ? `कैरोसेल फ़िल्टर: ${carouselFilter.label || carouselFilter.product || carouselFilter.catFilter}`
+                    : `Carousel Filter: ${carouselFilter.label || carouselFilter.product || carouselFilter.catFilter}`}
+                </p>
+                <p className="text-[11px] font-semibold text-[#2E7D32] dark:text-emerald-300/90">
+                  {language === "mr"
+                    ? `फक्त हे प्रॉडक्ट लिस्ट केलेली ${rotatedShops.length} दुकाने दाखवत आहे.`
+                    : language === "hi"
+                    ? `केवल यह उत्पाद रखने वाली ${rotatedShops.length} दुकानें दिखाई जा रही हैं।`
+                    : `Showing only the ${rotatedShops.length} seller shop(s) listing this item.`}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={clearCarouselFilter}
+              className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#1B5E20] px-3 py-1.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#14532D] dark:bg-[#8BC34A] dark:text-[#0B120E]"
+            >
+              <X className="h-3.5 w-3.5" />
+              {language === "mr"
+                ? "सर्व दुकाने पहा"
+                : language === "hi"
+                ? "सभी दुकानें देखें"
+                : "View All Shops"}
+            </button>
+          </div>
         )}
 
         {error && (
@@ -1966,14 +2093,35 @@ export default function BookingsPage() {
             <Loader2 className="h-5 w-5 animate-spin text-[#1B5E20]" />
             <span>{t.loadingProvidersLabel}</span>
           </div>
-        ) : filteredProviders.length === 0 && filteredShops.length === 0 ? (
+        ) : rotatedProviders.length === 0 && rotatedShops.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[#A5D6A7] bg-[#F5F7F5] p-6 text-center text-xs font-bold text-gray-500 dark:border-[#26382E] dark:bg-[#16221B]">
-            {t.noDataYet}
+            <p>
+              {carouselFilter
+                ? language === "mr"
+                  ? `सध्या "${carouselFilter.label || carouselFilter.product}" उपलब्ध असलेले कोणतेही विक्रेता दुकान आढळले नाही.`
+                  : language === "hi"
+                  ? `अभी "${carouselFilter.label || carouselFilter.product}" वाली कोई विक्रेता दुकान उपलब्ध नहीं है।`
+                  : `No seller shops currently list "${carouselFilter.label || carouselFilter.product}".`
+                : t.noDataYet}
+            </p>
+            {carouselFilter && (
+              <button
+                type="button"
+                onClick={clearCarouselFilter}
+                className="mt-3 inline-flex items-center gap-1 rounded-xl bg-[#1B5E20] px-3.5 py-2 text-xs font-extrabold text-white"
+              >
+                {language === "mr"
+                  ? "सर्व दुकाने पहा"
+                  : language === "hi"
+                  ? "सभी दुकानें देखें"
+                  : "View All Shops"}
+              </button>
+            )}
           </div>
         ) : (
           <div className="space-y-3.5">
             {/* Search Result Highlight Strip when searching for a product (e.g. pump, seeds, fertilizer, nursery) */}
-            {qLower && filteredShops.length > 0 && (
+            {qLower && rotatedShops.length > 0 && (
               <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#CBE0C4] bg-[#F1F8E9] px-3.5 py-2.5 text-xs font-semibold leading-[1.4] text-[#14532D] dark:border-[#2E7D32]/50 dark:bg-[#132219] dark:text-[#A5D6A7]">
                 <span className="flex items-center gap-1.5 truncate">
                   <Search className="h-3.5 w-3.5 shrink-0" />
@@ -1982,14 +2130,14 @@ export default function BookingsPage() {
                   </span>
                 </span>
                 <span className="shrink-0 rounded-full bg-[#1B5E20] px-2.5 py-0.5 text-[11px] font-medium leading-[1.2] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
-                  {filteredShops.length}
+                  {rotatedShops.length}
                 </span>
               </div>
             )}
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {/* Machinery & Labor Providers */}
-            {filteredProviders.map((prov) => {
+            {rotatedProviders.map((prov) => {
               const firstPhoto = Array.isArray(prov.photos) && prov.photos.length > 0 ? prov.photos[0] : null;
               return (
                 <div
@@ -2081,7 +2229,7 @@ export default function BookingsPage() {
             })}
 
             {/* Registered Krushi Seva Kendra Shops & Plant Nurseries */}
-            {filteredShops.map((shop) => {
+            {rotatedShops.map((shop) => {
               const firstPhoto = Array.isArray(shop.photos) && shop.photos.length > 0 ? shop.photos[0] : null;
               const isNursery = inferShopType(shop) === "nursery";
               return (

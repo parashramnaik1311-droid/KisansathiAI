@@ -34,7 +34,6 @@ import {
   Wallet,
   CreditCard,
   Landmark,
-  RefreshCw,
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import CheckoutBillSummaryCard from "@/components/CheckoutBillSummaryCard";
@@ -56,7 +55,6 @@ import {
 } from "@/lib/billing";
 import {
   getCurrentRotationSlot,
-  getMinutesUntilNextRotation,
   rotateListCyclically,
 } from "@/lib/listingRotation";
 import {
@@ -137,7 +135,7 @@ interface CatalogProduct {
 
 interface RegItemRow {
   isCustom: boolean;
-  categoryTag: "medicine" | "organic" | "fertilizer" | "seed" | "pump" | "tool" | "nursery";
+  categoryTag: "medicine" | "organic" | "fertilizer" | "seed" | "pump" | "tool" | "nursery" | "vet";
   product_id: string;
   name: string;
   technical_name: string;
@@ -267,14 +265,10 @@ export default function BookingsPage() {
     label: string;
   } | null>(null);
   const [rotationSlot, setRotationSlot] = useState<number>(() => getCurrentRotationSlot());
-  const [minsToNextRotation, setMinsToNextRotation] = useState<number>(() =>
-    getMinutesUntilNextRotation()
-  );
   const [providers, setProviders] = useState<ProviderRow[]>([]);
   const [shops, setShops] = useState<AgroShopRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sourceInfo, setSourceInfo] = useState("");
 
   const [myBookings, setMyBookings] = useState<BookingRow[]>([]);
   const [myOrders, setMyOrders] = useState<OrderRow[]>([]);
@@ -426,7 +420,7 @@ export default function BookingsPage() {
     }
     setError(null);
     try {
-      const isShopOrProductCat = ["all", "agro", "nursery"].includes(selectedCat);
+      const isShopOrProductCat = ["all", "agro", "nursery", "vet"].includes(selectedCat);
       const isMachineryOnlyCat = ["tractor", "drone", "harvester", "labor_team"].includes(
         selectedCat
       );
@@ -467,7 +461,6 @@ export default function BookingsPage() {
         if (!provRes.ok) throw new Error(provJson?.error || `Error (${provRes.status})`);
         nextProv = Array.isArray(provJson.providers) ? provJson.providers : [];
         setProviders(nextProv);
-        setSourceInfo(`${provJson.source} • ${new Date(provJson.updated_at).toLocaleTimeString()}`);
       } else {
         setProviders([]);
       }
@@ -477,11 +470,6 @@ export default function BookingsPage() {
         if (shopsRes.ok && Array.isArray(shopsJson.shops)) {
           nextShops = shopsJson.shops;
           setShops(nextShops);
-          if (!provRes) {
-            setSourceInfo(
-              `${shopsJson.source} • ${new Date(shopsJson.updated_at).toLocaleTimeString()}`
-            );
-          }
         }
       } else {
         setShops([]);
@@ -581,7 +569,6 @@ export default function BookingsPage() {
   useEffect(() => {
     const syncRotation = () => {
       setRotationSlot(getCurrentRotationSlot());
-      setMinsToNextRotation(getMinutesUntilNextRotation());
     };
     syncRotation();
     const timer = window.setInterval(syncRotation, 15000);
@@ -607,7 +594,7 @@ export default function BookingsPage() {
       const catParam = sp.get("cat");
       if (
         catParam &&
-        ["all", "nursery", "agro", "tractor", "drone", "harvester", "labor_team"].includes(
+        ["all", "nursery", "agro", "vet", "tractor", "drone", "harvester", "labor_team"].includes(
           catParam
         )
       ) {
@@ -870,6 +857,9 @@ export default function BookingsPage() {
       if (resolvedShopType !== "nursery" && !hasNurseryItem) return false;
     } else if (selectedCat === "agro") {
       if (resolvedShopType === "nursery") return false;
+    } else if (selectedCat === "vet") {
+      const hasVetItem = prods.some((pr) => inferProductCategory(pr) === "vet");
+      if (!hasVetItem) return false;
     }
 
     if (!qLower) return true;
@@ -1502,7 +1492,7 @@ export default function BookingsPage() {
           .map((item) => {
             const cat = item.categoryTag || (isNursery ? "nursery" : "medicine");
             const dbType =
-              cat === "organic" || cat === "seed" || cat === "nursery"
+              cat === "organic" || cat === "seed" || cat === "nursery" || cat === "vet"
                 ? "organic"
                 : "chemical";
             const pack = item.pack_size.trim() || "1 Unit";
@@ -2023,24 +2013,6 @@ export default function BookingsPage() {
               </button>
             );
           })}
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {sourceInfo ? (
-            <p className="text-xs leading-[1.4] font-semibold text-gray-500">
-              {t.sourceLabel}: {sourceInfo}
-            </p>
-          ) : (
-            <span />
-          )}
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#CBE0C4] bg-[#F1F8E9] px-2.5 py-1 text-[11px] font-bold text-[#1B5E20] dark:border-[#2E7D32]/50 dark:bg-[#132219] dark:text-[#A5D6A7]">
-            <RefreshCw className="h-3 w-3" />
-            {language === "mr"
-              ? `फेअर लिस्टिंग रोटेशन (दर ३० मि.) • पुढील बदल ${minsToNextRotation} मि.`
-              : language === "hi"
-              ? `फेयर रोटेशन (हर 30 मि.) • अगला बदलाव ${minsToNextRotation} मि.`
-              : `Fair 30m Rotation • Next shift in ${minsToNextRotation}m`}
-          </span>
         </div>
 
         {carouselFilter && (
@@ -3192,6 +3164,7 @@ export default function BookingsPage() {
                               <option value="nursery">{t.itemCategoryNursery}</option>
                               <option value="medicine">{t.itemCategoryMedicine}</option>
                               <option value="organic">{t.itemCategoryOrganic}</option>
+                              <option value="vet">{t.itemCategoryVet}</option>
                             </select>
                             <input
                               type="text"

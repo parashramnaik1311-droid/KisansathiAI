@@ -470,6 +470,7 @@ export default function HomePage() {
           {[
             { href: "/bookings?cat=agro", emoji: "🏪", label: t.agroShopOption },
             { href: "/bookings?cat=nursery", emoji: "", label: t.nurseryOption },
+            { href: "/bookings?cat=vet", emoji: "", label: t.itemCategoryVet },
           ].map((item) => (
             <Link
               key={item.href}

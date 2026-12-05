@@ -27,6 +27,11 @@ async function upsertProductWithCategoryFallback(
       ? "organic"
       : "chemical";
 
+  const fallbackTech =
+    catId === "vet" && !String(technical_name || "").toLowerCase().includes("[vet]")
+      ? `[VET] ${technical_name || name}`
+      : technical_name;
+
   let res = await supabase
     .from("products")
     .upsert(
@@ -40,7 +45,7 @@ async function upsertProductWithCategoryFallback(
     res = await supabase
       .from("products")
       .upsert(
-        { name, technical_name, type: dbType, pack_size, banned: false },
+        { name, technical_name: fallbackTech, type: dbType, pack_size, banned: false },
         { onConflict: "technical_name" }
       )
       .select()

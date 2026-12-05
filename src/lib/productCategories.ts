@@ -10,7 +10,8 @@ export type ProductCategoryId =
   | "tool"
   | "medicine"
   | "organic"
-  | "nursery";
+  | "nursery"
+  | "vet";
 
 export type ShopTypeId = "agro_shop" | "nursery";
 
@@ -223,6 +224,52 @@ export const PRODUCT_CATEGORY_META: Record<
     },
     dbType: "organic",
     searchAliases: ["organic", "bio", "neem", "sendriya", "jaivik", "सेंद्रिय", "जैविक"],
+  },
+  vet: {
+    emoji: "🐄",
+    labels: {
+      mr: "पशुखाद्य व दुग्धपूरक",
+      en: "Vet & Dairy Feed",
+      hi: "पशु आहार व डेयरी",
+      kn: "ಪಶು ಆಹಾರ ಮತ್ತು ಡೈರಿ",
+      bn: "পশুখাদ্য ও ডেয়ারি",
+      te: "పశుగ్రాసం & డెయిరీ",
+      ta: "கால்நடை தீவனம் & பால்",
+      gu: "પશુ આહાર અને ડેરી",
+    },
+    dbType: "organic",
+    searchAliases: [
+      "vet",
+      "veterinary",
+      "pashu",
+      "pashukhadya",
+      "pashu khadya",
+      "cattle",
+      "cattle feed",
+      "dairy",
+      "milk",
+      "milk farming",
+      "milk booster",
+      "supplement",
+      "supplements",
+      "mineral mixture",
+      "calcium",
+      "udder",
+      "mastitis",
+      "livestock",
+      "buffalo",
+      "cow",
+      "fodder",
+      "पशुखाद्य",
+      "पशु",
+      "दुग्धपूरक",
+      "दुग्ध",
+      "दूध",
+      "जनावरे",
+      "डेअरी",
+      "पशु आहार",
+      "डेयरी",
+    ],
   },
 };
 
@@ -500,6 +547,56 @@ export const CATALOG_PRESETS: CatalogPresetItem[] = [
     type: "organic",
     pack_size: "1 Plant",
   },
+
+  // Vet Products, Milk Farming Supplements & Pashu Khadya (पशुखाद्य व दुग्धपूरक)
+  {
+    id: "preset:vet-pashukhadya",
+    name: "Balanced Dairy Cattle Feed Pellets (संतुलित पशुखाद्य गोळी पेंड)",
+    technical_name: "[VET] Balanced Bypass Protein Pashu Khadya 20%",
+    category: "vet",
+    type: "organic",
+    pack_size: "50 kg Bag",
+  },
+  {
+    id: "preset:vet-milk-booster",
+    name: "Dairy Milk Yield Booster & Calcium Gel (दुग्धवर्धक कॅल्शियम)",
+    technical_name: "[VET] Chelated Calcium Phosphorus Vitamin D3 Milk Supplement",
+    category: "vet",
+    type: "organic",
+    pack_size: "5 L Can",
+  },
+  {
+    id: "preset:vet-mineral-mix",
+    name: "Dairy Cattle Mineral Mixture + Biotin (खनिज मिश्रण - मिनरल मिक्सचर)",
+    technical_name: "[VET] Area Specific Livestock Mineral Mixture Supplement",
+    category: "vet",
+    type: "organic",
+    pack_size: "1 kg Pack",
+  },
+  {
+    id: "preset:vet-liver-tonic",
+    name: "Herbal Livestock Liver Tonic (जनावरांचे लिव्हर टॉनिक)",
+    technical_name: "[VET] Veterinary Herbal Liver & Digestion Care Liquid",
+    category: "vet",
+    type: "organic",
+    pack_size: "1 L Bottle",
+  },
+  {
+    id: "preset:vet-udder-care",
+    name: "Udder Care Vitamin H + E Mastitis Guard (कास व सड संरक्षण)",
+    technical_name: "[VET] Dairy Cow Buffalo Udder Immunity & Fat Booster",
+    category: "vet",
+    type: "organic",
+    pack_size: "500 ml",
+  },
+  {
+    id: "preset:vet-dewormer",
+    name: "Veterinary Cattle Dewormer Suspension (जंतनाशक पशु औषध)",
+    technical_name: "[VET] Broad-Spectrum Livestock Albendazole Dewormer",
+    category: "vet",
+    type: "organic",
+    pack_size: "100 ml",
+  },
 ];
 
 export function normalizeCategoryId(raw?: string | null): ProductCategoryId {
@@ -509,6 +606,17 @@ export function normalizeCategoryId(raw?: string | null): ProductCategoryId {
   if (val === "pump" || val === "pumps" || val === "sprayer" || val === "sprayers") return "pump";
   if (val === "tool" || val === "tools" || val === "equipment" || val === "hardware") return "tool";
   if (val === "nursery" || val === "ropvatika" || val === "sapling") return "nursery";
+  if (
+    val === "vet" ||
+    val === "veterinary" ||
+    val === "pashu" ||
+    val === "pashu_khadya" ||
+    val === "pashukhadya" ||
+    val === "cattle_feed" ||
+    val === "dairy"
+  ) {
+    return "vet";
+  }
   if (val === "organic") return "organic";
   return "medicine";
 }
@@ -522,12 +630,37 @@ export function inferProductCategory(product?: {
   if (!product) return "medicine";
   if (product.category && String(product.category).trim()) {
     const explicit = String(product.category).trim().toLowerCase();
-    if (["seed", "fertilizer", "pump", "tool", "tools", "nursery", "organic", "medicine"].includes(explicit)) {
+    if (["seed", "fertilizer", "pump", "tool", "tools", "nursery", "organic", "medicine", "vet"].includes(explicit)) {
       return normalizeCategoryId(explicit);
     }
   }
 
   const hay = `${product.name || ""} ${product.technical_name || ""}`.toLowerCase();
+  if (
+    hay.includes("[vet]") ||
+    hay.includes("veterinary") ||
+    hay.includes("pashu") ||
+    hay.includes("khadya") ||
+    hay.includes("cattle feed") ||
+    hay.includes("dairy") ||
+    hay.includes("milk farming") ||
+    hay.includes("milk yield") ||
+    hay.includes("milk booster") ||
+    hay.includes("mineral mixture") ||
+    hay.includes("udder") ||
+    hay.includes("mastitis") ||
+    hay.includes("livestock") ||
+    hay.includes("dewormer") ||
+    hay.includes("पशुखाद्य") ||
+    hay.includes("पशु") ||
+    hay.includes("दुग्ध") ||
+    hay.includes("जनावरे") ||
+    hay.includes("डेअरी") ||
+    hay.includes("पशु आहार") ||
+    hay.includes("डेयरी")
+  ) {
+    return "vet";
+  }
   if (
     hay.includes("[nursery]") ||
     hay.includes("[रोपवाटिका]") ||

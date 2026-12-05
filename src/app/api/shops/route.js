@@ -614,12 +614,16 @@ export async function POST(request) {
           .select()
           .single();
         if (up.error && /category/i.test(up.error.message || "")) {
+          const fallbackPresetTech =
+            preset.category === "vet" && !String(preset.technical_name || "").toLowerCase().includes("[vet]")
+              ? `[VET] ${preset.technical_name}`
+              : preset.technical_name;
           up = await supabase
             .from("products")
             .upsert(
               {
                 name: preset.name,
-                technical_name: preset.technical_name,
+                technical_name: fallbackPresetTech,
                 type: preset.type,
                 pack_size: preset.pack_size,
                 banned: false,
@@ -652,10 +656,14 @@ export async function POST(request) {
           .select()
           .single();
         if (up.error && /category/i.test(up.error.message || "")) {
+          const fallbackCustomTech =
+            pcat === "vet" && !String(tech || "").toLowerCase().includes("[vet]")
+              ? `[VET] ${tech}`
+              : tech;
           up = await supabase
             .from("products")
             .upsert(
-              { name: pname, technical_name: tech, type: ptype, pack_size: pack, banned: false },
+              { name: pname, technical_name: fallbackCustomTech, type: ptype, pack_size: pack, banned: false },
               { onConflict: "technical_name" }
             )
             .select()

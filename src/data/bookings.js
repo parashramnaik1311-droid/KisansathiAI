@@ -32,6 +32,19 @@ export const BOOKING_CATEGORIES = [
     id: "nursery",
     labels: { mr: "🪴 रोपवाटिका", en: "🪴 Nursery", hi: "🪴 नर्सरी", kn: "🪴 ನರ್ಸರಿ", bn: "🪴 নার্সারি", te: "🪴 నర్సరీ", ta: "🪴 நர்சரி", gu: "🪴 નર્સરી" },
   },
+  {
+    id: "vet",
+    labels: {
+      mr: "🐄 पशुखाद्य / Vet",
+      en: "🐄 Vet & Dairy",
+      hi: "🐄 पशु आहार / Vet",
+      kn: "🐄 ಪಶು ಆಹಾರ / Vet",
+      bn: "🐄 পশুখাদ্য / Vet",
+      te: "🐄 పశుగ్రాసం / Vet",
+      ta: "🐄 கால்நடை / Vet",
+      gu: "🐄 પશુ આહાર / Vet",
+    },
+  },
 ];
 
 export const BOOKING_SERVICES = [];

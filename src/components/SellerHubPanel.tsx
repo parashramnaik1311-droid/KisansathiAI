@@ -2864,7 +2864,7 @@ export default function SellerHubPanel({
                 (prodMode === "catalog" ? (
                   <>
                     <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
-                      {(["all", "fertilizer", "seed", "pump", "tool", "nursery", "medicine", "organic"] as const).map(
+                      {(["all", "fertilizer", "seed", "pump", "tool", "nursery", "medicine", "organic", "vet"] as const).map(
                         (cid) => (
                           <button
                             key={cid}
@@ -2925,6 +2925,7 @@ export default function SellerHubPanel({
                       <option value="nursery">{t.itemCategoryNursery}</option>
                       <option value="medicine">💊 {t.itemCategoryMedicine}</option>
                       <option value="organic">🌿 {t.itemCategoryOrganic}</option>
+                      <option value="vet">{t.itemCategoryVet}</option>
                     </select>
                     <input
                       type="text"

@@ -323,7 +323,8 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
           product_id: item.isCustom ? "" : item.product_id,
           name: item.name.trim(),
           technical_name: item.technical_name.trim(),
-          type: item.type,
+          category: item.type === "vet" ? "vet" : undefined,
+          type: item.type === "vet" ? "organic" : item.type,
           pack_size: item.pack_size.trim() || "1 Pack",
           price: Number(item.price),
           in_stock: item.in_stock,
@@ -1135,6 +1136,7 @@ export default function MedicineAndShopsSection({ diagnosisResult, t }) {
                             >
                               <option value="chemical">{t.itemCategoryMedicine}</option>
                               <option value="organic">{t.itemCategoryOrganic}</option>
+                              <option value="vet">{t.itemCategoryVet}</option>
                             </select>
                           </div>
                           <input

@@ -13,6 +13,8 @@ import {
   CalendarCheck,
   ShoppingBag,
   CheckCircle2,
+  CheckCheck,
+  Check,
 } from "lucide-react";
 import { useKisan } from "@/context/KisanContext";
 import { getIrrigationAdvice } from "@/lib/weatherUtils";
@@ -34,18 +36,19 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
     requestNotificationPermission,
     triggerNotificationSync,
     liveNotifications,
+    markNotificationRead,
     markAllNotificationsRead,
     isSeller,
     setAppMode,
   } = useKisan();
 
+  const unreadCount = liveNotifications.filter((n) => !n.read).length;
+
   useEffect(() => {
     if (open) {
       void triggerNotificationSync();
-      const timer = window.setTimeout(() => markAllNotificationsRead(), 1200);
-      return () => window.clearTimeout(timer);
     }
-  }, [open, markAllNotificationsRead, triggerNotificationSync]);
+  }, [open, triggerNotificationSync]);
 
   if (!open) return null;
 
@@ -112,13 +115,25 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
               <p className="text-xs font-normal leading-[1.4] text-gray-500 dark:text-gray-400">{t.alertsSub}</p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            aria-label="Close"
-            className="rounded-full bg-gray-100 p-2 text-gray-600 hover:bg-gray-200 dark:bg-[#0B120E] dark:text-gray-300"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            {unreadCount > 0 && (
+              <button
+                type="button"
+                onClick={markAllNotificationsRead}
+                className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2.5 py-1.5 text-[11px] font-bold text-[#1B5E20] hover:bg-[#DCEFD7] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]"
+              >
+                <CheckCheck className="h-3.5 w-3.5" />
+                <span>Mark all read</span>
+              </button>
+            )}
+            <button
+              onClick={onClose}
+              aria-label="Close"
+              className="rounded-full bg-gray-100 p-2 text-gray-600 hover:bg-gray-200 dark:bg-[#0B120E] dark:text-gray-300"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         {/* Browser Push / Notification Permission Prompt */}
@@ -177,49 +192,73 @@ export default function NotificationModal({ open, onClose }: NotificationModalPr
               ? "bg-[#FDD835] text-[#142815]"
               : "bg-emerald-700 text-white dark:bg-emerald-500 dark:text-[#0B120E]";
             return (
-              <Link
+              <div
                 key={item.id}
-                href={item.href}
-                onClick={() => {
-                  if (item.href === "/seller" && isSeller) {
-                    setAppMode("seller");
-                  }
-                  onClose();
-                }}
-                className="flex gap-3 rounded-2xl border border-[#CBE0C4] bg-[#F1F8E9] p-3.5 transition hover:brightness-95 dark:border-[#2E7D32]/60 dark:bg-[#102016]"
+                className={`flex gap-3 rounded-2xl border p-3.5 transition ${
+                  item.read
+                    ? "border-gray-200 bg-gray-50/80 opacity-80 dark:border-[#26382E] dark:bg-[#0D1611]"
+                    : "border-[#CBE0C4] bg-[#F1F8E9] dark:border-[#2E7D32]/60 dark:bg-[#102016]"
+                }`}
               >
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
-                  <Icon className="h-5 w-5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <span
-                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase leading-[1.2] ${badgeClass}`}
-                      >
-                        {badgeText}
-                      </span>
-                      <p className="truncate text-base font-semibold leading-[1.4] text-[#1B5E20] dark:text-[#8BC34A]">
-                        {item.title}
-                      </p>
-                    </div>
-                    <span className="shrink-0 text-xs font-normal leading-[1.4] text-gray-500">
-                      {new Date(item.createdAt).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </span>
+                <Link
+                  href={item.href}
+                  onClick={() => {
+                    markNotificationRead(item.id);
+                    if (item.href === "/seller" && isSeller) {
+                      setAppMode("seller");
+                    }
+                    onClose();
+                  }}
+                  className="flex min-w-0 flex-1 gap-3 hover:brightness-95"
+                >
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1B5E20] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
+                    <Icon className="h-5 w-5" />
                   </div>
-                  <p className="mt-0.5 line-clamp-2 text-[15px] font-normal leading-[1.55] text-[#142815] dark:text-gray-200">
-                    {item.body}
-                  </p>
-                  {item.ctaLabel && (
-                    <span className="mt-1.5 inline-flex items-center rounded-md bg-[#1B5E20]/10 px-2 py-0.5 text-[11px] font-bold text-[#1B5E20] dark:bg-[#8BC34A]/20 dark:text-[#8BC34A]">
-                      {item.ctaLabel} →
-                    </span>
-                  )}
-                </div>
-              </Link>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase leading-[1.2] ${badgeClass}`}
+                        >
+                          {badgeText}
+                        </span>
+                        <p className="truncate text-base font-semibold leading-[1.4] text-[#1B5E20] dark:text-[#8BC34A]">
+                          {item.title}
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-xs font-normal leading-[1.4] text-gray-500">
+                        {new Date(item.createdAt).toLocaleTimeString([], {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 line-clamp-2 text-[15px] font-normal leading-[1.55] text-[#142815] dark:text-gray-200">
+                      {item.body}
+                    </p>
+                    {item.ctaLabel && (
+                      <span className="mt-1.5 inline-flex items-center rounded-md bg-[#1B5E20]/10 px-2 py-0.5 text-[11px] font-bold text-[#1B5E20] dark:bg-[#8BC34A]/20 dark:text-[#8BC34A]">
+                        {item.ctaLabel} →
+                      </span>
+                    )}
+                  </div>
+                </Link>
+                {!item.read ? (
+                  <button
+                    type="button"
+                    onClick={() => markNotificationRead(item.id)}
+                    title="Mark as read"
+                    className="self-start shrink-0 rounded-lg border border-emerald-300 bg-white px-2 py-1 text-[10px] font-extrabold text-[#1B5E20] hover:bg-emerald-50 dark:border-[#2E7D32] dark:bg-[#16221B] dark:text-[#8BC34A]"
+                  >
+                    <Check className="inline h-3 w-3 mr-0.5" />
+                    Read
+                  </button>
+                ) : (
+                  <span className="self-start shrink-0 rounded-lg px-2 py-1 text-[10px] font-bold text-gray-400">
+                    Read ✓
+                  </span>
+                )}
+              </div>
             );
           })}
 

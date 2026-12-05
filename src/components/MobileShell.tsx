@@ -16,6 +16,10 @@ import {
   BellRing,
   X,
   MessageSquare,
+  Wrench,
+  RefreshCw,
+  Download,
+  FlaskConical,
 } from "lucide-react";
 import { useKisan } from "@/context/KisanContext";
 import BottomNav from "./BottomNav";
@@ -31,6 +35,8 @@ export default function MobileShell({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const router = useRouter();
   const [notifModalOpen, setNotifModalOpen] = useState(false);
+  const [dismissedUpdateVer, setDismissedUpdateVer] = useState<string | null>(null);
+  const [reloadingUpdate, setReloadingUpdate] = useState(false);
   const {
     t,
     supabaseUser,
@@ -44,7 +50,35 @@ export default function MobileShell({ children }: { children: React.ReactNode })
     setAppMode,
     toastAlert,
     dismissToastAlert,
+    appConfigStatus,
+    refreshAppConfig,
   } = useKisan();
+
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem("kisan_dismissed_update_ver");
+      if (saved) setDismissedUpdateVer(saved);
+    } catch {}
+  }, []);
+
+  const handleApplyAppUpdate = async () => {
+    if (appConfigStatus?.storeUrl) {
+      window.open(appConfigStatus.storeUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
+    setReloadingUpdate(true);
+    try {
+      if ("caches" in window) {
+        const keys = await window.caches.keys();
+        await Promise.all(keys.map((k) => window.caches.delete(k)));
+      }
+      if ("serviceWorker" in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.update().catch(() => {})));
+      }
+    } catch {}
+    window.location.reload();
+  };
 
   useEffect(() => {
     if (!toastAlert) return;
@@ -247,6 +281,148 @@ export default function MobileShell({ children }: { children: React.ReactNode })
           <AuthOnboardingGate>{children}</AuthOnboardingGate>
         </div>
       </main>
+
+      {/* Global / Per-App Maintenance Mode Blocking Overlay */}
+      {appConfigStatus?.maintenanceMode && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-gradient-to-br from-[#0F2919] via-[#14532D] to-[#1B5E20] p-5 text-white">
+          <div className="w-full max-w-md rounded-[28px] border border-white/15 bg-white/10 p-6 text-center backdrop-blur-md shadow-2xl space-y-4">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#FDD835] text-[#142815] shadow-lg">
+              <Wrench className="h-8 w-8" />
+            </div>
+            <span className="inline-block rounded-full bg-white/15 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-[#FDD835]">
+              {appConfigStatus.app === "seller" ? "SELLER APP" : "BUYER APP"} • MAINTENANCE MODE
+            </span>
+            <h2 className="text-xl font-black leading-tight">
+              System Maintenance in Progress
+            </h2>
+            <p className="text-sm font-medium leading-relaxed text-emerald-50">
+              {appConfigStatus.maintenanceMessage ||
+                "Me-Kisan OS is currently undergoing scheduled maintenance. Please check back shortly."}
+            </p>
+            {appConfigStatus.maintenanceEndsAt && (
+              <p className="rounded-xl bg-black/25 px-3 py-2 text-xs font-bold text-[#FDD835]">
+                Expected Online:{" "}
+                {new Date(appConfigStatus.maintenanceEndsAt).toLocaleString("en-IN")}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => void refreshAppConfig()}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#FDD835] px-5 py-3 text-sm font-black text-[#142815] shadow-md transition active:scale-95"
+            >
+              <RefreshCw className="h-4 w-4" />
+              <span>Check App Status Again</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Staged Testing Rollout / Mandatory Force Update Overlay */}
+      {!appConfigStatus?.maintenanceMode &&
+        appConfigStatus?.updateAvailable &&
+        (appConfigStatus.isForceUpdate ||
+          dismissedUpdateVer !== appConfigStatus.latestVersion) && (
+          <div className="fixed inset-0 z-[85] flex items-end justify-center bg-black/70 p-4 backdrop-blur-[2px] sm:items-center">
+            <div className="w-full max-w-md rounded-[28px] border border-[#CBE0C4] bg-white p-5 text-[#142815] shadow-2xl dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${
+                      appConfigStatus.isForceUpdate
+                        ? "bg-rose-600 text-white"
+                        : "bg-[#1B5E20] text-[#FDD835] dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                    }`}
+                  >
+                    {appConfigStatus.rolloutMode === "testing" ? (
+                      <FlaskConical className="h-6 w-6" />
+                    ) : (
+                      <Download className="h-6 w-6" />
+                    )}
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${
+                          appConfigStatus.isForceUpdate
+                            ? "bg-rose-600 text-white"
+                            : "bg-indigo-600 text-white"
+                        }`}
+                      >
+                        {appConfigStatus.isForceUpdate
+                          ? "Mandatory Update"
+                          : appConfigStatus.rolloutMode === "testing"
+                          ? "Beta / Test Rollout"
+                          : "Update Available"}
+                      </span>
+                      <span className="text-[11px] font-mono font-bold text-gray-500">
+                        v{appConfigStatus.currentVersion || "1.0.0"} → v{appConfigStatus.latestVersion}
+                      </span>
+                    </div>
+                    <h3 className="text-base font-black leading-snug">
+                      {appConfigStatus.updateTitle || "New Me-Kisan OS Update Available"}
+                    </h3>
+                  </div>
+                </div>
+                {!appConfigStatus.isForceUpdate && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDismissedUpdateVer(appConfigStatus.latestVersion);
+                      try {
+                        sessionStorage.setItem(
+                          "kisan_dismissed_update_ver",
+                          appConfigStatus.latestVersion
+                        );
+                      } catch {}
+                    }}
+                    aria-label="Later"
+                    className="rounded-full bg-gray-100 p-1.5 text-gray-500 dark:bg-[#0B120E]"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+
+              <p className="rounded-2xl bg-[#F5F9F3] p-3.5 text-xs font-medium leading-relaxed text-gray-700 dark:bg-[#0B120E] dark:text-gray-300">
+                {appConfigStatus.updateNotes ||
+                  "Performance improvements, bug fixes, and latest features."}
+              </p>
+
+              <div className="flex gap-2.5">
+                {!appConfigStatus.isForceUpdate && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDismissedUpdateVer(appConfigStatus.latestVersion);
+                      try {
+                        sessionStorage.setItem(
+                          "kisan_dismissed_update_ver",
+                          appConfigStatus.latestVersion
+                        );
+                      } catch {}
+                    }}
+                    className="flex-1 rounded-2xl border border-gray-200 py-3 text-xs font-extrabold text-gray-600 dark:border-[#26382E] dark:text-gray-300"
+                  >
+                    Later
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={reloadingUpdate}
+                  onClick={() => void handleApplyAppUpdate()}
+                  className={`flex-1 inline-flex items-center justify-center gap-2 rounded-2xl py-3 text-xs font-black text-white shadow-md ${
+                    appConfigStatus.isForceUpdate
+                      ? "bg-rose-600 hover:bg-rose-700"
+                      : "bg-[#1B5E20] hover:bg-[#14532D] dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                  }`}
+                >
+                  <Download className="h-4 w-4" />
+                  <span>{reloadingUpdate ? "Updating..." : "Update Now"}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
       {/* Mobile & Small Tablet Bottom Navigation */}
       {isUnlocked && <BottomNav />}

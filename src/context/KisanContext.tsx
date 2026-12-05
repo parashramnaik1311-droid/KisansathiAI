@@ -12,6 +12,10 @@ import type { User, Session } from "@supabase/supabase-js";
 import { getTranslation } from "@/data/translations";
 import { WeatherData } from "@/lib/weatherUtils";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
+import {
+  CURRENT_KISAN_APP_VERSION,
+  type ClientAppEvaluation,
+} from "@/lib/appConfig";
 
 export interface LocationItem {
   id: string;
@@ -128,7 +132,10 @@ interface KisanContextValue {
   triggerNotificationSync: () => Promise<void>;
   liveNotifications: LiveNotificationItem[];
   unreadNotificationCount: number;
+  markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
+  appConfigStatus: ClientAppEvaluation | null;
+  refreshAppConfig: () => Promise<void>;
   toastAlert: {
     id: string;
     title: string;
@@ -173,6 +180,7 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
   >("default");
   const [notificationsEnabled, setNotificationsEnabled] = useState<boolean>(true);
   const [liveNotifications, setLiveNotifications] = useState<LiveNotificationItem[]>([]);
+  const [appConfigStatus, setAppConfigStatus] = useState<ClientAppEvaluation | null>(null);
   const [toastAlert, setToastAlert] = useState<{
     id: string;
     title: string;
@@ -859,6 +867,37 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
     }
   }, [notificationsEnabled]);
 
+  const markNotificationRead = useCallback((id: string) => {
+    setLiveNotifications((prev) => {
+      const next = prev.map((n) => (n.id === id ? { ...n, read: true } : n));
+      try {
+        localStorage.setItem("kisan_live_notifs_v1", JSON.stringify(next));
+        const prevRead: string[] = JSON.parse(
+          localStorage.getItem("kisan_read_notif_ids_v1") || "[]"
+        );
+        const mergedRead = Array.from(new Set([id, ...prevRead])).slice(0, 250);
+        localStorage.setItem("kisan_read_notif_ids_v1", JSON.stringify(mergedRead));
+      } catch {}
+      return next;
+    });
+
+    const token = accessTokenRef.current;
+    if (token && id.startsWith("adm:")) {
+      void fetch("/api/notifications", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          action: "mark_read",
+          notificationId: id.slice(4),
+          role: isSellerRef.current ? "seller" : "buyer",
+        }),
+      }).catch(() => {});
+    }
+  }, []);
+
   const markAllNotificationsRead = useCallback(() => {
     setLiveNotifications((prev) => {
       const next = prev.map((n) => ({ ...n, read: true }));
@@ -869,11 +908,26 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
         );
         const mergedRead = Array.from(
           new Set([...next.map((n) => n.id), ...prevRead])
-        ).slice(0, 200);
+        ).slice(0, 250);
         localStorage.setItem("kisan_read_notif_ids_v1", JSON.stringify(mergedRead));
       } catch {}
       return next;
     });
+
+    const token = accessTokenRef.current;
+    if (token) {
+      void fetch("/api/notifications", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          action: "mark_all_read",
+          role: isSellerRef.current ? "seller" : "buyer",
+        }),
+      }).catch(() => {});
+    }
   }, []);
 
   const dismissToastAlert = useCallback(() => setToastAlert(null), []);
@@ -1178,7 +1232,7 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
             body: String(n.message || ""),
             href: String(n.action_route || (n.target_role === "seller" ? "/seller" : "/")),
             createdAt: String(n.created_at || new Date().toISOString()),
-            read: false,
+            read: Boolean(n.is_read),
             badge: n.badge ? String(n.badge) : "INFO",
             ctaLabel: n.cta_label ? String(n.cta_label) : "Open Now",
             isAdminPush: true,
@@ -1211,7 +1265,7 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
             const prevReadIds = new Set(prev.filter((p) => p.read).map((p) => p.id));
             const hydrated = candidates.slice(0, 30).map((c) => ({
               ...c,
-              read: readSet.has(c.id) || prevReadIds.has(c.id),
+              read: Boolean(c.read) || readSet.has(c.id) || prevReadIds.has(c.id),
             }));
             try {
               localStorage.setItem("kisan_live_notifs_v1", JSON.stringify(hydrated));
@@ -1447,6 +1501,66 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
   const effectiveAppMode: "buyer" | "seller" = isSeller ? appModeState : "buyer";
   const unreadNotificationCount = liveNotifications.filter((n) => !n.read).length;
 
+  const refreshAppConfig = useCallback(async () => {
+    try {
+      const qs = new URLSearchParams({
+        app: effectiveAppMode,
+        platform: "android",
+        version: CURRENT_KISAN_APP_VERSION,
+      });
+      if (supabaseUser?.id) qs.set("userId", supabaseUser.id);
+      if (farmerPhone) qs.set("phone", farmerPhone);
+      if (supabaseUser?.email) qs.set("email", supabaseUser.email);
+
+      const res = await fetch(`/api/app-config?${qs.toString()}`, { cache: "no-store" });
+      if (res.ok) {
+        const json = (await res.json()) as ClientAppEvaluation;
+        setAppConfigStatus(json);
+      }
+    } catch {}
+  }, [effectiveAppMode, farmerPhone, supabaseUser?.email, supabaseUser?.id]);
+
+  useEffect(() => {
+    void refreshAppConfig();
+
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void refreshAppConfig();
+      }
+    }, 10000);
+
+    const onVisOrFocus = () => {
+      if (document.visibilityState === "visible") {
+        void refreshAppConfig();
+      }
+    };
+    window.addEventListener("focus", onVisOrFocus);
+    document.addEventListener("visibilitychange", onVisOrFocus);
+
+    const sb = getSupabaseBrowserClient();
+    const channel = sb
+      ? sb
+          .channel(`kisan-app-config-${effectiveAppMode}`)
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "app_system_settings" },
+            () => {
+              void refreshAppConfig();
+            }
+          )
+          .subscribe()
+      : null;
+
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", onVisOrFocus);
+      document.removeEventListener("visibilitychange", onVisOrFocus);
+      if (sb && channel) {
+        sb.removeChannel(channel);
+      }
+    };
+  }, [effectiveAppMode, refreshAppConfig]);
+
   const t = getTranslation(language);
   const farmerName = customFarmerName.trim() ? customFarmerName : t.defaultFarmerName;
 
@@ -1501,7 +1615,10 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
         triggerNotificationSync,
         liveNotifications,
         unreadNotificationCount,
+        markNotificationRead,
         markAllNotificationsRead,
+        appConfigStatus,
+        refreshAppConfig,
         toastAlert,
         dismissToastAlert,
       }}

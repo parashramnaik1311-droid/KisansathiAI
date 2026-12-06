@@ -518,8 +518,6 @@ export default function ProfilePage() {
             busy={avatarUpload.state.busy}
             progressText={avatarUpload.state.progressText}
             progressPct={avatarUpload.state.progressPct}
-            optimizedSizeBytes={avatarUpload.state.optimizedSizeBytes}
-            optimizedFormat={avatarUpload.state.optimizedFormat}
             errorText={avatarUpload.state.errorText}
             onRetry={() => void avatarUpload.retryLast()}
           />
@@ -1440,8 +1438,6 @@ export default function ProfilePage() {
                   busy={refundUpload.state.busy}
                   progressText={refundUpload.state.progressText}
                   progressPct={refundUpload.state.progressPct}
-                  optimizedSizeBytes={refundUpload.state.optimizedSizeBytes}
-                  optimizedFormat={refundUpload.state.optimizedFormat}
                   errorText={refundUpload.state.errorText}
                   onRetry={() => void refundUpload.retryLast()}
                 />

@@ -12,8 +12,6 @@ export interface OptimizedUploadUiState {
   busy: boolean;
   progressText: string | null;
   progressPct: number;
-  optimizedSizeBytes: number | null;
-  optimizedFormat: string | null;
   errorText: string | null;
 }
 
@@ -21,8 +19,6 @@ const INITIAL_UPLOAD_STATE: OptimizedUploadUiState = {
   busy: false,
   progressText: null,
   progressPct: 0,
-  optimizedSizeBytes: null,
-  optimizedFormat: null,
   errorText: null,
 };
 
@@ -60,8 +56,6 @@ export function useOptimizedImageUpload(accessToken?: string | null) {
         busy: true,
         progressText: "Starting upload...",
         progressPct: 5,
-        optimizedSizeBytes: null,
-        optimizedFormat: null,
         errorText: null,
       });
 
@@ -88,8 +82,6 @@ export function useOptimizedImageUpload(accessToken?: string | null) {
           busy: false,
           progressText: null,
           progressPct: 100,
-          optimizedSizeBytes: result.sizeBytes,
-          optimizedFormat: result.contentType === "image/webp" ? "WebP" : "JPEG",
           errorText: null,
         });
         return result;
@@ -100,8 +92,6 @@ export function useOptimizedImageUpload(accessToken?: string | null) {
           busy: false,
           progressText: null,
           progressPct: 0,
-          optimizedSizeBytes: null,
-          optimizedFormat: null,
           errorText: message,
         });
         return null;

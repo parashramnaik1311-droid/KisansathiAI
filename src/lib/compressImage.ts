@@ -288,7 +288,6 @@ export function blobToDataUrl(blob: Blob): Promise<string> {
 export async function compressImageFile(
   file: File,
   maxDim = 800,
-  _quality = 0.75,
   category?: ImageOptimizationCategory
 ): Promise<string> {
   const inferredCategory: ImageOptimizationCategory =

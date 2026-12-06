@@ -1,14 +1,12 @@
 "use client";
 
 import React from "react";
-import { AlertTriangle, CheckCircle2, Loader2, RefreshCw } from "lucide-react";
+import { AlertTriangle, Loader2, RefreshCw } from "lucide-react";
 
 interface ImageUploadStatusProps {
   busy?: boolean;
   progressText?: string | null;
   progressPct?: number;
-  optimizedSizeBytes?: number | null;
-  optimizedFormat?: string | null;
   errorText?: string | null;
   onRetry?: () => void;
 }
@@ -17,12 +15,10 @@ export default function ImageUploadStatus({
   busy = false,
   progressText = null,
   progressPct = 0,
-  optimizedSizeBytes = null,
-  optimizedFormat = null,
   errorText = null,
   onRetry,
 }: ImageUploadStatusProps) {
-  if (!busy && !errorText && !optimizedSizeBytes) return null;
+  if (!busy && !errorText) return null;
 
   return (
     <div className="mt-1.5 space-y-1">
@@ -31,7 +27,7 @@ export default function ImageUploadStatus({
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5">
               <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
-              <span>{progressText || "Optimizing & uploading..."}</span>
+              <span>{progressText || "Uploading..."}</span>
             </span>
             {progressPct > 0 && <span>{Math.min(100, Math.round(progressPct))}%</span>}
           </div>
@@ -44,16 +40,6 @@ export default function ImageUploadStatus({
             </div>
           )}
         </div>
-      )}
-
-      {!busy && !errorText && optimizedSizeBytes && optimizedSizeBytes > 0 && (
-        <p className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-[#8BC34A]">
-          <CheckCircle2 className="h-3 w-3 shrink-0" />
-          <span>
-            Optimized {optimizedFormat ? optimizedFormat.toUpperCase() : "WebP"} •{" "}
-            {Math.max(1, Math.round(optimizedSizeBytes / 1024))} KB
-          </span>
-        </p>
       )}
 
       {!busy && errorText && (

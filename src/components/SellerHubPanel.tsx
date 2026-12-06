@@ -1442,8 +1442,6 @@ export default function SellerHubPanel({
                     busy={kycImgUpload.state.busy}
                     progressText={kycImgUpload.state.progressText}
                     progressPct={kycImgUpload.state.progressPct}
-                    optimizedSizeBytes={kycImgUpload.state.optimizedSizeBytes}
-                    optimizedFormat={kycImgUpload.state.optimizedFormat}
                     errorText={kycImgUpload.state.errorText}
                     onRetry={() => void kycImgUpload.retryLast()}
                   />
@@ -2566,8 +2564,6 @@ export default function SellerHubPanel({
                   busy={shopPhotoUpload.state.busy}
                   progressText={shopPhotoUpload.state.progressText}
                   progressPct={shopPhotoUpload.state.progressPct}
-                  optimizedSizeBytes={shopPhotoUpload.state.optimizedSizeBytes}
-                  optimizedFormat={shopPhotoUpload.state.optimizedFormat}
                   errorText={shopPhotoUpload.state.errorText}
                   onRetry={() => void shopPhotoUpload.retryLast()}
                 />
@@ -2742,8 +2738,6 @@ export default function SellerHubPanel({
                   busy={provPhotoUpload.state.busy}
                   progressText={provPhotoUpload.state.progressText}
                   progressPct={provPhotoUpload.state.progressPct}
-                  optimizedSizeBytes={provPhotoUpload.state.optimizedSizeBytes}
-                  optimizedFormat={provPhotoUpload.state.optimizedFormat}
                   errorText={provPhotoUpload.state.errorText}
                   onRetry={() => void provPhotoUpload.retryLast()}
                 />
@@ -3096,8 +3090,6 @@ export default function SellerHubPanel({
                   busy={prodPhotoUpload.state.busy}
                   progressText={prodPhotoUpload.state.progressText}
                   progressPct={prodPhotoUpload.state.progressPct}
-                  optimizedSizeBytes={prodPhotoUpload.state.optimizedSizeBytes}
-                  optimizedFormat={prodPhotoUpload.state.optimizedFormat}
                   errorText={prodPhotoUpload.state.errorText}
                   onRetry={() => void prodPhotoUpload.retryLast()}
                 />

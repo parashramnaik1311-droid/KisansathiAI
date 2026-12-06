@@ -3325,8 +3325,6 @@ export default function BookingsPage() {
                             busy={itemImgUpload.state.busy}
                             progressText={itemImgUpload.state.progressText}
                             progressPct={itemImgUpload.state.progressPct}
-                            optimizedSizeBytes={itemImgUpload.state.optimizedSizeBytes}
-                            optimizedFormat={itemImgUpload.state.optimizedFormat}
                             errorText={itemImgUpload.state.errorText}
                             onRetry={() => void itemImgUpload.retryLast()}
                           />
@@ -3472,8 +3470,6 @@ export default function BookingsPage() {
                     busy={kycImgUpload.state.busy}
                     progressText={kycImgUpload.state.progressText}
                     progressPct={kycImgUpload.state.progressPct}
-                    optimizedSizeBytes={kycImgUpload.state.optimizedSizeBytes}
-                    optimizedFormat={kycImgUpload.state.optimizedFormat}
                     errorText={kycImgUpload.state.errorText}
                     onRetry={() => void kycImgUpload.retryLast()}
                   />
@@ -3542,8 +3538,6 @@ export default function BookingsPage() {
                   busy={listingImgUpload.state.busy}
                   progressText={listingImgUpload.state.progressText}
                   progressPct={listingImgUpload.state.progressPct}
-                  optimizedSizeBytes={listingImgUpload.state.optimizedSizeBytes}
-                  optimizedFormat={listingImgUpload.state.optimizedFormat}
                   errorText={listingImgUpload.state.errorText}
                   onRetry={() => void listingImgUpload.retryLast()}
                 />

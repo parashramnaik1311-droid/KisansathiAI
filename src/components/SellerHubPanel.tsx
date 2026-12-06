@@ -36,7 +36,9 @@ import {
   Upload,
 } from "lucide-react";
 import { useKisan } from "@/context/KisanContext";
-import { compressImageFile } from "@/lib/compressImage";
+import { deleteOldStorageImage } from "@/lib/supabaseStorage";
+import { useOptimizedImageUpload } from "@/lib/useOptimizedImageUpload";
+import ImageUploadStatus from "./ImageUploadStatus";
 import { getDeviceFingerprintId } from "@/lib/deviceFingerprint";
 import PolicyTermsModal from "./PolicyTermsModal";
 import {
@@ -341,6 +343,10 @@ export default function SellerHubPanel({
   const [kycDocErrorsByShop, setKycDocErrorsByShop] = useState<
     Record<string, Record<string, string>>
   >({});
+  const kycImgUpload = useOptimizedImageUpload(accessToken);
+  const shopPhotoUpload = useOptimizedImageUpload(accessToken);
+  const provPhotoUpload = useOptimizedImageUpload(accessToken);
+  const prodPhotoUpload = useOptimizedImageUpload(accessToken);
 
   const loadSellerData = useCallback(async (silent = false) => {
     const cacheKey = "kisan_seller_hub_cache_v1";
@@ -1407,16 +1413,24 @@ export default function SellerHubPanel({
                             type="file"
                             accept="image/*"
                             className="hidden"
+                            disabled={kycImgUpload.state.busy}
                             onChange={async (e) => {
                               const f = e.target.files?.[0];
                               e.target.value = "";
                               if (!f) return;
-                              const compressed = await compressImageFile(f, 720, 0.78);
-                              updateKycDraftField(shop, slot.field, compressed);
-                              setKycDocErrorsByShop((prev) => {
-                                const cur = { ...(prev[shop.id] || {}) };
-                                delete cur[slot.field];
-                                return { ...prev, [shop.id]: cur };
+                              await kycImgUpload.runUpload({
+                                file: f,
+                                folderPath: `shop-kyc/${shop.id}`,
+                                category: "kyc_doc",
+                                oldImageUrl: val || null,
+                                onSuccess: (res) => {
+                                  updateKycDraftField(shop, slot.field, res.publicUrl);
+                                  setKycDocErrorsByShop((prev) => {
+                                    const cur = { ...(prev[shop.id] || {}) };
+                                    delete cur[slot.field];
+                                    return { ...prev, [shop.id]: cur };
+                                  });
+                                },
                               });
                             }}
                           />
@@ -1424,6 +1438,15 @@ export default function SellerHubPanel({
                       );
                     })}
                   </div>
+                  <ImageUploadStatus
+                    busy={kycImgUpload.state.busy}
+                    progressText={kycImgUpload.state.progressText}
+                    progressPct={kycImgUpload.state.progressPct}
+                    optimizedSizeBytes={kycImgUpload.state.optimizedSizeBytes}
+                    optimizedFormat={kycImgUpload.state.optimizedFormat}
+                    errorText={kycImgUpload.state.errorText}
+                    onRetry={() => void kycImgUpload.retryLast()}
+                  />
 
                   {/* Mandatory Document Privacy & Legal Proof Warning */}
                   <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-2.5 text-[11px] space-y-1.5 dark:border-rose-900/50 dark:bg-[#161012]">
@@ -2513,6 +2536,7 @@ export default function SellerHubPanel({
                       accept="image/*"
                       multiple
                       className="hidden"
+                      disabled={shopPhotoUpload.state.busy}
                       onChange={async (e) => {
                         const files = Array.from(e.target.files || []).slice(
                           0,
@@ -2520,15 +2544,33 @@ export default function SellerHubPanel({
                         );
                         e.target.value = "";
                         if (!files.length) return;
-                        const compressed = await Promise.all(files.map((f) => compressImageFile(f)));
-                        setShopForm((p) => ({
-                          ...p,
-                          photos: [...p.photos, ...compressed].slice(0, 3),
-                        }));
+                        for (const f of files) {
+                          const uploaded = await shopPhotoUpload.runUpload({
+                            file: f,
+                            folderPath: `shop-photos/${editingShop?.id || "shop"}`,
+                            category: "product",
+                            onSuccess: (res) => {
+                              setShopForm((p) => ({
+                                ...p,
+                                photos: [...p.photos, res.publicUrl].slice(0, 3),
+                              }));
+                            },
+                          });
+                          if (!uploaded) break;
+                        }
                       }}
                     />
                   </label>
                 </div>
+                <ImageUploadStatus
+                  busy={shopPhotoUpload.state.busy}
+                  progressText={shopPhotoUpload.state.progressText}
+                  progressPct={shopPhotoUpload.state.progressPct}
+                  optimizedSizeBytes={shopPhotoUpload.state.optimizedSizeBytes}
+                  optimizedFormat={shopPhotoUpload.state.optimizedFormat}
+                  errorText={shopPhotoUpload.state.errorText}
+                  onRetry={() => void shopPhotoUpload.retryLast()}
+                />
                 {shopForm.photos.length > 0 && (
                   <div className="mt-2 flex gap-2 overflow-x-auto">
                     {shopForm.photos.map((url, idx) => (
@@ -2536,12 +2578,13 @@ export default function SellerHubPanel({
                         <img src={url} alt="" className="h-14 w-20 rounded-lg object-cover" />
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            void deleteOldStorageImage(url, undefined, accessToken);
                             setShopForm((p) => ({
                               ...p,
                               photos: p.photos.filter((_, i) => i !== idx),
-                            }))
-                          }
+                            }));
+                          }}
                           className="absolute -right-1 -top-1 rounded-full bg-rose-600 p-0.5 text-white"
                         >
                           <X className="h-3 w-3" />
@@ -2669,6 +2712,7 @@ export default function SellerHubPanel({
                       accept="image/*"
                       multiple
                       className="hidden"
+                      disabled={provPhotoUpload.state.busy}
                       onChange={async (e) => {
                         const files = Array.from(e.target.files || []).slice(
                           0,
@@ -2676,15 +2720,33 @@ export default function SellerHubPanel({
                         );
                         e.target.value = "";
                         if (!files.length) return;
-                        const compressed = await Promise.all(files.map((f) => compressImageFile(f)));
-                        setProvForm((p) => ({
-                          ...p,
-                          photos: [...p.photos, ...compressed].slice(0, 3),
-                        }));
+                        for (const f of files) {
+                          const uploaded = await provPhotoUpload.runUpload({
+                            file: f,
+                            folderPath: `provider-photos/${editingProv?.id || "provider"}`,
+                            category: "product",
+                            onSuccess: (res) => {
+                              setProvForm((p) => ({
+                                ...p,
+                                photos: [...p.photos, res.publicUrl].slice(0, 3),
+                              }));
+                            },
+                          });
+                          if (!uploaded) break;
+                        }
                       }}
                     />
                   </label>
                 </div>
+                <ImageUploadStatus
+                  busy={provPhotoUpload.state.busy}
+                  progressText={provPhotoUpload.state.progressText}
+                  progressPct={provPhotoUpload.state.progressPct}
+                  optimizedSizeBytes={provPhotoUpload.state.optimizedSizeBytes}
+                  optimizedFormat={provPhotoUpload.state.optimizedFormat}
+                  errorText={provPhotoUpload.state.errorText}
+                  onRetry={() => void provPhotoUpload.retryLast()}
+                />
                 {provForm.photos.length > 0 && (
                   <div className="mt-2 flex gap-2 overflow-x-auto">
                     {provForm.photos.map((url, idx) => (
@@ -2692,12 +2754,13 @@ export default function SellerHubPanel({
                         <img src={url} alt="" className="h-14 w-20 rounded-lg object-cover" />
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            void deleteOldStorageImage(url, undefined, accessToken);
                             setProvForm((p) => ({
                               ...p,
                               photos: p.photos.filter((_, i) => i !== idx),
-                            }))
-                          }
+                            }));
+                          }}
                           className="absolute -right-1 -top-1 rounded-full bg-rose-600 p-0.5 text-white"
                         >
                           <X className="h-3 w-3" />
@@ -3011,23 +3074,42 @@ export default function SellerHubPanel({
                       type="file"
                       accept="image/*"
                       className="hidden"
+                      disabled={prodPhotoUpload.state.busy}
                       onChange={async (e) => {
                         const file = e.target.files?.[0];
+                        e.target.value = "";
                         if (!file) return;
-                        try {
-                          const dataUrl = await compressImageFile(file);
-                          setProdForm((p) => ({ ...p, photo: dataUrl }));
-                        } catch {}
+                        await prodPhotoUpload.runUpload({
+                          file,
+                          folderPath: `shop-products/${addProdShop?.id || "catalog"}`,
+                          category: "product",
+                          oldImageUrl: prodForm.photo || null,
+                          onSuccess: (res) => {
+                            setProdForm((p) => ({ ...p, photo: res.publicUrl }));
+                          },
+                        });
                       }}
                     />
                   </label>
                 </div>
+                <ImageUploadStatus
+                  busy={prodPhotoUpload.state.busy}
+                  progressText={prodPhotoUpload.state.progressText}
+                  progressPct={prodPhotoUpload.state.progressPct}
+                  optimizedSizeBytes={prodPhotoUpload.state.optimizedSizeBytes}
+                  optimizedFormat={prodPhotoUpload.state.optimizedFormat}
+                  errorText={prodPhotoUpload.state.errorText}
+                  onRetry={() => void prodPhotoUpload.retryLast()}
+                />
                 {prodForm.photo && (
                   <div className="mt-2 flex items-center gap-2">
                     <img src={prodForm.photo} alt="" className="h-12 w-12 rounded-lg object-cover" />
                     <button
                       type="button"
-                      onClick={() => setProdForm((p) => ({ ...p, photo: "" }))}
+                      onClick={() => {
+                        void deleteOldStorageImage(prodForm.photo, undefined, accessToken);
+                        setProdForm((p) => ({ ...p, photo: "" }));
+                      }}
                       className="text-xs leading-[1.4] font-bold text-rose-600"
                     >
                       {t.removePhotoBtn}
@@ -3040,7 +3122,7 @@ export default function SellerHubPanel({
 
               <button
                 type="submit"
-                disabled={prodBusy}
+                disabled={prodBusy || prodPhotoUpload.state.busy}
                 className="w-full rounded-[12px] bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] py-3 font-semibold text-white disabled:opacity-60 min-h-[48px] leading-[1.2]"
               >
                 {prodBusy ? t.savingLabel : t.saveProductBtn}

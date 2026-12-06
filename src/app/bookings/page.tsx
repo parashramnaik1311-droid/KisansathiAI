@@ -44,7 +44,9 @@ import type { IndianBankOption } from "@/lib/indianBanks";
 import type { UpiAppOption } from "@/lib/upiApps";
 import { BOOKING_CATEGORIES } from "@/data/bookings";
 import { useKisan } from "@/context/KisanContext";
-import { compressImageFile } from "@/lib/compressImage";
+import ImageUploadStatus from "@/components/ImageUploadStatus";
+import { deleteOldStorageImage } from "@/lib/supabaseStorage";
+import { useOptimizedImageUpload } from "@/lib/useOptimizedImageUpload";
 import { getDeviceFingerprintId } from "@/lib/deviceFingerprint";
 import { haversineKm } from "@/lib/geo";
 import { openRazorpayCheckout } from "@/lib/razorpayClient";
@@ -366,7 +368,6 @@ export default function BookingsPage() {
   );
   const [listingGpsBusy, setListingGpsBusy] = useState(false);
   const [pPhotos, setPPhotos] = useState<string[]>([]);
-  const [pPhotoBusy, setPPhotoBusy] = useState(false);
   const [listingSuccessBanner, setListingSuccessBanner] = useState<string | null>(null);
 
   // Extra fields when registering Krushi Seva Kendra inside /bookings
@@ -381,9 +382,12 @@ export default function BookingsPage() {
   const [kycLicenseDoc, setKycLicenseDoc] = useState("");
   const [kycGstDoc, setKycGstDoc] = useState("");
   const [kycShopFrontDoc, setKycShopFrontDoc] = useState("");
-  const [kycDocBusy, setKycDocBusy] = useState(false);
   const [kycDocConsent, setKycDocConsent] = useState(false);
   const [kycDocErrors, setKycDocErrors] = useState<Record<string, string>>({});
+  const itemImgUpload = useOptimizedImageUpload(accessToken);
+  const kycImgUpload = useOptimizedImageUpload(accessToken);
+  const listingImgUpload = useOptimizedImageUpload(accessToken);
+  const kycDocBusy = kycImgUpload.state.busy;
   const [catalog, setCatalog] = useState<CatalogProduct[]>([]);
   const [shopItems, setShopItems] = useState<RegItemRow[]>([emptyShopItemRow()]);
 
@@ -3272,11 +3276,12 @@ export default function BookingsPage() {
                                 />
                                 <button
                                   type="button"
-                                  onClick={() =>
+                                  onClick={() => {
+                                    void deleteOldStorageImage(row.photo, undefined, accessToken);
                                     setShopItems((prev) =>
                                       prev.map((r, i) => (i === idx ? { ...r, photo: "" } : r))
-                                    )
-                                  }
+                                    );
+                                  }}
                                   className="absolute -right-1 -top-1 rounded-full bg-rose-600 p-0.5 text-white"
                                 >
                                   <X className="h-2.5 w-2.5" />
@@ -3290,23 +3295,42 @@ export default function BookingsPage() {
                             )}
                           </div>
                           <label className="cursor-pointer rounded-full bg-[#E8F5E9] px-2.5 py-1 text-xs font-semibold leading-[1.35] text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
-                            {t.addPhotoBtn}
+                            {itemImgUpload.state.busy ? "..." : t.addPhotoBtn}
                             <input
                               type="file"
                               accept="image/*"
                               className="hidden"
+                              disabled={itemImgUpload.state.busy}
                               onChange={async (e) => {
                                 const f = e.target.files?.[0];
                                 e.target.value = "";
                                 if (!f) return;
-                                const compressed = await compressImageFile(f, 540, 0.76);
-                                setShopItems((prev) =>
-                                  prev.map((r, i) => (i === idx ? { ...r, photo: compressed } : r))
-                                );
+                                await itemImgUpload.runUpload({
+                                  file: f,
+                                  folderPath: `shop-products/${supabaseUser?.id || "draft"}`,
+                                  category: "product",
+                                  oldImageUrl: row.photo || null,
+                                  onSuccess: (res) => {
+                                    setShopItems((prev) =>
+                                      prev.map((r, i) => (i === idx ? { ...r, photo: res.publicUrl } : r))
+                                    );
+                                  },
+                                });
                               }}
                             />
                           </label>
                         </div>
+                        {idx === shopItems.length - 1 && (
+                          <ImageUploadStatus
+                            busy={itemImgUpload.state.busy}
+                            progressText={itemImgUpload.state.progressText}
+                            progressPct={itemImgUpload.state.progressPct}
+                            optimizedSizeBytes={itemImgUpload.state.optimizedSizeBytes}
+                            optimizedFormat={itemImgUpload.state.optimizedFormat}
+                            errorText={itemImgUpload.state.errorText}
+                            onRetry={() => void itemImgUpload.retryLast()}
+                          />
+                        )}
                       </div>
                     ))}
                   </div>
@@ -3419,28 +3443,40 @@ export default function BookingsPage() {
                             type="file"
                             accept="image/*"
                             className="hidden"
+                            disabled={kycImgUpload.state.busy}
                             onChange={async (e) => {
                               const f = e.target.files?.[0];
                               e.target.value = "";
                               if (!f) return;
-                              setKycDocBusy(true);
-                              try {
-                                const compressed = await compressImageFile(f, 720, 0.78);
-                                docSlot.set(compressed);
-                                setKycDocErrors((prev) => {
-                                  const next = { ...prev };
-                                  delete next[docSlot.key];
-                                  return next;
-                                });
-                              } finally {
-                                setKycDocBusy(false);
-                              }
+                              await kycImgUpload.runUpload({
+                                file: f,
+                                folderPath: `shop-kyc/${supabaseUser?.id || "applicant"}`,
+                                category: "kyc_doc",
+                                oldImageUrl: docSlot.val || null,
+                                onSuccess: (res) => {
+                                  docSlot.set(res.publicUrl);
+                                  setKycDocErrors((prev) => {
+                                    const next = { ...prev };
+                                    delete next[docSlot.key];
+                                    return next;
+                                  });
+                                },
+                              });
                             }}
                           />
                         </label>
                       );
                     })}
                   </div>
+                  <ImageUploadStatus
+                    busy={kycImgUpload.state.busy}
+                    progressText={kycImgUpload.state.progressText}
+                    progressPct={kycImgUpload.state.progressPct}
+                    optimizedSizeBytes={kycImgUpload.state.optimizedSizeBytes}
+                    optimizedFormat={kycImgUpload.state.optimizedFormat}
+                    errorText={kycImgUpload.state.errorText}
+                    onRetry={() => void kycImgUpload.retryLast()}
+                  />
 
                   {/* Mandatory Legal Safety & Proof Warning Consent */}
                   <div className="rounded-xl border border-rose-200 bg-white p-2.5 text-[11px] space-y-1.5 dark:border-rose-900/50 dark:bg-[#101D15]">
@@ -3473,12 +3509,13 @@ export default function BookingsPage() {
                     {t.uploadPhotosTitle}
                   </span>
                   <label className="cursor-pointer rounded-full bg-[#1B5E20] px-3 py-1 text-xs font-semibold leading-[1.35] text-white dark:bg-[#8BC34A] dark:text-[#0B120E]">
-                    {pPhotoBusy ? "..." : t.addPhotoBtn}
+                    {listingImgUpload.state.busy ? "..." : t.addPhotoBtn}
                     <input
                       type="file"
                       accept="image/*"
                       multiple
                       className="hidden"
+                      disabled={listingImgUpload.state.busy}
                       onChange={async (e) => {
                         const files = Array.from(e.target.files || []).slice(
                           0,
@@ -3486,19 +3523,30 @@ export default function BookingsPage() {
                         );
                         e.target.value = "";
                         if (files.length === 0) return;
-                        setPPhotoBusy(true);
-                        try {
-                          const compressed = await Promise.all(
-                            files.map((f) => compressImageFile(f))
-                          );
-                          setPPhotos((prev) => [...prev, ...compressed].slice(0, 3));
-                        } finally {
-                          setPPhotoBusy(false);
+                        for (const f of files) {
+                          const uploaded = await listingImgUpload.runUpload({
+                            file: f,
+                            folderPath: `listing-photos/${supabaseUser?.id || "seller"}`,
+                            category: "product",
+                            onSuccess: (res) => {
+                              setPPhotos((prev) => [...prev, res.publicUrl].slice(0, 3));
+                            },
+                          });
+                          if (!uploaded) break;
                         }
                       }}
                     />
                   </label>
                 </div>
+                <ImageUploadStatus
+                  busy={listingImgUpload.state.busy}
+                  progressText={listingImgUpload.state.progressText}
+                  progressPct={listingImgUpload.state.progressPct}
+                  optimizedSizeBytes={listingImgUpload.state.optimizedSizeBytes}
+                  optimizedFormat={listingImgUpload.state.optimizedFormat}
+                  errorText={listingImgUpload.state.errorText}
+                  onRetry={() => void listingImgUpload.retryLast()}
+                />
                 {pPhotos.length > 0 && (
                   <div className="mt-2 flex gap-2 overflow-x-auto">
                     {pPhotos.map((src, idx) => (
@@ -3510,9 +3558,10 @@ export default function BookingsPage() {
                         />
                         <button
                           type="button"
-                          onClick={() =>
-                            setPPhotos((prev) => prev.filter((_, i) => i !== idx))
-                          }
+                          onClick={() => {
+                            void deleteOldStorageImage(src, undefined, accessToken);
+                            setPPhotos((prev) => prev.filter((_, i) => i !== idx));
+                          }}
                           aria-label="Remove photo"
                           className="absolute -right-1 -top-1 rounded-full bg-rose-600 p-0.5 text-white shadow"
                         >
@@ -3621,6 +3670,9 @@ export default function BookingsPage() {
                 type="submit"
                 disabled={
                   listBusy ||
+                  itemImgUpload.state.busy ||
+                  kycImgUpload.state.busy ||
+                  listingImgUpload.state.busy ||
                   !listingGpsCaptured ||
                   ((pType === "agro" || pType === "nursery") && !acceptedMerchantTerms)
                 }

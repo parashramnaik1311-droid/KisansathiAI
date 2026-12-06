@@ -41,7 +41,9 @@ import SupabaseAuthBox from "@/components/SupabaseAuthBox";
 import KisanLogo from "@/components/KisanLogo";
 import SellerHubPanel from "@/components/SellerHubPanel";
 import SellerWalletPanel from "@/components/SellerWalletPanel";
-import { compressImageFile } from "@/lib/compressImage";
+import ImageUploadStatus from "@/components/ImageUploadStatus";
+import { useOptimizedImageUpload } from "@/lib/useOptimizedImageUpload";
+import { getSupabaseBrowserClient } from "@/lib/supabase";
 
 const FARMER_PHOTO =
   "https://images.unsplash.com/photo-1673538064334-72dcb3cbf181?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=NHwxMjA3fDA&ixlib=rb-4.1.0&q=80&w=800";
@@ -148,6 +150,24 @@ export default function ProfilePage() {
   const [refundBusy, setRefundBusy] = useState(false);
   const [refundErr, setRefundErr] = useState<string | null>(null);
   const [refundSuccessMsg, setRefundSuccessMsg] = useState<string | null>(null);
+  const [customAvatarUrl, setCustomAvatarUrl] = useState<string>("");
+  const avatarUpload = useOptimizedImageUpload(accessToken);
+  const refundUpload = useOptimizedImageUpload(accessToken);
+
+  useEffect(() => {
+    const metaAvatar =
+      typeof supabaseUser?.user_metadata?.avatar_url === "string"
+        ? supabaseUser.user_metadata.avatar_url.trim()
+        : "";
+    if (metaAvatar) {
+      setCustomAvatarUrl(metaAvatar);
+      return;
+    }
+    try {
+      const saved = localStorage.getItem("kisan_user_avatar_url") || "";
+      if (saved) setCustomAvatarUrl(saved);
+    } catch {}
+  }, [supabaseUser]);
 
   const isSellerView = Boolean(isSeller && appMode === "seller");
 
@@ -402,13 +422,52 @@ export default function ProfilePage() {
 
       <div className="space-y-4 px-4 pt-4 pb-8 lg:px-0">
         {/* Top User Identity Banner */}
-        <div className="flex items-center justify-between gap-3 rounded-[24px] border border-[#DCE8D8] bg-white p-4 shadow-card dark:border-[#26382E] dark:bg-[#16241C]">
+        <div className="rounded-[24px] border border-[#DCE8D8] bg-white p-4 shadow-card dark:border-[#26382E] dark:bg-[#16241C]">
+          <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <SafePhoto
-              src={FARMER_PHOTO}
-              alt={farmerName}
-              className="h-14 w-14 shrink-0 rounded-full border-2 border-[#2E7D32] object-cover dark:border-[#8BC34A]"
-            />
+            <label className="group relative shrink-0 cursor-pointer" title="Update Profile Photo">
+              <SafePhoto
+                src={customAvatarUrl || FARMER_PHOTO}
+                alt={farmerName}
+                className="h-14 w-14 shrink-0 rounded-full border-2 border-[#2E7D32] object-cover dark:border-[#8BC34A]"
+              />
+              <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[#1B5E20] text-white shadow-sm transition group-hover:scale-105 dark:border-[#16241C] dark:bg-[#8BC34A] dark:text-[#0B120E]">
+                {avatarUpload.state.busy ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : (
+                  <Camera className="h-3 w-3" />
+                )}
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                disabled={avatarUpload.state.busy}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file) return;
+                  await avatarUpload.runUpload({
+                    file,
+                    folderPath: `avatars/${supabaseUser?.id || "farmer"}`,
+                    category: "avatar",
+                    oldImageUrl: customAvatarUrl || null,
+                    onSuccess: async (res) => {
+                      setCustomAvatarUrl(res.publicUrl);
+                      try {
+                        localStorage.setItem("kisan_user_avatar_url", res.publicUrl);
+                      } catch {}
+                      const sb = getSupabaseBrowserClient();
+                      if (sb && supabaseUser) {
+                        await sb.auth.updateUser({
+                          data: { avatar_url: res.publicUrl },
+                        }).catch(() => {});
+                      }
+                    },
+                  });
+                }}
+              />
+            </label>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2 className="ios-section-heading truncate">{farmerName}</h2>
@@ -454,6 +513,16 @@ export default function ProfilePage() {
               )}
             </button>
           )}
+          </div>
+          <ImageUploadStatus
+            busy={avatarUpload.state.busy}
+            progressText={avatarUpload.state.progressText}
+            progressPct={avatarUpload.state.progressPct}
+            optimizedSizeBytes={avatarUpload.state.optimizedSizeBytes}
+            optimizedFormat={avatarUpload.state.optimizedFormat}
+            errorText={avatarUpload.state.errorText}
+            onRetry={() => void avatarUpload.retryLast()}
+          />
         </div>
 
         {/* Sub-view Back Button */}
@@ -1348,19 +1417,34 @@ export default function ProfilePage() {
                       accept="image/*"
                       capture="environment"
                       className="hidden"
+                      disabled={refundUpload.state.busy}
                       onChange={async (e) => {
                         const file = e.target.files?.[0];
                         e.target.value = "";
                         if (!file) return;
-                        try {
-                          const compressed = await compressImageFile(file, 720, 0.78);
-                          setRefundPhoto(compressed);
-                          setRefundErr(null);
-                        } catch {}
+                        await refundUpload.runUpload({
+                          file,
+                          folderPath: `refund-proofs/${supabaseUser?.id || "buyer"}`,
+                          category: "delivery_proof",
+                          oldImageUrl: refundPhoto || null,
+                          onSuccess: (res) => {
+                            setRefundPhoto(res.publicUrl);
+                            setRefundErr(null);
+                          },
+                        });
                       }}
                     />
                   </label>
                 </div>
+                <ImageUploadStatus
+                  busy={refundUpload.state.busy}
+                  progressText={refundUpload.state.progressText}
+                  progressPct={refundUpload.state.progressPct}
+                  optimizedSizeBytes={refundUpload.state.optimizedSizeBytes}
+                  optimizedFormat={refundUpload.state.optimizedFormat}
+                  errorText={refundUpload.state.errorText}
+                  onRetry={() => void refundUpload.retryLast()}
+                />
                 {refundPhoto && (
                   <div className="mt-2 flex items-center gap-2">
                     <img src={refundPhoto} alt="Proof" className="h-16 w-20 rounded-lg object-cover border" />
@@ -1380,7 +1464,7 @@ export default function ProfilePage() {
 
             <button
               type="submit"
-              disabled={refundBusy || !refundPhoto}
+              disabled={refundBusy || refundUpload.state.busy || !refundPhoto}
               className="ios-btn-primary mt-4 w-full bg-[#1B5E20] px-4 text-white shadow disabled:opacity-50"
             >
               {refundBusy ? "Submitting..." : "Submit Photo-Proof Refund Request"}

@@ -72,6 +72,7 @@ export async function uploadAndSaveEntityPhotos(supabase, entityKey, rawPhotos) 
       const filePath = `${safeKey}/${Date.now()}-${i}.${ext}`;
       const { error } = await supabase.storage.from(PHOTO_BUCKET).upload(filePath, buf, {
         contentType: mime,
+        cacheControl: "31536000",
         upsert: true,
       });
       if (!error) {
@@ -134,6 +135,7 @@ export async function uploadSellerKycDocuments(supabase, shopId, rawDocs = {}, e
       const filePath = `shop-kyc/${safeShop}/${key}-${Date.now()}.${ext}`;
       const { error } = await supabase.storage.from(PHOTO_BUCKET).upload(filePath, buf, {
         contentType: mime,
+        cacheControl: "31536000",
         upsert: true,
       });
       if (!error) {

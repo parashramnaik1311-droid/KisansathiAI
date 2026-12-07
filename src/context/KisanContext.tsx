@@ -11,7 +11,7 @@ import React, {
 import type { User, Session } from "@supabase/supabase-js";
 import { getTranslation } from "@/data/translations";
 import { WeatherData } from "@/lib/weatherUtils";
-import { getSupabaseBrowserClient } from "@/lib/supabase";
+import { getSupabaseBrowserClient, getSupabaseEnv } from "@/lib/supabase";
 import {
   CURRENT_KISAN_APP_VERSION,
   type ClientAppEvaluation,
@@ -172,7 +172,9 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
   const [authLoading, setAuthLoading] = useState<boolean>(true);
   const [supabaseUser, setSupabaseUser] = useState<User | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
-  const [supabaseConfigured, setSupabaseConfigured] = useState<boolean>(false);
+  const [supabaseConfigured, setSupabaseConfigured] = useState<boolean>(
+    () => getSupabaseEnv().isPublicConfigured
+  );
   const [isSeller, setIsSeller] = useState<boolean>(false);
   const [appModeState, setAppModeState] = useState<"buyer" | "seller">("buyer");
   const [notificationPermission, setNotificationPermission] = useState<

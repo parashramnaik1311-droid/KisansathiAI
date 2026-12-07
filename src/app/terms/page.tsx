@@ -3,7 +3,9 @@
 import React from "react";
 import Link from "next/link";
 import { FileText, AlertTriangle, Scale, CheckCircle2 } from "lucide-react";
-import PageHeader from "@/components/PageHeader";
+import PublicSiteHeader from "@/components/PublicSiteHeader";
+import PublicSiteFooter from "@/components/PublicSiteFooter";
+import { BUSINESS_INFO } from "@/data/websiteCatalog";
 import { useKisan } from "@/context/KisanContext";
 
 export default function TermsPage() {
@@ -11,13 +13,9 @@ export default function TermsPage() {
   const isMr = language === "mr";
 
   return (
-    <div className="bg-transparent pb-24 text-[#142815] dark:text-[#F1F5F2] lg:pb-8">
-      <PageHeader
-        title={t.termsTitle}
-        subtitle={isMr ? "MeKisan OS वापर अटी व जबाबदारी" : "MeKisan OS Terms of Service & Disclaimers"}
-      />
-
-      <div className="ios-body space-y-4 px-4 pt-4 text-[#142815] dark:text-gray-200 lg:px-0">
+    <div className="min-h-screen bg-[#F7FAF5] text-[#142815] dark:bg-[#060D09] dark:text-[#F1F5F2]">
+      <PublicSiteHeader />
+      <div className="mx-auto max-w-4xl space-y-4 px-4 py-8 text-[#142815] dark:text-gray-200 sm:px-6">
         <div className="rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] p-4 dark:border-[#26382E] dark:bg-[#16221B]">
           <h2 className="ios-section-heading flex items-center gap-1.5 text-[#1B5E20] dark:text-[#8BC34A]">
             <FileText className="h-4 w-4" />
@@ -73,10 +71,10 @@ export default function TermsPage() {
           </h2>
           <p className="mt-1.5">
             {isMr
-              ? "हे धोरण भारतीय कायद्यांच्या अधीन आहे. सर्व सेवा सद्भावनेने आणि शेतकरी हितासाठी उपलब्ध केल्या आहेत."
-              : "These terms are governed by the laws of India. Continued use of MeKisan OS constitutes acceptance of these terms and our Privacy Policy."}
+              ? `हे धोरण भारतीय कायद्यांच्या अधीन आहे (अधिकारक्षेत्र: कोल्हापूर, महाराष्ट्र). सर्व व्यवहार INR (₹) मध्ये Razorpay द्वारे सुरक्षितपणे प्रक्रिया केले जातात. तक्रारीसाठी ${BUSINESS_INFO.supportEmail} वर संपर्क साधा.`
+              : `These terms are governed by the laws of India under Kolhapur, Maharashtra jurisdiction. All payments are processed securely in INR via Razorpay. For order or compliance support contact ${BUSINESS_INFO.supportEmail}.`}
           </p>
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
             <Link
               href="/privacy-policy"
               className="ios-btn-primary bg-[#1B5E20] px-4 text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
@@ -84,14 +82,27 @@ export default function TermsPage() {
               {t.privacyPolicyTitle}
             </Link>
             <Link
-              href="/profile"
+              href="/refund-policy"
               className="ios-btn-primary border border-gray-300 px-4 dark:border-[#26382E]"
             >
-              {t.profileTitle}
+              Refund Policy
+            </Link>
+            <Link
+              href="/shipping-policy"
+              className="ios-btn-primary border border-gray-300 px-4 dark:border-[#26382E]"
+            >
+              Shipping Policy
+            </Link>
+            <Link
+              href="/contact"
+              className="ios-btn-primary border border-gray-300 px-4 dark:border-[#26382E]"
+            >
+              Contact Us
             </Link>
           </div>
         </div>
       </div>
+      <PublicSiteFooter />
     </div>
   );
 }

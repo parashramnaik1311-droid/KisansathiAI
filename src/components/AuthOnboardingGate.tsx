@@ -14,15 +14,28 @@ import {
   Sparkles,
   LogOut,
   AlertTriangle,
+  X,
 } from "lucide-react";
 import { useKisan } from "@/context/KisanContext";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { getDeviceFingerprintId } from "@/lib/deviceFingerprint";
 import KisanLogo from "./KisanLogo";
 import PolicyTermsModal from "./PolicyTermsModal";
+import PublicWebsiteLanding from "./PublicWebsiteLanding";
 import SupabaseAuthBox from "./SupabaseAuthBox";
 
-const PUBLIC_PATHS = ["/auth/callback", "/privacy-policy", "/terms"];
+const PUBLIC_PATHS = [
+  "/auth/callback",
+  "/login",
+  "/website",
+  "/about",
+  "/pricing",
+  "/contact",
+  "/privacy-policy",
+  "/terms",
+  "/refund-policy",
+  "/shipping-policy",
+];
 
 export default function AuthOnboardingGate({
   children,
@@ -48,6 +61,7 @@ export default function AuthOnboardingGate({
 
   const [loginBusy, setLoginBusy] = useState(false);
   const [loginErr, setLoginErr] = useState<string | null>(null);
+  const [showPublicLoginModal, setShowPublicLoginModal] = useState(false);
 
   const [nameInput, setNameInput] = useState("");
   const [phoneInput, setPhoneInput] = useState("");
@@ -115,7 +129,7 @@ export default function AuthOnboardingGate({
     return <>{children}</>;
   }
 
-  if (authLoading) {
+  if (authLoading && pathname !== "/") {
     return (
       <div className="flex min-h-[75vh] items-center justify-center p-6">
         <div className="text-center">
@@ -129,7 +143,7 @@ export default function AuthOnboardingGate({
     );
   }
 
-  // Step 1: Mandatory Google Login Screen
+  // Step 1: Public Showcase Website on "/" or Login Screen for gated routes
   if (supabaseConfigured && !supabaseUser) {
     const startGoogleLogin = async () => {
       const sb = getSupabaseBrowserClient();
@@ -149,9 +163,8 @@ export default function AuthOnboardingGate({
       }
     };
 
-    return (
-      <div className="flex min-h-[82vh] items-center justify-center px-4 py-8">
-        <div className="w-full max-w-md overflow-hidden rounded-[28px] border border-[#DCE8D8] bg-white shadow-xl dark:border-[#26382E] dark:bg-[#15241C]">
+    const loginCard = (
+      <div className="w-full max-w-md overflow-hidden rounded-[28px] border border-[#DCE8D8] bg-white shadow-xl dark:border-[#26382E] dark:bg-[#15241C]">
           <div className="bg-gradient-to-br from-[#14532D] via-[#226E2F] to-[#4F9A36] px-6 py-7 text-center text-white dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638]">
             <KisanLogo
               className="mx-auto h-24 w-24"
@@ -247,8 +260,62 @@ export default function AuthOnboardingGate({
                 {t.termsTitle}
               </Link>
             </p>
+            <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 border-t border-[#EDF4EB] pt-3 text-[11px] font-bold text-gray-500 dark:border-[#26382E] dark:text-gray-400">
+              <Link href="/" className="hover:text-[#1B5E20] dark:hover:text-[#8BC34A]">
+                Website
+              </Link>
+              <Link href="/pricing" className="hover:text-[#1B5E20] dark:hover:text-[#8BC34A]">
+                Pricing
+              </Link>
+              <Link href="/about" className="hover:text-[#1B5E20] dark:hover:text-[#8BC34A]">
+                About Us
+              </Link>
+              <Link href="/refund-policy" className="hover:text-[#1B5E20] dark:hover:text-[#8BC34A]">
+                Refunds
+              </Link>
+              <Link href="/shipping-policy" className="hover:text-[#1B5E20] dark:hover:text-[#8BC34A]">
+                Shipping
+              </Link>
+              <Link href="/contact" className="hover:text-[#1B5E20] dark:hover:text-[#8BC34A]">
+                Contact
+              </Link>
+            </div>
           </div>
         </div>
+    );
+
+    if (pathname === "/") {
+      return (
+        <>
+          <PublicWebsiteLanding onOpenLogin={() => setShowPublicLoginModal(true)} />
+          {showPublicLoginModal && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+              onClick={() => setShowPublicLoginModal(false)}
+            >
+              <div
+                className="relative max-h-[92vh] w-full max-w-md overflow-y-auto rounded-[28px]"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  onClick={() => setShowPublicLoginModal(false)}
+                  aria-label="Close login modal"
+                  className="absolute right-3.5 top-3.5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-black/30 text-white hover:bg-black/50"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+                {loginCard}
+              </div>
+            </div>
+          )}
+        </>
+      );
+    }
+
+    return (
+      <div className="flex min-h-[82vh] items-center justify-center px-4 py-8">
+        {loginCard}
       </div>
     );
   }

@@ -3,9 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { ShieldCheck, Lock, Camera, MapPin, Database, Trash2 } from "lucide-react";
-import PublicSiteHeader from "@/components/PublicSiteHeader";
-import PublicSiteFooter from "@/components/PublicSiteFooter";
-import { BUSINESS_INFO } from "@/data/websiteCatalog";
+import PageHeader from "@/components/PageHeader";
 import { useKisan } from "@/context/KisanContext";
 
 export default function PrivacyPolicyPage() {
@@ -13,9 +11,13 @@ export default function PrivacyPolicyPage() {
   const isMr = language === "mr";
 
   return (
-    <div className="min-h-screen bg-[#F7FAF5] text-[#142815] dark:bg-[#060D09] dark:text-[#F1F5F2]">
-      <PublicSiteHeader />
-      <div className="mx-auto max-w-4xl space-y-4 px-4 py-8 text-[#142815] dark:text-gray-200 sm:px-6">
+    <div className="bg-transparent pb-24 text-[#142815] dark:text-[#F1F5F2] lg:pb-8">
+      <PageHeader
+        title={t.privacyPolicyTitle}
+        subtitle={t.dataSafetyTitle}
+      />
+
+      <div className="ios-body space-y-4 px-4 pt-4 text-[#142815] dark:text-gray-200 lg:px-0">
         <div className="rounded-2xl border border-[#A5D6A7] bg-[#E8F5E9] p-4 dark:border-[#2E7D32] dark:bg-[#16221B]">
           <div className="ios-card-title flex items-center gap-2 text-[#1B5E20] dark:text-[#8BC34A]">
             <ShieldCheck className="h-5 w-5" />
@@ -74,10 +76,9 @@ export default function PrivacyPolicyPage() {
             {isMr ? "४. डेटा सुरक्षा व तृतीय-पक्ष सेवा" : "4. Data Security & Third-Party Processors"}
           </h2>
           <ul className="list-disc space-y-1 pl-4">
-            <li>Supabase (Authentication, Storage &amp; PostgreSQL Database over TLS)</li>
-            <li>Razorpay Payment Gateway (PCI-DSS compliant UPI, Card, NetBanking &amp; Wallet processing — Me-Kisan OS never stores card numbers or UPI PINs)</li>
-            <li>Google Gemini API (Leaf Pathology, Produce Grading, Weather &amp; Agronomist Chat)</li>
-            <li>Open-Meteo API &amp; OpenStreetMap Overpass/Nominatim (Weather &amp; Public Map Lookup)</li>
+            <li>Supabase (Authentication & PostgreSQL Database over TLS)</li>
+            <li>Google Gemini API (Leaf Pathology, Produce Grading, Weather & Agronomist Chat)</li>
+            <li>Open-Meteo API & OpenStreetMap Overpass/Nominatim (Weather & Public Map Lookup)</li>
             <li>Agmarknet / data.gov.in (Official Government Mandi Prices)</li>
           </ul>
         </section>
@@ -85,36 +86,21 @@ export default function PrivacyPolicyPage() {
         <section className="space-y-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 dark:border-rose-900/50 dark:bg-rose-950/30">
           <h2 className="ios-section-heading flex items-center gap-1.5 text-rose-700 dark:text-rose-300">
             <Trash2 className="h-4 w-4" />
-            {isMr ? "५. खाते आणि डेटा हटवण्याचा हक्क (Data Deletion)" : "5. Account & Data Deletion (Play Store & Privacy Policy)"}
+            {isMr ? "५. खाते आणि डेटा हटवण्याचा हक्क (Data Deletion)" : "5. Account & Data Deletion (Play Store Policy)"}
           </h2>
           <p>
             {isMr
-              ? "तुम्ही कधीही प्रोफाइल पेजवरील 'खाते आणि स्थानिक डेटा हटवा' बटणावर क्लिक करून किंवा support@mekisan.in वर ईमेल करून तुमचे खाते, ऑर्डर्स, बुकिंग आणि स्थानिक डेटा कायमचा हटवू शकता."
-              : `You may permanently delete your account, server records (orders, bookings, certificates, shop listings), and local device cache at any time from your Profile page or by emailing ${BUSINESS_INFO.supportEmail}.`}
+              ? "तुम्ही कधीही प्रोफाइल पेजवरील 'खाते आणि स्थानिक डेटा हटवा' बटणावर क्लिक करून तुमचे खाते, ऑर्डर्स, बुकिंग आणि स्थानिक डेटा कायमचा हटवू शकता."
+              : "You may permanently delete your account, server records (orders, bookings, certificates, shop listings), and local device cache at any time from your Profile page using 'Delete Account & Local Data'."}
           </p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Link
-              href="/profile"
-              className="ios-btn-primary bg-[#1B5E20] px-5 text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
-            >
-              {t.profileTitle} →
-            </Link>
-            <Link
-              href="/terms"
-              className="ios-btn-primary border border-gray-300 px-4 dark:border-[#26382E]"
-            >
-              {t.termsTitle}
-            </Link>
-            <Link
-              href="/refund-policy"
-              className="ios-btn-primary border border-gray-300 px-4 dark:border-[#26382E]"
-            >
-              Refund Policy
-            </Link>
-          </div>
+          <Link
+            href="/profile"
+            className="ios-btn-primary mt-2 bg-[#1B5E20] px-5 text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+          >
+            {t.profileTitle} →
+          </Link>
         </section>
       </div>
-      <PublicSiteFooter />
     </div>
   );
 }

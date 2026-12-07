@@ -29,30 +29,7 @@ import KisanLogo from "./KisanLogo";
 import LaunchSplash from "./LaunchSplash";
 import NotificationModal from "./NotificationModal";
 
-const PUBLIC_PATHS = [
-  "/auth/callback",
-  "/login",
-  "/website",
-  "/about",
-  "/pricing",
-  "/contact",
-  "/privacy-policy",
-  "/terms",
-  "/refund-policy",
-  "/shipping-policy",
-];
-
-const PUBLIC_WEBSITE_ROUTES = [
-  "/login",
-  "/website",
-  "/about",
-  "/pricing",
-  "/contact",
-  "/privacy-policy",
-  "/terms",
-  "/refund-policy",
-  "/shipping-policy",
-];
+const PUBLIC_PATHS = ["/auth/callback", "/privacy-policy", "/terms"];
 
 export default function MobileShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -111,9 +88,6 @@ export default function MobileShell({ children }: { children: React.ReactNode })
   }, [toastAlert, dismissToastAlert]);
 
   const isPublicPath = PUBLIC_PATHS.some((p) => pathname.startsWith(p));
-  const isFullBleedPublicSite =
-    PUBLIC_WEBSITE_ROUTES.some((p) => pathname.startsWith(p)) ||
-    (pathname === "/" && supabaseConfigured && !supabaseUser);
   const isUnlocked =
     isPublicPath ||
     !supabaseConfigured ||
@@ -158,14 +132,13 @@ export default function MobileShell({ children }: { children: React.ReactNode })
       <LaunchSplash />
 
       {/* Global Sticky Top Brand Bar (Clean layout — Bell always inside viewport) */}
-      {!isFullBleedPublicSite && (
-        <div
-          className={`sticky top-0 z-40 w-full border-b border-white/15 text-white shadow-md dark:border-[#26382E] ${
-            isSellerMode
-              ? "bg-gradient-to-r from-[#0C3B2E] via-[#14532D] to-[#2E7D32] dark:from-[#081F17] dark:via-[#0E3122] dark:to-[#174A31]"
-              : "bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638]"
-          }`}
-        >
+      <div
+        className={`sticky top-0 z-40 w-full border-b border-white/15 text-white shadow-md dark:border-[#26382E] ${
+          isSellerMode
+            ? "bg-gradient-to-r from-[#0C3B2E] via-[#14532D] to-[#2E7D32] dark:from-[#081F17] dark:via-[#0E3122] dark:to-[#174A31]"
+            : "bg-gradient-to-r from-[#14532D] via-[#226E2F] to-[#4F9A36] dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638]"
+        }`}
+      >
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6">
           <Link href="/" className="flex min-w-0 items-center gap-2">
             <KisanLogo
@@ -223,8 +196,7 @@ export default function MobileShell({ children }: { children: React.ReactNode })
             />
           </div>
         </div>
-        </div>
-      )}
+      </div>
 
       {/* Live Zomato-Style In-App Push Alert Banner */}
       {!isPublicPath && toastAlert && (isUnlocked || toastAlert.isAdminPush) && (
@@ -301,13 +273,9 @@ export default function MobileShell({ children }: { children: React.ReactNode })
 
       {/* Main Fluid Responsive Container */}
       <main
-        className={
-          isFullBleedPublicSite
-            ? "w-full flex-1"
-            : `mx-auto w-full max-w-6xl flex-1 lg:px-6 ${
-                isUnlocked ? "pb-24 lg:pb-10" : "pb-8"
-              }`
-        }
+        className={`mx-auto w-full max-w-6xl flex-1 lg:px-6 ${
+          isUnlocked ? "pb-24 lg:pb-10" : "pb-8"
+        }`}
       >
         <div className="min-h-full bg-transparent">
           <AuthOnboardingGate>{children}</AuthOnboardingGate>
@@ -457,8 +425,8 @@ export default function MobileShell({ children }: { children: React.ReactNode })
         )}
 
       {/* Mobile & Small Tablet Bottom Navigation */}
-      {!isFullBleedPublicSite && isUnlocked && <BottomNav />}
-      {!isFullBleedPublicSite && isUnlocked && (
+      {isUnlocked && <BottomNav />}
+      {isUnlocked && (
         <NotificationModal open={notifModalOpen} onClose={() => setNotifModalOpen(false)} />
       )}
     </div>

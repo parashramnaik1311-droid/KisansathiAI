@@ -18,6 +18,7 @@ import {
   PRODUCT_CATEGORY_META,
 } from "@/lib/productCategories";
 import { checkAccountSuspension } from "@/lib/suspensionCheck";
+import { claimReferralCodeForRole } from "@/lib/referral";
 import {
   getAuthUserFromRequest,
   getSupabaseAdminClient,
@@ -589,6 +590,26 @@ export async function POST(request) {
       });
     }
 
+    let referralClaimResult = null;
+    let referralWarning = null;
+    const optionalReferralCode = String(body?.referral_code || "").trim();
+    if (optionalReferralCode && user) {
+      const refRes = await claimReferralCodeForRole(supabase, {
+        user,
+        role: "seller",
+        rawCode: optionalReferralCode,
+        shopId: data.id,
+        deviceId: device_fingerprint_id,
+        phone,
+        email: user.email || null,
+      });
+      if (refRes.ok) {
+        referralClaimResult = refRes.claim;
+      } else {
+        referralWarning = refRes.error || "Referral code could not be applied.";
+      }
+    }
+
     const savedProducts = [];
     for (const item of rawProducts) {
       const price = Number(item?.price);
@@ -774,6 +795,8 @@ export async function POST(request) {
         ok: true,
         source: "Supabase Agro Directory",
         updated_at: data.created_at,
+        referralClaim: referralClaimResult,
+        referralWarning,
         shop: {
           ...data,
           ...kycDocUrls,

@@ -44,6 +44,7 @@ import SellerWalletPanel from "@/components/SellerWalletPanel";
 import ImageUploadStatus from "@/components/ImageUploadStatus";
 import { useOptimizedImageUpload } from "@/lib/useOptimizedImageUpload";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
+import { getDeviceFingerprintId } from "@/lib/deviceFingerprint";
 
 const FARMER_PHOTO =
   "https://images.unsplash.com/photo-1673538064334-72dcb3cbf181?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=NHwxMjA3fDA&ixlib=rb-4.1.0&q=80&w=800";
@@ -96,10 +97,44 @@ interface BuyerRefundRequestItem {
 interface BuyerWalletTx {
   id: string;
   order_id: string | null;
-  tx_type: "refund_credit" | "order_debit";
+  tx_type: "refund_credit" | "order_debit" | "referral_credit";
   amount: number;
   note: string | null;
   created_at: string;
+}
+
+interface ReferralRoleData {
+  ownCode: string;
+  claim: {
+    id: string;
+    referral_code: string;
+    status: "pending" | "applied" | "rewarded" | "cancelled";
+    reward_amount: number;
+    configured_value: number;
+    order_id: string | null;
+    note: string | null;
+    claimed_at: string;
+    rewarded_at: string | null;
+  } | null;
+  referredCount: number;
+  totalBonusEarned?: number;
+}
+
+interface ReferralApiPayload {
+  settings?: {
+    referral_enabled: boolean;
+    buyer_referral_enabled: boolean;
+    buyer_referral_discount_pct: number;
+    buyer_referral_max_discount: number;
+    buyer_referral_min_order: number;
+    seller_referral_enabled: boolean;
+    seller_referral_bonus_pct: number;
+    seller_referral_max_bonus: number;
+    partner_referral_enabled: boolean;
+    partner_referral_bonus_amount: number;
+  };
+  buyer?: ReferralRoleData | null;
+  seller?: ReferralRoleData | null;
 }
 
 export default function ProfilePage() {
@@ -125,6 +160,10 @@ export default function ProfilePage() {
   } = useKisan();
 
   const [activePanel, setActivePanel] = useState<ActivePanel>(null);
+  const [referralData, setReferralData] = useState<ReferralApiPayload | null>(null);
+  const [referralCodeInput, setReferralCodeInput] = useState("");
+  const [referralApplyBusy, setReferralApplyBusy] = useState(false);
+  const [referralApplyMsg, setReferralApplyMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [nameDraft, setNameDraft] = useState(customFarmerName || farmerName);
   const [savedNotice, setSavedNotice] = useState(false);
   const [locOpen, setLocOpen] = useState(false);
@@ -354,6 +393,16 @@ export default function ProfilePage() {
         })
         .catch(() => {});
     }
+
+    fetch("/api/referrals?role=all", {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) setReferralData(d as ReferralApiPayload);
+      })
+      .catch(() => {});
   }, [accessToken, isSeller, activePanel]);
 
   useEffect(() => {
@@ -375,11 +424,89 @@ export default function ProfilePage() {
     }
   };
 
-  const referralCode = (() => {
-    const baseId = supabaseUser?.id || farmerPhone || farmerName || "MEKI";
-    const clean = String(baseId).replace(/[^a-zA-Z0-9]/g, "").slice(0, 6).toUpperCase();
-    return `${isSellerView ? "MKSELL" : "MKBUY"}-${clean || "2026"}`;
-  })();
+  const activeRoleKey: "seller" | "buyer" = isSellerView ? "seller" : "buyer";
+  const activeRoleReferral = isSellerView ? referralData?.seller : referralData?.buyer;
+  const referralSettings = referralData?.settings;
+
+  const referralCode =
+    activeRoleReferral?.ownCode ||
+    (() => {
+      const baseId = supabaseUser?.id || farmerPhone || farmerName || "MEKI";
+      const clean = String(baseId).replace(/[^a-zA-Z0-9]/g, "").slice(0, 6).toUpperCase();
+      return `${isSellerView ? "MKSELL" : "MKBUY"}-${clean || "2026"}`;
+    })();
+
+  const handleApplyReferralCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!accessToken) {
+      setReferralApplyMsg({
+        type: "err",
+        text: language === "mr" ? "कृपया आधी लॉगिन करा." : "Please sign in first.",
+      });
+      return;
+    }
+    const clean = referralCodeInput.trim().toUpperCase();
+    if (!clean || clean.length < 4) {
+      setReferralApplyMsg({
+        type: "err",
+        text: language === "mr" ? "कृपया वैध रेफरल कोड टाका." : "Please enter a valid referral code.",
+      });
+      return;
+    }
+    setReferralApplyBusy(true);
+    setReferralApplyMsg(null);
+    try {
+      const deviceId = getDeviceFingerprintId();
+      const res = await fetch("/api/referrals", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+          "x-device-id": deviceId,
+        },
+        body: JSON.stringify({
+          role: activeRoleKey,
+          referral_code: clean,
+          phone: farmerPhone || undefined,
+          device_fingerprint_id: deviceId,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setReferralApplyMsg({
+          type: "err",
+          text: json?.error || "Failed to apply referral code.",
+        });
+        return;
+      }
+      setReferralCodeInput("");
+      setReferralApplyMsg({
+        type: "ok",
+        text:
+          activeRoleKey === "seller"
+            ? language === "mr"
+              ? `कोड ${clean} लागू झाला ✓ — पुढील पूर्ण ऑर्डरवर ${json?.settings?.seller_referral_bonus_pct ?? 10}% बोनस मिळेल!`
+              : `Code ${clean} applied ✓ — Earn ${json?.settings?.seller_referral_bonus_pct ?? 10}% bonus on your next completed order!`
+            : language === "mr"
+            ? `कोड ${clean} लागू झाला ✓ — पुढील ऑर्डरवर ${json?.settings?.buyer_referral_discount_pct ?? 10}% सूट मिळेल!`
+            : `Code ${clean} applied ✓ — Get ${json?.settings?.buyer_referral_discount_pct ?? 10}% OFF on your next order!`,
+      });
+      const refRes = await fetch("/api/referrals?role=all", {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        cache: "no-store",
+      });
+      if (refRes.ok) {
+        setReferralData((await refRes.json()) as ReferralApiPayload);
+      }
+    } catch {
+      setReferralApplyMsg({
+        type: "err",
+        text: "Network error while applying referral code.",
+      });
+    } finally {
+      setReferralApplyBusy(false);
+    }
+  };
 
   const copyReferralCode = async () => {
     try {
@@ -1156,17 +1283,55 @@ export default function ProfilePage() {
         {/* PANEL 4: REFER & EARN */}
         {activePanel === "refer" && (
           <div className="space-y-4 rounded-[24px] border border-[#A5D6A7] bg-white p-5 shadow-card dark:border-[#26382E] dark:bg-[#16241C]">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#FDD835] text-[#142815]">
-                <Gift className="h-5 w-5" />
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#FDD835] text-[#142815]">
+                  <Gift className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="ios-card-title">{t.referAndEarnTitle}</h3>
+                  <p className="text-xs leading-[1.4] text-gray-500">
+                    {t.referAndEarnSubtitle}
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="ios-card-title">{t.referAndEarnTitle}</h3>
-                <p className="text-xs leading-[1.4] text-gray-500">
-                  {t.referAndEarnSubtitle}
-                </p>
-              </div>
+              {typeof activeRoleReferral?.referredCount === "number" && (
+                <span className="rounded-full bg-[#E8F5E9] px-2.5 py-1 text-[11px] font-extrabold text-[#1B5E20] dark:bg-[#0B120E] dark:text-[#8BC34A]">
+                  {activeRoleReferral.referredCount} Referred
+                </span>
+              )}
             </div>
+
+            {/* Live Admin-Configured Offer Banner */}
+            {(() => {
+              const masterOn = referralSettings?.referral_enabled ?? true;
+              const roleOn = isSellerView
+                ? referralSettings?.seller_referral_enabled ?? true
+                : referralSettings?.buyer_referral_enabled ?? true;
+              const pctVal = isSellerView
+                ? referralSettings?.seller_referral_bonus_pct ?? 10
+                : referralSettings?.buyer_referral_discount_pct ?? 10;
+              if (!masterOn || !roleOn) {
+                return (
+                  <div className="rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-bold text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+                    {language === "mr"
+                      ? "सध्या रेफरल प्रोग्राम Admin कडून तात्पुरता बंद (Paused) आहे."
+                      : "Referral rewards are currently paused by Admin."}
+                  </div>
+                );
+              }
+              return (
+                <div className="rounded-2xl border border-emerald-200 bg-[#E8F5E9] px-3.5 py-2.5 text-xs font-extrabold text-[#14532D] dark:border-[#2E7D32] dark:bg-[#0B120E] dark:text-[#A5D6A7]">
+                  {isSellerView
+                    ? language === "mr"
+                      ? `🎁 सेलर ऑफर: रेफरल कोड जोडा आणि पुढील पूर्ण ऑर्डरवर ${pctVal}% एक्स्ट्रा बोनस थेट वॉलेटमध्ये मिळवा!`
+                      : `🎁 Seller Offer: Enter a referral code & earn ${pctVal}% Extra Bonus on your next completed order!`
+                    : language === "mr"
+                    ? `🎁 शेतकरी ऑफर: रेफरल कोड जोडा आणि तुमच्या पुढील ऑर्डरवर ${pctVal}% सवलत (OFF) मिळवा!`
+                    : `🎁 Buyer Offer: Enter a referral code & get ${pctVal}% OFF on your next order!`}
+                </div>
+              );
+            })()}
 
             <div className="rounded-2xl border-2 border-dashed border-[#A5D6A7] bg-[#F8FCF6] p-4 text-center dark:border-[#2E7D32] dark:bg-[#0B120E]">
               <p className="text-xs font-bold text-gray-600 dark:text-gray-300">
@@ -1199,6 +1364,94 @@ export default function ProfilePage() {
                 <Share2 className="h-4 w-4" />
                 <span>{t.shareReferralBtn}</span>
               </button>
+            </div>
+
+            {/* Enter / Add Referral Code Section */}
+            <div className="space-y-2.5 border-t border-[#DCE8D8] pt-4 dark:border-[#26382E]">
+              <p className="text-xs font-extrabold text-[#142815] dark:text-[#F1F5F2]">
+                {language === "mr"
+                  ? "मित्र किंवा पार्टनरचा रेफरल कोड जोडा (Add Referral Code)"
+                  : language === "hi"
+                  ? "रेफरल कोड दर्ज करें (Add Referral Code)"
+                  : "Have a Referral Code? (Add & Claim Reward)"}
+              </p>
+
+              {activeRoleReferral?.claim ? (
+                <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-3.5 text-xs dark:border-emerald-800 dark:bg-emerald-950/40 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-black text-[#14532D] dark:text-[#8BC34A]">
+                      {activeRoleReferral.claim.referral_code}
+                    </span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase ${
+                        activeRoleReferral.claim.status === "rewarded"
+                          ? "bg-emerald-600 text-white"
+                          : activeRoleReferral.claim.status === "cancelled"
+                          ? "bg-rose-600 text-white"
+                          : "bg-amber-400 text-[#142815]"
+                      }`}
+                    >
+                      {activeRoleReferral.claim.status === "rewarded"
+                        ? isSellerView
+                          ? `Bonus Earned: ₹${activeRoleReferral.claim.reward_amount}`
+                          : `Saved ₹${activeRoleReferral.claim.reward_amount}`
+                        : activeRoleReferral.claim.status === "cancelled"
+                        ? "Cancelled"
+                        : isSellerView
+                        ? `Ready (${referralSettings?.seller_referral_bonus_pct ?? 10}% Bonus)`
+                        : `Ready (${referralSettings?.buyer_referral_discount_pct ?? 10}% OFF Next Order)`}
+                    </span>
+                  </div>
+                  {activeRoleReferral.claim.note && (
+                    <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">
+                      {activeRoleReferral.claim.note}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <form onSubmit={handleApplyReferralCode} className="flex gap-2">
+                  <input
+                    type="text"
+                    value={referralCodeInput}
+                    onChange={(e) =>
+                      setReferralCodeInput(e.target.value.toUpperCase().replace(/\s+/g, ""))
+                    }
+                    placeholder="MKBUY-XXXXXX / MKSELL-..."
+                    className="min-w-0 flex-1 rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2.5 font-mono text-xs font-extrabold uppercase focus:border-[#2E7D32] focus:outline-none dark:border-[#26382E] dark:bg-[#0B120E]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={
+                      referralApplyBusy ||
+                      !(referralSettings?.referral_enabled ?? true) ||
+                      !(isSellerView
+                        ? referralSettings?.seller_referral_enabled ?? true
+                        : referralSettings?.buyer_referral_enabled ?? true)
+                    }
+                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl bg-[#1B5E20] px-4 text-xs font-extrabold text-white transition hover:bg-[#14532D] disabled:opacity-50 dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                  >
+                    {referralApplyBusy ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : language === "mr" ? (
+                      "लागू करा"
+                    ) : (
+                      "Apply"
+                    )}
+                  </button>
+                </form>
+              )}
+
+              {referralApplyMsg && (
+                <p
+                  className={`rounded-xl px-3 py-2 text-xs font-bold ${
+                    referralApplyMsg.type === "ok"
+                      ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                      : "bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
+                  }`}
+                >
+                  {referralApplyMsg.text}
+                </p>
+              )}
             </div>
           </div>
         )}

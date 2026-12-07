@@ -16,6 +16,12 @@ import {
   validateBuyerSellerSeparation,
   validateSellerBuyerRadiusAndProximity,
 } from "@/lib/antiFraud";
+import {
+  creditOptionalReferrerReward,
+  getPendingBuyerReferralDiscount,
+  loadReferralSettings,
+  reconcileAndComputeSellerReferralBonuses,
+} from "@/lib/referral";
 import { checkAccountSuspension } from "@/lib/suspensionCheck";
 import {
   getAuthUserFromRequest,
@@ -230,11 +236,15 @@ async function attachDeliveryPartners(supabase, rows) {
       seller_payout: sellerPayout,
       company_fee: typeof r.company_fee === "number" ? r.company_fee : companyFee,
       partner_earning: typeof r.partner_earning === "number" ? r.partner_earning : partnerEarning,
+      referral_discount_amount: Number(r.referral_discount_amount ?? dbBilling?.referral_discount_amount ?? 0),
+      referral_discount_pct: Number(r.referral_discount_pct ?? 0),
+      referral_code_used: r.referral_code_used || null,
       billing_breakdown: dbBilling || {
         order_id: r.id,
         item_total: inferredItemTotal,
         platform_fee: inferredPlatformFee,
         delivery_fee: fee,
+        referral_discount_amount: Number(r.referral_discount_amount ?? 0),
         commission_percentage: commissionPct,
         commission_amount: commissionAmt,
         seller_net_payout: sellerPayout,
@@ -502,11 +512,18 @@ export async function POST(request) {
     const isDelivery = delivery_mode === "delivery";
     const billingMode = delivery_mode === "delivery" ? "delivery" : "pickup";
     const platformConfig = await loadPlatformConfig(supabase);
+    const buyerReferral = await getPendingBuyerReferralDiscount(
+      supabase,
+      user?.id || null,
+      itemsSubtotal
+    );
+    const referralDiscountAmount = buyerReferral.eligible ? buyerReferral.discountAmount : 0;
     const billing = computeOrderBilling({
       itemTotal: itemsSubtotal,
       distanceKm: computedDistKm,
       deliveryMode: billingMode,
       config: platformConfig,
+      referralDiscountAmount,
     });
     const delivery_fee = billing.delivery_fee;
     const partnerEarning = billing.partner_earning;
@@ -599,6 +616,14 @@ export async function POST(request) {
       commission_percentage: billing.commission_percentage,
       commission_amount: billing.commission_amount,
       seller_payout: billing.seller_net_payout,
+      ...(buyerReferral.eligible && buyerReferral.claim
+        ? {
+            referral_claim_id: buyerReferral.claim.id,
+            referral_code_used: buyerReferral.claim.referral_code,
+            referral_discount_pct: buyerReferral.discountPct,
+            referral_discount_amount: billing.referral_discount_amount,
+          }
+        : {}),
       order_status: "placed",
       status_timestamps: { placed: nowIso },
       total_amount,
@@ -650,7 +675,30 @@ export async function POST(request) {
       .select("*, agro_shops(id, shop_name, phone, village, lat, lng)")
       .single();
 
-    // Fallback cleanly to base 005/008 columns if 009 columns aren't applied yet
+    // Fallback cleanly to base 005/008/009 columns if 026 or 009 columns aren't applied yet
+    if (error) {
+      if (
+        /referral_claim_id|referral_code_used|referral_discount_pct|referral_discount_amount/i.test(
+          error.message || ""
+        )
+      ) {
+        const {
+          referral_claim_id: _rc,
+          referral_code_used: _rcu,
+          referral_discount_pct: _rdp,
+          referral_discount_amount: _rda,
+          ...withoutReferralCols
+        } = insertPayload;
+        const retryWithoutRef = await supabase
+          .from("orders")
+          .insert(withoutReferralCols)
+          .select("*, agro_shops(id, shop_name, phone, village, lat, lng)")
+          .single();
+        data = retryWithoutRef.data;
+        error = retryWithoutRef.error;
+      }
+    }
+
     if (error) {
       const retry = await supabase
         .from("orders")
@@ -688,6 +736,30 @@ export async function POST(request) {
     }
 
     if (data?.id) {
+      if (buyerReferral.eligible && buyerReferral.claim && billing.referral_discount_amount > 0) {
+        try {
+          const refSettings = await loadReferralSettings(supabase);
+          const { data: rewardedClaim } = await supabase
+            .from("referral_claims")
+            .update({
+              status: "rewarded",
+              order_id: data.id,
+              configured_value: buyerReferral.discountPct,
+              reward_amount: billing.referral_discount_amount,
+              rewarded_at: nowIso,
+              updated_at: nowIso,
+              note: `${buyerReferral.discountPct}% OFF applied on order #${order_code}`,
+            })
+            .eq("id", buyerReferral.claim.id)
+            .eq("status", "pending")
+            .select("*")
+            .maybeSingle();
+          if (rewardedClaim) {
+            await creditOptionalReferrerReward(supabase, rewardedClaim, refSettings);
+          }
+        } catch {}
+      }
+
       if (paymentMethod === "wallet" && user) {
         await debitBuyerWalletForOrder(supabase, {
           userId: user.id,
@@ -698,21 +770,28 @@ export async function POST(request) {
       }
 
       try {
-        await supabase.from("order_billing_breakdown").upsert(
-          {
-            order_id: data.id,
-            item_total: billing.item_total,
-            platform_fee: billing.platform_fee,
-            delivery_fee: billing.delivery_fee,
-            commission_percentage: billing.commission_percentage,
-            commission_amount: billing.commission_amount,
-            seller_net_payout: billing.seller_net_payout,
-            partner_earning: billing.partner_earning,
-            company_delivery_share: billing.company_delivery_share,
-            grand_total: billing.grand_total,
-          },
-          { onConflict: "order_id" }
-        );
+        const breakdownPayload = {
+          order_id: data.id,
+          item_total: billing.item_total,
+          platform_fee: billing.platform_fee,
+          delivery_fee: billing.delivery_fee,
+          referral_discount_amount: billing.referral_discount_amount,
+          commission_percentage: billing.commission_percentage,
+          commission_amount: billing.commission_amount,
+          seller_net_payout: billing.seller_net_payout,
+          partner_earning: billing.partner_earning,
+          company_delivery_share: billing.company_delivery_share,
+          grand_total: billing.grand_total,
+        };
+        const bdRes = await supabase
+          .from("order_billing_breakdown")
+          .upsert(breakdownPayload, { onConflict: "order_id" });
+        if (bdRes.error && /referral_discount_amount/i.test(bdRes.error.message || "")) {
+          const { referral_discount_amount: _rda, ...legacyBreakdown } = breakdownPayload;
+          await supabase
+            .from("order_billing_breakdown")
+            .upsert(legacyBreakdown, { onConflict: "order_id" });
+        }
       } catch {}
 
       try {
@@ -1103,6 +1182,34 @@ export async function PATCH(request) {
             .eq("id", existing.shop_id);
         } catch {}
       }
+    }
+
+    if (canonicalStatus === "delivered" && ownerId) {
+      try {
+        await reconcileAndComputeSellerReferralBonuses(supabase, ownerId);
+      } catch {}
+    }
+
+    // If seller cancelled/rejected a buyer's discounted order, restore the buyer's pending referral discount
+    if (
+      isSellerActor &&
+      (canonicalStatus === "cancelled" || canonicalStatus === "rejected") &&
+      existing.referral_claim_id
+    ) {
+      try {
+        await supabase
+          .from("referral_claims")
+          .update({
+            status: "pending",
+            order_id: null,
+            reward_amount: 0,
+            rewarded_at: null,
+            updated_at: nowIso,
+            note: `Restored after order #${existing.order_code || existing.id.slice(0, 6)} was cancelled by seller`,
+          })
+          .eq("id", existing.referral_claim_id)
+          .eq("status", "rewarded");
+      } catch {}
     }
 
     let refundCredited = false;

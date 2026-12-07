@@ -35,6 +35,22 @@ interface SellerWithdrawalItem {
 interface SellerWalletSummary {
   availableBalance: number;
   onlineEarnings: number;
+  referralBonusTotal?: number;
+  referralBonuses?: Array<{
+    id: string;
+    code: string;
+    amount: number;
+    order_id: string | null;
+    rewarded_at: string | null;
+    kind: "referee" | "referrer";
+  }>;
+  referralClaim?: {
+    id: string;
+    referral_code: string;
+    status: string;
+    reward_amount: number;
+    note: string | null;
+  } | null;
   codOrderSales: number;
   totalWithdrawn: number;
   penaltyDeductions?: number;
@@ -212,6 +228,12 @@ export default function SellerWalletPanel() {
             <p className="font-extrabold">₹{summary?.codOrderSales ?? 0}</p>
           </div>
         </div>
+        {(summary?.referralBonusTotal ?? 0) > 0 && (
+          <div className="mt-2.5 flex items-center justify-between rounded-xl bg-emerald-950/40 px-3 py-1.5 text-xs font-bold text-[#FDD835]">
+            <span>🎁 Referral Bonus Credited</span>
+            <span>+ ₹{summary?.referralBonusTotal}</span>
+          </div>
+        )}
         {(summary?.penaltyDeductions ?? 0) > 0 && (
           <div className="mt-2.5 flex items-center justify-between rounded-xl bg-rose-950/60 px-3 py-1.5 text-xs font-bold text-rose-200">
             <span>Rejection Penalties Deducted ({summary?.sellerRejectionCount || summary?.penalties?.length || 0})</span>

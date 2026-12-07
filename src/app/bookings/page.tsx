@@ -34,6 +34,7 @@ import {
   Wallet,
   CreditCard,
   Landmark,
+  Gift,
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import CheckoutBillSummaryCard from "@/components/CheckoutBillSummaryCard";
@@ -176,6 +177,9 @@ interface OrderRow {
   item_total?: number | null;
   platform_fee?: number | null;
   delivery_fee?: number | null;
+  referral_discount_amount?: number | null;
+  referral_discount_pct?: number | null;
+  referral_code_used?: string | null;
   delivery_otp?: string | null;
   partner_lat?: number | null;
   partner_lng?: number | null;
@@ -319,6 +323,22 @@ export default function BookingsPage() {
   const [upiQrDataUrl, setUpiQrDataUrl] = useState<string>("");
   const [upiDeepLink, setUpiDeepLink] = useState<string>("");
   const [buyerWalletBalance, setBuyerWalletBalance] = useState<number>(0);
+  const [buyerReferral, setBuyerReferral] = useState<{
+    enabled: boolean;
+    discountPct: number;
+    maxDiscount: number;
+    minOrder: number;
+    pendingClaim: { id: string; referral_code: string } | null;
+  }>({
+    enabled: true,
+    discountPct: 10,
+    maxDiscount: 500,
+    minOrder: 0,
+    pendingClaim: null,
+  });
+  const [checkoutRefInput, setCheckoutRefInput] = useState("");
+  const [checkoutRefBusy, setCheckoutRefBusy] = useState(false);
+  const [checkoutRefMsg, setCheckoutRefMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [catalogModalShop, setCatalogModalShop] = useState<AgroShopRow | null>(null);
   const [cartShopId, setCartShopId] = useState<string | null>(null);
   const [shopSearchQuery, setShopSearchQuery] = useState("");
@@ -375,6 +395,7 @@ export default function BookingsPage() {
   const [shopTaluka, setShopTaluka] = useState("");
   const [shopLicense, setShopLicense] = useState("");
   const [shopGstNumber, setShopGstNumber] = useState("");
+  const [shopReferralCode, setShopReferralCode] = useState("");
   const [shopAllowSelfDelivery, setShopAllowSelfDelivery] = useState(false);
   const [acceptedMerchantTerms, setAcceptedMerchantTerms] = useState(false);
   const [showSellerPolicyModal, setShowSellerPolicyModal] = useState(false);
@@ -512,6 +533,31 @@ export default function BookingsPage() {
       .catch(() => {});
   }, []);
 
+  const refreshBuyerReferral = useCallback(() => {
+    const headers: Record<string, string> = accessToken
+      ? { Authorization: `Bearer ${accessToken}` }
+      : {};
+    fetch("/api/referrals?role=buyer", { headers, cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d) return;
+        const s = d.settings || {};
+        const enabled = Boolean(s.referral_enabled ?? true) && Boolean(s.buyer_referral_enabled ?? true);
+        const claim = d.buyer?.claim;
+        setBuyerReferral({
+          enabled,
+          discountPct: Number(s.buyer_referral_discount_pct ?? 10),
+          maxDiscount: Number(s.buyer_referral_max_discount ?? 500),
+          minOrder: Number(s.buyer_referral_min_order ?? 0),
+          pendingClaim:
+            claim && claim.status === "pending"
+              ? { id: String(claim.id), referral_code: String(claim.referral_code) }
+              : null,
+        });
+      })
+      .catch(() => {});
+  }, [accessToken]);
+
   const refreshBuyerWallet = useCallback(() => {
     if (!accessToken) {
       setBuyerWalletBalance(0);
@@ -532,7 +578,8 @@ export default function BookingsPage() {
 
   useEffect(() => {
     refreshBuyerWallet();
-  }, [refreshBuyerWallet]);
+    refreshBuyerReferral();
+  }, [refreshBuyerWallet, refreshBuyerReferral]);
 
   const loadMyRecords = useCallback(async () => {
     try {
@@ -1107,6 +1154,9 @@ export default function BookingsPage() {
         distKm: 1,
         deliveryFee: 0,
         platformFee: 0,
+        referralDiscountAmount: 0,
+        referralDiscountPct: 0,
+        referralCodeUsed: undefined as string | undefined,
         grandTotal: 0,
       };
     }
@@ -1118,19 +1168,92 @@ export default function BookingsPage() {
       typeof orderShop.distanceKm === "number" && orderShop.distanceKm > 0
         ? orderShop.distanceKm
         : 1;
+    let referralDiscountAmount = 0;
+    if (
+      buyerReferral.enabled &&
+      buyerReferral.pendingClaim &&
+      buyerReferral.discountPct > 0 &&
+      itemsSubtotal > 0 &&
+      itemsSubtotal >= buyerReferral.minOrder
+    ) {
+      const raw = Math.round(((itemsSubtotal * buyerReferral.discountPct) / 100) * 100) / 100;
+      const capped =
+        buyerReferral.maxDiscount > 0 ? Math.min(raw, buyerReferral.maxDiscount) : raw;
+      referralDiscountAmount = Math.max(0, Math.min(itemsSubtotal, Math.round(capped * 100) / 100));
+    }
     const billing = computeOrderBilling({
       itemTotal: itemsSubtotal,
       distanceKm: distKm,
       deliveryMode: orderDeliveryMode,
       config: platformConfig,
+      referralDiscountAmount,
     });
     return {
       itemsSubtotal: billing.item_total,
       distKm,
       deliveryFee: billing.delivery_fee,
       platformFee: billing.platform_fee,
+      referralDiscountAmount: billing.referral_discount_amount,
+      referralDiscountPct: referralDiscountAmount > 0 ? buyerReferral.discountPct : 0,
+      referralCodeUsed:
+        referralDiscountAmount > 0 ? buyerReferral.pendingClaim?.referral_code : undefined,
       grandTotal: billing.grand_total,
     };
+  };
+
+  const handleApplyCheckoutReferral = async () => {
+    if (!accessToken) {
+      setCheckoutRefMsg({
+        type: "err",
+        text: language === "mr" ? "रेफरल कोड वापरण्यासाठी लॉगिन करा." : "Please sign in to apply referral code.",
+      });
+      return;
+    }
+    const clean = checkoutRefInput.trim().toUpperCase();
+    if (!clean || clean.length < 4) {
+      setCheckoutRefMsg({
+        type: "err",
+        text: language === "mr" ? "वैध रेफरल कोड टाका." : "Enter a valid referral code.",
+      });
+      return;
+    }
+    setCheckoutRefBusy(true);
+    setCheckoutRefMsg(null);
+    try {
+      const deviceId = getDeviceFingerprintId();
+      const res = await fetch("/api/referrals", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+          "x-device-id": deviceId,
+        },
+        body: JSON.stringify({
+          role: "buyer",
+          referral_code: clean,
+          phone: orderPhone || farmerPhone || undefined,
+          device_fingerprint_id: deviceId,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setCheckoutRefMsg({ type: "err", text: json?.error || "Invalid referral code" });
+        return;
+      }
+      setCheckoutRefInput("");
+      setCheckoutRefMsg({
+        type: "ok",
+        text:
+          language === "mr"
+            ? `${clean} लागू झाला ✓ — ${json?.settings?.buyer_referral_discount_pct ?? 10}% सूट लागू!`
+            : `${clean} applied ✓ — ${json?.settings?.buyer_referral_discount_pct ?? 10}% OFF applied!`,
+      });
+      refreshBuyerReferral();
+    } catch {
+      setCheckoutRefMsg({ type: "err", text: "Network error applying code." });
+    } finally {
+      setCheckoutRefBusy(false);
+    }
   };
 
   const [delayedBankPolling, setDelayedBankPolling] = useState(false);
@@ -1227,6 +1350,7 @@ export default function BookingsPage() {
       setUpiDeepLink("");
       setConfirmedOrder(json.order);
       refreshBuyerWallet();
+      refreshBuyerReferral();
       void triggerNotificationSync();
     } catch (err) {
       setOrderError(err instanceof Error ? err.message : "Failed to place order");
@@ -1574,6 +1698,7 @@ export default function BookingsPage() {
             lng: lngNum,
             license_no: shopLicense.trim(),
             gst_number: shopGstNumber.trim().toUpperCase(),
+            ...(shopReferralCode.trim() ? { referral_code: shopReferralCode.trim().toUpperCase() } : {}),
             allow_self_delivery: shopAllowSelfDelivery,
             accepted_merchant_terms: acceptedMerchantTerms,
             kyc_consent_accepted: kycDocConsent,
@@ -1808,13 +1933,15 @@ export default function BookingsPage() {
                   {(() => {
                     const ordFee = Number(confirmedOrder.delivery_fee ?? 0);
                     const ordPlat = Number(confirmedOrder.platform_fee ?? 0);
+                    const ordRefDisc = Number(confirmedOrder.referral_discount_amount ?? 0);
                     const ordItems =
                       typeof confirmedOrder.item_total === "number" && confirmedOrder.item_total > 0
                         ? confirmedOrder.item_total
-                        : Math.max(0, Number(confirmedOrder.total_amount || 0) - ordFee - ordPlat);
+                        : Math.max(0, Number(confirmedOrder.total_amount || 0) + ordRefDisc - ordFee - ordPlat);
                     return (
                       <p className="mt-0.5 text-xs font-medium text-gray-500 dark:text-gray-400">
-                        {t.itemsSubtotalLabel}: ₹{ordItems} + {t.deliveryFeeLabel}: ₹{ordFee} + Platform Fee: ₹{ordPlat} = ₹{confirmedOrder.total_amount}
+                        {t.itemsSubtotalLabel}: ₹{ordItems} + {t.deliveryFeeLabel}: ₹{ordFee} + Platform Fee: ₹{ordPlat}
+                        {ordRefDisc > 0 ? ` − Referral (${confirmedOrder.referral_code_used || "OFFER"}): ₹${ordRefDisc}` : ""} = ₹{confirmedOrder.total_amount}
                       </p>
                     );
                   })()}
@@ -3017,6 +3144,15 @@ export default function BookingsPage() {
                     maxLength={15}
                     className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 text-xs font-semibold uppercase dark:border-[#26382E] dark:bg-[#0B120E]"
                   />
+                  <input
+                    type="text"
+                    value={shopReferralCode}
+                    onChange={(e) =>
+                      setShopReferralCode(e.target.value.toUpperCase().replace(/\s+/g, ""))
+                    }
+                    placeholder="Seller Referral Code (Optional • 10% Extra Bonus on 1st Order)"
+                    className="w-full rounded-xl border border-gray-200 bg-[#F5F7F5] px-3 py-2 font-mono text-xs font-bold uppercase dark:border-[#26382E] dark:bg-[#0B120E]"
+                  />
                   <label className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-[#DCE8D8] bg-[#F8FCF6] px-3 py-2 text-xs font-bold dark:border-[#26382E] dark:bg-[#0B120E]">
                     <span>Allow Shop Self-Delivery (Own Staff • ₹0 MK Rider Payout)</span>
                     <input
@@ -4124,6 +4260,9 @@ export default function BookingsPage() {
             distKm,
             deliveryFee,
             platformFee,
+            referralDiscountAmount,
+            referralDiscountPct,
+            referralCodeUsed,
             grandTotal,
           } = getCheckoutAmounts();
 
@@ -4467,6 +4606,65 @@ export default function BookingsPage() {
                         </div>
                       )}
 
+                      {/* Buyer Referral Code / Active Discount Banner */}
+                      {buyerReferral.enabled && (
+                        <div className="rounded-2xl border border-[#A5D6A7] bg-[#F1F8E9] p-3.5 text-xs dark:border-[#2E7D32] dark:bg-[#102016] space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 font-extrabold text-[#14532D] dark:text-[#8BC34A]">
+                              <Gift className="h-4 w-4 text-[#1B5E20] dark:text-[#FDD835]" />
+                              {buyerReferral.pendingClaim
+                                ? `Referral Active (${buyerReferral.pendingClaim.referral_code})`
+                                : language === "mr"
+                                ? `रेफरल कोड टाका (${buyerReferral.discountPct}% सूट मिळवा)`
+                                : `Have a Referral Code? (${buyerReferral.discountPct}% OFF)`}
+                            </span>
+                            {referralDiscountAmount > 0 && (
+                              <span className="rounded-full bg-[#1B5E20] px-2.5 py-0.5 text-[11px] font-black text-white">
+                                -₹{referralDiscountAmount.toFixed(0)} OFF
+                              </span>
+                            )}
+                          </div>
+                          {buyerReferral.pendingClaim ? (
+                            <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">
+                              {itemsSubtotal < buyerReferral.minOrder
+                                ? `Add items worth ₹${buyerReferral.minOrder} or more to unlock ${buyerReferral.discountPct}% OFF.`
+                                : `${buyerReferral.discountPct}% referral discount (-₹${referralDiscountAmount.toFixed(0)}) will be applied automatically at checkout!`}
+                            </p>
+                          ) : (
+                            <div className="flex gap-2">
+                              <input
+                                type="text"
+                                value={checkoutRefInput}
+                                onChange={(e) =>
+                                  setCheckoutRefInput(e.target.value.toUpperCase().replace(/\s+/g, ""))
+                                }
+                                placeholder="MKBUY-XXXXXX"
+                                className="min-w-0 flex-1 rounded-xl border border-[#CBE0C4] bg-white px-3 py-2 font-mono text-xs font-bold uppercase dark:border-[#26382E] dark:bg-[#0B120E]"
+                              />
+                              <button
+                                type="button"
+                                disabled={checkoutRefBusy}
+                                onClick={() => void handleApplyCheckoutReferral()}
+                                className="rounded-xl bg-[#1B5E20] px-3.5 py-2 text-xs font-extrabold text-white disabled:opacity-50 dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                              >
+                                {checkoutRefBusy ? "..." : language === "mr" ? "लागू करा" : "Apply"}
+                              </button>
+                            </div>
+                          )}
+                          {checkoutRefMsg && (
+                            <p
+                              className={`text-[11px] font-bold ${
+                                checkoutRefMsg.type === "ok"
+                                  ? "text-emerald-700 dark:text-[#8BC34A]"
+                                  : "text-rose-700 dark:text-rose-300"
+                              }`}
+                            >
+                              {checkoutRefMsg.text}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
                       <div className="rounded-2xl border border-[#CBE0C4] bg-white p-4 shadow-sm dark:border-[#26382E] dark:bg-[#16221B]">
                         <div className="mb-3 flex items-center justify-between text-sm font-extrabold">
                           <span>{t.itemsSubtotalLabel}</span>
@@ -4535,6 +4733,9 @@ export default function BookingsPage() {
                         itemTotal={itemsSubtotal}
                         deliveryFee={deliveryFee}
                         platformFee={platformFee}
+                        referralDiscountAmount={referralDiscountAmount}
+                        referralDiscountPct={referralDiscountPct}
+                        referralCodeUsed={referralCodeUsed}
                         distanceKm={distKm}
                         deliveryMode={orderDeliveryMode}
                         grandTotal={grandTotal}

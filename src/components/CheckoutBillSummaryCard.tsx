@@ -7,6 +7,9 @@ interface CheckoutBillSummaryCardProps {
   itemTotal: number;
   deliveryFee: number;
   platformFee: number;
+  referralDiscountAmount?: number;
+  referralDiscountPct?: number;
+  referralCodeUsed?: string;
   distanceKm?: number;
   deliveryMode: "delivery" | "pickup";
   grandTotal: number;
@@ -20,6 +23,9 @@ export default function CheckoutBillSummaryCard({
   itemTotal,
   deliveryFee,
   platformFee,
+  referralDiscountAmount = 0,
+  referralDiscountPct = 0,
+  referralCodeUsed,
   distanceKm,
   deliveryMode,
   grandTotal,
@@ -71,6 +77,16 @@ export default function CheckoutBillSummaryCard({
           +₹{platformFee.toFixed(0)}
         </span>
       </div>
+
+      {referralDiscountAmount > 0 && (
+        <div className="flex items-center justify-between rounded-xl bg-emerald-50 px-2.5 py-1.5 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
+          <span className="text-xs font-extrabold">
+            Referral Offer ({referralDiscountPct > 0 ? `${referralDiscountPct}% OFF` : "Discount"}
+            {referralCodeUsed ? ` • ${referralCodeUsed}` : ""})
+          </span>
+          <span className="text-sm font-black">-₹{referralDiscountAmount.toFixed(0)}</span>
+        </div>
+      )}
 
       {showPlatformTip && (
         <p className="rounded-xl bg-[#E8F5E9] px-3 py-2 text-xs font-medium leading-[1.4] text-[#14532D] dark:bg-[#16221B] dark:text-[#A5D6A7]">

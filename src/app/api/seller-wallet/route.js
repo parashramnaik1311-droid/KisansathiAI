@@ -15,6 +15,7 @@ import {
   saveSellerBankDetails,
 } from "@/lib/walletStore";
 import { getRazorpayConfig, initiateRazorpayXPayout } from "@/lib/razorpay";
+import { reconcileAndComputeSellerReferralBonuses } from "@/lib/referral";
 
 export const dynamic = "force-dynamic";
 
@@ -100,10 +101,11 @@ async function computeSellerWalletSummary(supabase, userId) {
   onlineEarnings = Math.round(onlineEarnings * 100) / 100;
   codOrderSales = Math.round(codOrderSales * 100) / 100;
 
-  const [{ bankConfigured, bankSummary }, withdrawals, penaltyInfo] = await Promise.all([
+  const [{ bankConfigured, bankSummary }, withdrawals, penaltyInfo, referralInfo] = await Promise.all([
     getSellerBankDetails(supabase, userId),
     listSellerWithdrawals(supabase, userId),
     getSellerRejectionPenalties(supabase, userId),
+    reconcileAndComputeSellerReferralBonuses(supabase, userId),
   ]);
 
   const totalWithdrawn =
@@ -114,10 +116,11 @@ async function computeSellerWalletSummary(supabase, userId) {
     ) / 100;
 
   const penaltyDeductions = penaltyInfo.totalPenalties;
+  const referralBonusTotal = referralInfo.totalBonus || 0;
 
   const availableBalance = Math.max(
     0,
-    Math.round((onlineEarnings - totalWithdrawn - penaltyDeductions) * 100) / 100
+    Math.round((onlineEarnings + referralBonusTotal - totalWithdrawn - penaltyDeductions) * 100) / 100
   );
 
   const hasShopProfile = shopList.some(
@@ -130,6 +133,9 @@ async function computeSellerWalletSummary(supabase, userId) {
   return {
     availableBalance,
     onlineEarnings,
+    referralBonusTotal,
+    referralBonuses: referralInfo.bonuses,
+    referralClaim: referralInfo.claim,
     codOrderSales,
     totalWithdrawn,
     penaltyDeductions,

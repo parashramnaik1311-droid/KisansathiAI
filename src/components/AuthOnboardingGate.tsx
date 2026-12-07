@@ -10,6 +10,7 @@ import {
   Phone,
   User,
   CheckCircle2,
+  Gift,
   ShieldCheck,
   Sparkles,
   LogOut,
@@ -51,6 +52,7 @@ export default function AuthOnboardingGate({
 
   const [nameInput, setNameInput] = useState("");
   const [phoneInput, setPhoneInput] = useState("");
+  const [referralInput, setReferralInput] = useState("");
   const [formErr, setFormErr] = useState<string | null>(null);
   const [savingForm, setSavingForm] = useState(false);
   const [acceptedBuyerTerms, setAcceptedBuyerTerms] = useState(false);
@@ -64,14 +66,14 @@ export default function AuthOnboardingGate({
       typeof meta.full_name === "string"
         ? meta.full_name
         : typeof meta.name === "string"
-        ? meta.name
-        : "";
+          ? meta.name
+          : "";
     const gPhone =
       typeof meta.farmer_phone === "string"
         ? meta.farmer_phone
         : typeof meta.phone === "string"
-        ? meta.phone
-        : supabaseUser?.phone || "";
+          ? meta.phone
+          : supabaseUser?.phone || "";
     if (!nameInput && (customFarmerName || gName)) {
       setNameInput(customFarmerName || gName);
     }
@@ -82,12 +84,12 @@ export default function AuthOnboardingGate({
 
   const hasVerifiedGps = Boolean(
     location &&
-      location.source === "gps" &&
-      typeof location.lat === "number" &&
-      typeof location.lon === "number" &&
-      Number.isFinite(location.lat) &&
-      Number.isFinite(location.lon) &&
-      !(location.lat === 0 && location.lon === 0)
+    location.source === "gps" &&
+    typeof location.lat === "number" &&
+    typeof location.lon === "number" &&
+    Number.isFinite(location.lat) &&
+    Number.isFinite(location.lon) &&
+    !(location.lat === 0 && location.lon === 0)
   );
 
   // Sync newly captured live GPS into Supabase user_metadata for returning users
@@ -108,7 +110,7 @@ export default function AuthOnboardingGate({
           farmer_location_source: "gps",
         },
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [supabaseUser, hasVerifiedGps, location]);
 
   if (isPublicPath) {
@@ -149,106 +151,110 @@ export default function AuthOnboardingGate({
       }
     };
 
+    const loginCard = (
+      <div className="w-full max-w-md overflow-hidden rounded-[28px] border border-[#DCE8D8] bg-white shadow-xl dark:border-[#26382E] dark:bg-[#15241C]">
+        <div className="bg-gradient-to-br from-[#14532D] via-[#226E2F] to-[#4F9A36] px-6 py-7 text-center text-white dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638]">
+          <KisanLogo
+            className="mx-auto h-24 w-24"
+            alt="MeKisan OS"
+            glow={false}
+          />
+          <span className="mt-3 inline-block rounded-full bg-[#FDD835] px-3 py-0.5 text-[11px] font-medium leading-[1.2] font-medium uppercase leading-[1.2] tracking-wider text-[#142815]">
+            Buyer &amp; Seller App Login
+          </span>
+          <h1 className="ios-page-title mt-2 text-white">MeKisan OS</h1>
+          <p className="mt-1 text-xs font-medium leading-[1.4] text-[#DCEDC8]">
+            {t.welcomeTagline}
+          </p>
+        </div>
+
+        <div className="space-y-4 p-6">
+          <div className="space-y-2.5 rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] p-4 text-[15px] leading-[1.55] dark:border-[#26382E] dark:bg-[#0B120E]">
+            <p className="flex items-center gap-2 font-semibold text-[#1B5E20] dark:text-[#8BC34A]">
+              <Sparkles className="h-4 w-4 shrink-0" />
+              {t.loginFeatureLine1}
+            </p>
+            <p className="flex items-center gap-2 font-normal text-gray-700 dark:text-gray-300">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#2E7D32] dark:text-[#8BC34A]" />
+              {t.loginFeatureLine2}
+            </p>
+            <p className="flex items-center gap-2 font-normal text-gray-700 dark:text-gray-300">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-[#2E7D32] dark:text-[#8BC34A]" />
+              {t.loginFeatureLine3}
+            </p>
+          </div>
+
+          {loginErr && (
+            <div className="flex items-center gap-2 rounded-xl bg-rose-50 p-3 text-xs font-medium leading-[1.4] text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>{loginErr}</span>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={startGoogleLogin}
+            disabled={loginBusy}
+            className="ios-btn-primary w-full border border-gray-200 bg-white px-4 text-[#142815] shadow-md transition hover:bg-gray-50 active:scale-[0.99] disabled:opacity-60 dark:border-[#26382E] dark:bg-[#0B120E] dark:text-white dark:hover:bg-[#101A14]"
+          >
+            {loginBusy ? (
+              <Loader2 className="h-5 w-5 animate-spin text-[#1B5E20]" />
+            ) : (
+              <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="#4285F4"
+                  d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+                />
+              </svg>
+            )}
+            <span>{t.continueGoogleBtn}</span>
+          </button>
+
+          <div className="relative flex items-center justify-center">
+            <span className="h-px w-full bg-gray-200 dark:bg-[#26382E]" />
+            <span className="bg-white px-3 text-xs font-medium uppercase leading-[1.4] text-gray-400 dark:bg-[#15241C]">
+              OR
+            </span>
+            <span className="h-px w-full bg-gray-200 dark:bg-[#26382E]" />
+          </div>
+
+          <SupabaseAuthBox compact />
+
+          <p className="text-center text-xs font-normal leading-[1.4] text-gray-500 dark:text-gray-400">
+            {t.privacyConsentPrefix}{" "}
+            <Link
+              href="/privacy-policy"
+              className="font-bold text-[#1B5E20] underline dark:text-[#8BC34A]"
+            >
+              {t.privacyPolicyTitle}
+            </Link>{" "}
+            &{" "}
+            <Link
+              href="/terms"
+              className="font-bold text-[#1B5E20] underline dark:text-[#8BC34A]"
+            >
+              {t.termsTitle}
+            </Link>
+          </p>
+        </div>
+      </div>
+    );
+
     return (
       <div className="flex min-h-[82vh] items-center justify-center px-4 py-8">
-        <div className="w-full max-w-md overflow-hidden rounded-[28px] border border-[#DCE8D8] bg-white shadow-xl dark:border-[#26382E] dark:bg-[#15241C]">
-          <div className="bg-gradient-to-br from-[#14532D] via-[#226E2F] to-[#4F9A36] px-6 py-7 text-center text-white dark:from-[#0F2A1B] dark:via-[#163E28] dark:to-[#1F5638]">
-            <KisanLogo
-              className="mx-auto h-24 w-24"
-              alt="MeKisan OS"
-              glow={false}
-            />
-            <span className="mt-3 inline-block rounded-full bg-[#FDD835] px-3 py-0.5 text-[11px] font-medium leading-[1.2] font-medium uppercase leading-[1.2] tracking-wider text-[#142815]">
-              Buyer &amp; Seller App Login
-            </span>
-            <h1 className="ios-page-title mt-2 text-white">MeKisan OS</h1>
-            <p className="mt-1 text-xs font-medium leading-[1.4] text-[#DCEDC8]">
-              {t.welcomeTagline}
-            </p>
-          </div>
-
-          <div className="space-y-4 p-6">
-            <div className="space-y-2.5 rounded-2xl border border-[#DCE8D8] bg-[#F5F7F5] p-4 text-[15px] leading-[1.55] dark:border-[#26382E] dark:bg-[#0B120E]">
-              <p className="flex items-center gap-2 font-semibold text-[#1B5E20] dark:text-[#8BC34A]">
-                <Sparkles className="h-4 w-4 shrink-0" />
-                {t.loginFeatureLine1}
-              </p>
-              <p className="flex items-center gap-2 font-normal text-gray-700 dark:text-gray-300">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#2E7D32] dark:text-[#8BC34A]" />
-                {t.loginFeatureLine2}
-              </p>
-              <p className="flex items-center gap-2 font-normal text-gray-700 dark:text-gray-300">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-[#2E7D32] dark:text-[#8BC34A]" />
-                {t.loginFeatureLine3}
-              </p>
-            </div>
-
-            {loginErr && (
-              <div className="flex items-center gap-2 rounded-xl bg-rose-50 p-3 text-xs font-medium leading-[1.4] text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
-                <AlertTriangle className="h-4 w-4 shrink-0" />
-                <span>{loginErr}</span>
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={startGoogleLogin}
-              disabled={loginBusy}
-              className="ios-btn-primary w-full border border-gray-200 bg-white px-4 text-[#142815] shadow-md transition hover:bg-gray-50 active:scale-[0.99] disabled:opacity-60 dark:border-[#26382E] dark:bg-[#0B120E] dark:text-white dark:hover:bg-[#101A14]"
-            >
-              {loginBusy ? (
-                <Loader2 className="h-5 w-5 animate-spin text-[#1B5E20]" />
-              ) : (
-                <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    fill="#4285F4"
-                    d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
-                  />
-                  <path
-                    fill="#EA4335"
-                    d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
-                  />
-                </svg>
-              )}
-              <span>{t.continueGoogleBtn}</span>
-            </button>
-
-            <div className="relative flex items-center justify-center">
-              <span className="h-px w-full bg-gray-200 dark:bg-[#26382E]" />
-              <span className="bg-white px-3 text-xs font-medium uppercase leading-[1.4] text-gray-400 dark:bg-[#15241C]">
-                OR
-              </span>
-              <span className="h-px w-full bg-gray-200 dark:bg-[#26382E]" />
-            </div>
-
-            <SupabaseAuthBox compact />
-
-            <p className="text-center text-xs font-normal leading-[1.4] text-gray-500 dark:text-gray-400">
-              {t.privacyConsentPrefix}{" "}
-              <Link
-                href="/privacy-policy"
-                className="font-bold text-[#1B5E20] underline dark:text-[#8BC34A]"
-              >
-                {t.privacyPolicyTitle}
-              </Link>{" "}
-              &{" "}
-              <Link
-                href="/terms"
-                className="font-bold text-[#1B5E20] underline dark:text-[#8BC34A]"
-              >
-                {t.termsTitle}
-              </Link>
-            </p>
-          </div>
-        </div>
+        {loginCard}
       </div>
     );
   }
@@ -343,16 +349,40 @@ export default function AuthOnboardingGate({
 
       setSavingForm(true);
       try {
+        const sb = getSupabaseBrowserClient();
+        const sess = sb ? await sb.auth.getSession().catch(() => null) : null;
+        const tok = sess?.data?.session?.access_token;
+        const deviceId = getDeviceFingerprintId();
+        const cleanRefCode = referralInput.trim().toUpperCase();
+
+        if (cleanRefCode && tok) {
+          const refRes = await fetch("/api/referrals", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${tok}`,
+              "x-device-id": deviceId,
+            },
+            body: JSON.stringify({
+              role: "buyer",
+              referral_code: cleanRefCode,
+              phone: digits.slice(-10),
+              device_fingerprint_id: deviceId,
+            }),
+          });
+          const refJson = await refRes.json().catch(() => ({}));
+          if (!refRes.ok) {
+            setFormErr(refJson?.error || "Invalid referral code. Clear it or enter a valid code.");
+            return;
+          }
+        }
+
         await saveFarmerOnboarding({
           name: cleanName,
           phone: digits.slice(-10),
           loc: location,
         });
-        const sb = getSupabaseBrowserClient();
-        const sess = sb ? await sb.auth.getSession().catch(() => null) : null;
-        const tok = sess?.data?.session?.access_token;
         if (tok) {
-          const deviceId = getDeviceFingerprintId();
           await fetch("/api/security-profile", {
             method: "POST",
             headers: {
@@ -365,7 +395,7 @@ export default function AuthOnboardingGate({
               device_fingerprint_id: deviceId,
               buyer_terms_accepted: true,
             }),
-          }).catch(() => {});
+          }).catch(() => { });
         }
       } finally {
         setSavingForm(false);
@@ -477,6 +507,22 @@ export default function AuthOnboardingGate({
                   {gpsError}
                 </p>
               )}
+            </div>
+
+            <div>
+              <label className="mb-1 flex items-center gap-1.5 text-xs font-medium leading-[1.4]">
+                <Gift className="h-3.5 w-3.5 text-[#1B5E20] dark:text-[#8BC34A]" />
+                Referral Code (Optional • रेफरल कोड)
+              </label>
+              <input
+                type="text"
+                value={referralInput}
+                onChange={(e) =>
+                  setReferralInput(e.target.value.toUpperCase().replace(/\s+/g, ""))
+                }
+                placeholder="MKBUY-XXXXXX (Get 10% OFF next order)"
+                className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3.5 py-2.5 font-mono text-xs font-bold uppercase leading-[1.45] focus:border-[#2E7D32] focus:outline-none dark:border-[#26382E] dark:bg-[#0B120E]"
+              />
             </div>
 
             {/* Mandatory Buyer Terms & Anti-Fraud Policy Acceptance */}

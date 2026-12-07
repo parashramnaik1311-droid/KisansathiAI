@@ -20,6 +20,7 @@ export interface OrderBillingSummary {
   item_total: number;
   delivery_fee: number;
   platform_fee: number;
+  referral_discount_amount: number;
   commission_percentage: number;
   commission_amount: number;
   seller_net_payout: number;
@@ -52,6 +53,7 @@ export function computeOrderBilling(params: {
   distanceKm?: number | null;
   deliveryMode: "delivery" | "pickup";
   config?: Partial<PlatformBillingConfig>;
+  referralDiscountAmount?: number;
 }): OrderBillingSummary {
   const cfg: PlatformBillingConfig = {
     ...DEFAULT_PLATFORM_CONFIG,
@@ -61,6 +63,13 @@ export function computeOrderBilling(params: {
   const item_total = Math.max(0, Math.round(Number(params.itemTotal || 0) * 100) / 100);
   const delivery_fee = calculateDeliveryFee(params.distanceKm, params.deliveryMode, cfg);
   const platform_fee = item_total > 0 ? Math.max(0, Number(cfg.platform_fee)) : 0;
+  const referral_discount_amount = Math.max(
+    0,
+    Math.min(
+      item_total,
+      Math.round(Number(params.referralDiscountAmount || 0) * 100) / 100
+    )
+  );
 
   const commission_percentage = Math.max(
     0,
@@ -77,13 +86,18 @@ export function computeOrderBilling(params: {
     delivery_fee * (cfg.company_delivery_share_pct / 100)
   );
   const partner_earning = Math.max(0, delivery_fee - company_delivery_share);
-  const grand_total =
-    Math.round((item_total + delivery_fee + platform_fee) * 100) / 100;
+  const grand_total = Math.max(
+    0,
+    Math.round(
+      (item_total - referral_discount_amount + delivery_fee + platform_fee) * 100
+    ) / 100
+  );
 
   return {
     item_total,
     delivery_fee,
     platform_fee,
+    referral_discount_amount,
     commission_percentage,
     commission_amount,
     seller_net_payout,

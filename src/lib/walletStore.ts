@@ -10,7 +10,7 @@ import { hashBankAccountNumber, syncUserSecurityProfile } from "./antiFraud";
 export interface BuyerWalletTransaction {
   id: string;
   order_id: string | null;
-  tx_type: "refund_credit" | "order_debit";
+  tx_type: "refund_credit" | "order_debit" | "referral_credit";
   amount: number;
   note: string | null;
   created_at: string;
@@ -110,7 +110,12 @@ export async function getBuyerWalletState(
     txs = rows.map((r) => ({
       id: String(r.id),
       order_id: r.order_id ? String(r.order_id) : null,
-      tx_type: r.tx_type === "order_debit" ? "order_debit" : "refund_credit",
+      tx_type:
+        r.tx_type === "order_debit"
+          ? "order_debit"
+          : r.tx_type === "referral_credit"
+          ? "referral_credit"
+          : "refund_credit",
       amount: Number(r.amount || 0),
       note: r.note ? String(r.note) : null,
       created_at: String(r.created_at),
@@ -162,7 +167,7 @@ export async function getBuyerWalletState(
 
   let balance = 0;
   for (const tx of txs) {
-    if (tx.tx_type === "refund_credit") balance += Number(tx.amount || 0);
+    if (tx.tx_type === "refund_credit" || tx.tx_type === "referral_credit") balance += Number(tx.amount || 0);
     else if (tx.tx_type === "order_debit") balance -= Number(tx.amount || 0);
   }
   balance = Math.max(0, Math.round(balance * 100) / 100);

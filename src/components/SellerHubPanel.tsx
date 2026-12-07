@@ -34,6 +34,7 @@ import {
   ShieldCheck,
   FileCheck2,
   Upload,
+  Gift,
 } from "lucide-react";
 import { useKisan } from "@/context/KisanContext";
 import { deleteOldStorageImage } from "@/lib/supabaseStorage";
@@ -245,6 +246,15 @@ export default function SellerHubPanel({
   const [shops, setShops] = useState<OwnedShop[]>([]);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [catalogNotice, setCatalogNotice] = useState<string | null>(null);
+  const [sellerRefState, setSellerRefState] = useState<{
+    enabled: boolean;
+    bonusPct: number;
+    ownCode: string;
+    claim: { referral_code: string; status: string; reward_amount: number; note?: string | null } | null;
+  } | null>(null);
+  const [sellerRefInput, setSellerRefInput] = useState("");
+  const [sellerRefBusy, setSellerRefBusy] = useState(false);
+  const [sellerRefMsg, setSellerRefMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   // Edit Shop modal state
   const [editingShop, setEditingShop] = useState<OwnedShop | null>(null);
@@ -373,21 +383,33 @@ export default function SellerHubPanel({
     setStatusError(null);
     const headers = { Authorization: `Bearer ${accessToken}` };
     try {
-      const [bkRes, ordRes, enqRes, provRes, shopRes] = await Promise.all([
+      const [bkRes, ordRes, enqRes, provRes, shopRes, refRes] = await Promise.all([
         fetch("/api/bookings?scope=seller", { headers }),
         fetch("/api/orders?scope=seller", { headers }),
         fetch("/api/enquiries?scope=seller", { headers }),
         fetch("/api/providers?ownerOnly=true", { headers }),
         fetch("/api/shops?ownerOnly=true&includeOsm=false", { headers }),
+        fetch("/api/referrals?role=seller", { headers }),
       ]);
 
-      const [bkJ, ordJ, enqJ, provJ, shopJ] = await Promise.all([
+      const [bkJ, ordJ, enqJ, provJ, shopJ, refJ] = await Promise.all([
         bkRes.json().catch(() => ({})),
         ordRes.json().catch(() => ({})),
         enqRes.json().catch(() => ({})),
         provRes.json().catch(() => ({})),
         shopRes.json().catch(() => ({})),
+        refRes.json().catch(() => ({})),
       ]);
+
+      if (refRes.ok && refJ) {
+        const s = refJ.settings || {};
+        setSellerRefState({
+          enabled: Boolean(s.referral_enabled ?? true) && Boolean(s.seller_referral_enabled ?? true),
+          bonusPct: Number(s.seller_referral_bonus_pct ?? 10),
+          ownCode: String(refJ.seller?.ownCode || ""),
+          claim: refJ.seller?.claim || null,
+        });
+      }
 
       const sortNewest = <T extends { created_at?: string }>(arr: T[]) =>
         [...arr].sort(
@@ -1247,6 +1269,101 @@ export default function SellerHubPanel({
           </div>
         )}
       </div>
+
+      {/* Seller Referral Code Banner (add code for 10% Extra Bonus on next delivered order) */}
+      {!compact && !listingsOnly && !enquiriesOnly && sellerRefState?.enabled && (
+        <div className="mx-3 mt-3 rounded-2xl border border-[#A5D6A7] bg-[#F1F8E9] p-3 text-xs dark:border-[#2E7D32] dark:bg-[#0D1A12]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-extrabold text-[#14532D] dark:text-[#8BC34A]">
+              <Gift className="h-4 w-4 text-[#1B5E20] dark:text-[#FDD835]" />
+              {sellerRefState.claim
+                ? sellerRefState.claim.status === "rewarded"
+                  ? `Referral Bonus Earned: +₹${sellerRefState.claim.reward_amount} (${sellerRefState.claim.referral_code})`
+                  : `Referral Active (${sellerRefState.claim.referral_code}) • ${sellerRefState.bonusPct}% Extra Bonus on next delivered order!`
+                : `Have a Referral Code? Add it to earn ${sellerRefState.bonusPct}% Extra Bonus on next completed order!`}
+            </span>
+            {sellerRefState.ownCode && (
+              <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-[10px] font-black text-[#14532D] dark:bg-[#16241C] dark:text-[#FDD835]">
+                Your Code: {sellerRefState.ownCode}
+              </span>
+            )}
+          </div>
+          {!sellerRefState.claim && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!accessToken) return;
+                const clean = sellerRefInput.trim().toUpperCase();
+                if (!clean || clean.length < 4) {
+                  setSellerRefMsg({ type: "err", text: "Enter a valid referral code." });
+                  return;
+                }
+                setSellerRefBusy(true);
+                setSellerRefMsg(null);
+                try {
+                  const deviceId = getDeviceFingerprintId();
+                  const res = await fetch("/api/referrals", {
+                    method: "POST",
+                    headers: {
+                      "Content-Type": "application/json",
+                      Authorization: `Bearer ${accessToken}`,
+                      "x-device-id": deviceId,
+                    },
+                    body: JSON.stringify({
+                      role: "seller",
+                      referral_code: clean,
+                      shop_id: shops[0]?.id,
+                      device_fingerprint_id: deviceId,
+                    }),
+                  });
+                  const json = await res.json();
+                  if (!res.ok) {
+                    setSellerRefMsg({ type: "err", text: json?.error || "Invalid referral code" });
+                    return;
+                  }
+                  setSellerRefInput("");
+                  setSellerRefMsg({
+                    type: "ok",
+                    text: `Code ${clean} applied ✓ — ${sellerRefState.bonusPct}% bonus ready on your next delivered order!`,
+                  });
+                  await loadSellerData(true);
+                } finally {
+                  setSellerRefBusy(false);
+                }
+              }}
+              className="mt-2 flex gap-2"
+            >
+              <input
+                type="text"
+                value={sellerRefInput}
+                onChange={(e) =>
+                  setSellerRefInput(e.target.value.toUpperCase().replace(/\s+/g, ""))
+                }
+                placeholder="Enter Referral Code (e.g. MKSELL-...)"
+                className="min-w-0 flex-1 rounded-xl border border-[#CBE0C4] bg-white px-3 py-2 font-mono text-xs font-bold uppercase dark:border-[#26382E] dark:bg-[#0B120E]"
+              />
+              <button
+                type="submit"
+                disabled={sellerRefBusy}
+                className="rounded-xl bg-[#1B5E20] px-3.5 py-2 text-xs font-extrabold text-white disabled:opacity-50 dark:bg-[#8BC34A] dark:text-[#0B120E]"
+              >
+                {sellerRefBusy ? "..." : "Apply"}
+              </button>
+            </form>
+          )}
+          {sellerRefMsg && (
+            <p
+              className={`mt-1.5 text-[11px] font-bold ${
+                sellerRefMsg.type === "ok"
+                  ? "text-emerald-700 dark:text-[#8BC34A]"
+                  : "text-rose-700 dark:text-rose-300"
+              }`}
+            >
+              {sellerRefMsg.text}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Category Filter Tabs (hidden in Enquiries-only or Profile edit-only mode) */}
       {!listingsOnly && !enquiriesOnly && (

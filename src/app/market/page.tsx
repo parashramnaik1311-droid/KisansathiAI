@@ -23,6 +23,7 @@ import SectionHeader from "@/components/market/SectionHeader";
 import ProductCard from "@/components/market/ProductCard";
 import MarketProductDetailModal from "@/components/market/MarketProductDetailModal";
 import MarketCartDrawer from "@/components/market/MarketCartDrawer";
+import SellerMarketPanel from "@/components/market/SellerMarketPanel";
 import type {
   BuyerMarketOrder,
   MarketBanner,
@@ -44,8 +45,12 @@ export default function MarketPage() {
     supabaseUser,
     farmerName,
     farmerPhone,
+    isSeller,
+    appMode,
   } = useKisan();
 
+  const isSellerMode = isSeller && appMode === "seller";
+  const [sellerView, setSellerView] = useState<"market" | "manage">("market");
   const [isPushedScreen, setIsPushedScreen] = useState(false);
   const [locModalOpen, setLocModalOpen] = useState(false);
 
@@ -410,6 +415,39 @@ export default function MarketPage() {
           onOpenCart={() => setCartOpen(true)}
         />
 
+        {/* Seller Mode Switcher: Same Market + My Shop & Incoming Orders */}
+        {isSellerMode && (
+          <div className="grid grid-cols-2 gap-2 rounded-2xl border border-[#DCE8D8] bg-white p-1.5 shadow-sm dark:border-[#26382E] dark:bg-[#16221B]">
+            <button
+              type="button"
+              onClick={() => setSellerView("market")}
+              className={`rounded-xl py-2 text-xs font-bold transition ${
+                sellerView === "market"
+                  ? "bg-[#2E7D32] text-white shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                  : "text-[#142815]/75 hover:bg-[#F5FAF3] dark:text-[#F1F5F2]/75 dark:hover:bg-[#0B120E]"
+              }`}
+            >
+              {t.marketTitle}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSellerView("manage")}
+              className={`rounded-xl py-2 text-xs font-bold transition ${
+                sellerView === "manage"
+                  ? "bg-[#2E7D32] text-white shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                  : "text-[#142815]/75 hover:bg-[#F5FAF3] dark:text-[#F1F5F2]/75 dark:hover:bg-[#0B120E]"
+              }`}
+            >
+              {t.marketSellerTitle}
+            </button>
+          </div>
+        )}
+
+        {isSellerMode && sellerView === "manage" ? (
+          <SellerMarketPanel />
+        ) : (
+          <>
+
         {/* Offline Banner */}
         {isOffline && (
           <div className="flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
@@ -652,6 +690,8 @@ export default function MarketPage() {
             </>
           )}
         </section>
+          </>
+        )}
       </div>
 
       {/* Modals & Drawers */}

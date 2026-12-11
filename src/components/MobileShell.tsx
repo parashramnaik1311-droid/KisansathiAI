@@ -110,7 +110,7 @@ export default function MobileShell({ children }: { children: React.ReactNode })
   const DESKTOP_NAV = isSellerMode
     ? [
         { href: "/", label: t.navSellerHub, icon: Store },
-        { href: "/seller/market", label: t.navMarket, icon: ShoppingBasket },
+        { href: "/market", label: t.navMarket, icon: ShoppingBasket },
         { href: "/seller", label: t.tabEnquiries, icon: MessageSquare },
         { href: "/orders", label: t.myOrdersLabel, icon: ShoppingBag },
         { href: "/bookings", label: t.catBookings, icon: CalendarCheck },
@@ -173,7 +173,13 @@ export default function MobileShell({ children }: { children: React.ReactNode })
             >
               {DESKTOP_NAV.map((item) => {
                 const isActive =
-                  item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                  item.href === "/"
+                    ? pathname === "/"
+                    : item.href === "/market"
+                    ? pathname === "/market" || pathname.startsWith("/market/") || pathname.startsWith("/seller/market")
+                    : item.href === "/seller"
+                    ? pathname === "/seller"
+                    : pathname === item.href || pathname.startsWith(`${item.href}/`);
                 const Icon = item.icon;
                 return (
                   <Link

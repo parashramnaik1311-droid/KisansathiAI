@@ -25,12 +25,14 @@ import { useKisan } from "@/context/KisanContext";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import SafePhoto from "@/components/SafePhoto";
 import { compressImageFile } from "@/lib/compressImage";
-import type {
-  MarketCategory,
-  SellerActiveOrder,
-  SellerBusinessProfile,
-  SellerIncomingDispatch,
-  SellerMarketProduct,
+import {
+  getLocalizedCategoryName,
+  getLocalizedOrderStatus,
+  type MarketCategory,
+  type SellerActiveOrder,
+  type SellerBusinessProfile,
+  type SellerIncomingDispatch,
+  type SellerMarketProduct,
 } from "@/lib/marketTypes";
 
 type SellerSubTab = "incoming" | "products" | "shop";
@@ -550,7 +552,7 @@ export default function SellerMarketPanel() {
                               {t.marketAcceptWindow}: {secLeft}s
                             </span>
                             <h3 className="mt-1.5 text-base font-extrabold">
-                              Order #{inc.order_code}
+                              {t.marketOrderPrefix}{inc.order_code}
                             </h3>
                             <p className="text-xs text-gray-500 dark:text-gray-400">
                               {inc.distance_m}m {t.marketDistanceAway} •{" "}
@@ -622,7 +624,7 @@ export default function SellerMarketPanel() {
                           </p>
                         </div>
                         <span className="rounded-full bg-[#E8F5E9] px-2.5 py-1 text-[11px] font-bold uppercase text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
-                          {ord.status.replace(/_/g, " ")}
+                          {getLocalizedOrderStatus(ord.status, t)}
                         </span>
                       </div>
 
@@ -662,7 +664,7 @@ export default function SellerMarketPanel() {
                             className="inline-flex items-center gap-1.5 rounded-xl bg-[#2E7D32] px-3.5 py-2 text-xs font-bold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
                           >
                             <Package className="h-3.5 w-3.5" />
-                            <span>Mark Packed</span>
+                            <span>{t.marketMarkPackedBtn}</span>
                           </button>
                         )}
                         {ord.status === "packed" && (
@@ -673,7 +675,7 @@ export default function SellerMarketPanel() {
                             className="inline-flex items-center gap-1.5 rounded-xl bg-[#2E7D32] px-3.5 py-2 text-xs font-bold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
                           >
                             <Truck className="h-3.5 w-3.5" />
-                            <span>Out for Delivery</span>
+                            <span>{t.marketOutForDeliveryBtn}</span>
                           </button>
                         )}
                         {ord.status === "out_for_delivery" && (
@@ -684,7 +686,7 @@ export default function SellerMarketPanel() {
                             className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white"
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
-                            <span>Mark Delivered</span>
+                            <span>{t.marketMarkDeliveredBtn}</span>
                           </button>
                         )}
                       </div>
@@ -717,7 +719,7 @@ export default function SellerMarketPanel() {
           {products.length === 0 ? (
             <div className="rounded-[20px] border border-[#DCE8D8] bg-white p-6 text-center shadow-card dark:border-[#26382E] dark:bg-[#16221B]">
               <Package className="mx-auto h-9 w-9 text-[#2E7D32]/50 dark:text-[#8BC34A]/50" />
-              <p className="mt-2 text-sm font-bold">No market products added yet</p>
+              <p className="mt-2 text-sm font-bold">{t.marketNoProductsAdded}</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -735,7 +737,7 @@ export default function SellerMarketPanel() {
                     <div className="min-w-0">
                       <p className="truncate text-sm font-bold">{prod.name}</p>
                       <p className="text-xs text-gray-500 dark:text-gray-400">
-                        {prod.unit} • Stock: {prod.stock}
+                        {prod.unit} • {t.marketStockLabel}: {prod.stock}
                       </p>
                       <p className="text-sm font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
                         ₹{Number(prod.price).toFixed(0)}
@@ -779,21 +781,21 @@ export default function SellerMarketPanel() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="text-xs font-bold text-gray-600 dark:text-gray-300">
-                Shop / Business Name *
+                {t.marketShopNameLabel}
               </label>
               <input
                 type="text"
                 required
                 value={shopName}
                 onChange={(e) => setShopName(e.target.value)}
-                placeholder="e.g. Shree Ganesh Krushi Seva Kendra"
+                placeholder={t.marketShopNamePlaceholder}
                 className="mt-1 w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2.5 text-sm dark:border-[#26382E] dark:bg-[#0B120E]"
               />
             </div>
 
             <div>
               <label className="text-xs font-bold text-gray-600 dark:text-gray-300">
-                Owner Name
+                {t.marketOwnerNameLabel}
               </label>
               <input
                 type="text"
@@ -805,21 +807,21 @@ export default function SellerMarketPanel() {
 
             <div>
               <label className="text-xs font-bold text-gray-600 dark:text-gray-300">
-                Phone *
+                {t.marketPhoneLabel}
               </label>
               <input
                 type="tel"
                 required
                 value={shopPhone}
                 onChange={(e) => setShopPhone(e.target.value)}
-                placeholder="10-digit mobile"
+                placeholder={t.marketPhonePlaceholder}
                 className="mt-1 w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2.5 text-sm dark:border-[#26382E] dark:bg-[#0B120E]"
               />
             </div>
 
             <div>
               <label className="text-xs font-bold text-gray-600 dark:text-gray-300">
-                GST Number (Optional)
+                {t.marketGstLabel}
               </label>
               <input
                 type="text"
@@ -832,14 +834,14 @@ export default function SellerMarketPanel() {
 
           <div>
             <label className="text-xs font-bold text-gray-600 dark:text-gray-300">
-              Shop Address *
+              {t.marketShopAddressLabel}
             </label>
             <input
               type="text"
               required
               value={shopAddress}
               onChange={(e) => setShopAddress(e.target.value)}
-              placeholder="Shop address, Village, Taluka"
+              placeholder={t.marketShopAddressPlaceholder}
               className="mt-1 w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2.5 text-sm dark:border-[#26382E] dark:bg-[#0B120E]"
             />
           </div>
@@ -847,7 +849,7 @@ export default function SellerMarketPanel() {
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-gray-600 dark:text-gray-300">
-                Shop GPS Location (lat / lng) *
+                {t.marketShopGpsLabel}
               </label>
               <button
                 type="button"
@@ -855,7 +857,7 @@ export default function SellerMarketPanel() {
                 className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-3 py-1 text-xs font-bold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]"
               >
                 <Navigation className="h-3 w-3" />
-                <span>Capture GPS</span>
+                <span>{t.marketCaptureGpsBtn}</span>
               </button>
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -883,7 +885,7 @@ export default function SellerMarketPanel() {
           <div className="flex items-center gap-3">
             <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#DCE8D8] bg-[#F5FAF3] px-3.5 py-2 text-xs font-bold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]">
               <Camera className="h-4 w-4" />
-              <span>Upload Shop Photo</span>
+              <span>{t.marketUploadShopPhotoBtn}</span>
               <input
                 type="file"
                 accept="image/*"
@@ -905,7 +907,7 @@ export default function SellerMarketPanel() {
             disabled={savingShop}
             className="ios-btn-primary w-full bg-[#2E7D32] px-5 text-white shadow-sm dark:bg-[#8BC34A] dark:text-[#0B120E]"
           >
-            {savingShop ? "Saving..." : "Save Shop Profile"}
+            {savingShop ? t.marketSavingBtn : t.marketSaveShopBtn}
           </button>
         </form>
       )}
@@ -932,14 +934,14 @@ export default function SellerMarketPanel() {
 
             <div>
               <label className="text-xs font-bold text-gray-600 dark:text-gray-300">
-                Product Name *
+                {t.marketProductNameLabel}
               </label>
               <input
                 type="text"
                 required
                 value={prodName}
                 onChange={(e) => setProdName(e.target.value)}
-                placeholder="e.g. Hybrid Tomato Seeds"
+                placeholder={t.marketProductNamePlaceholder}
                 className="mt-1 w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2.5 text-sm dark:border-[#26382E] dark:bg-[#0B120E]"
               />
             </div>
@@ -947,7 +949,7 @@ export default function SellerMarketPanel() {
             <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className="text-xs font-bold text-gray-600 dark:text-gray-300">
-                  Category *
+                  {t.marketCategoryLabel}
                 </label>
                 <select
                   required
@@ -957,21 +959,21 @@ export default function SellerMarketPanel() {
                 >
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {language === "mr" ? c.name_mr : c.name_en}
+                      {getLocalizedCategoryName(c.slug, t, c, language)}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
                 <label className="text-xs font-bold text-gray-600 dark:text-gray-300">
-                  Unit / Pack *
+                  {t.marketUnitLabel}
                 </label>
                 <input
                   type="text"
                   required
                   value={prodUnit}
                   onChange={(e) => setProdUnit(e.target.value)}
-                  placeholder="e.g. 500g / 1L"
+                  placeholder={t.marketUnitPlaceholder}
                   className="mt-1 w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2.5 text-sm dark:border-[#26382E] dark:bg-[#0B120E]"
                 />
               </div>
@@ -980,7 +982,7 @@ export default function SellerMarketPanel() {
             <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className="text-xs font-bold text-gray-600 dark:text-gray-300">
-                  Price (₹) *
+                  {t.marketPriceFieldLabel}
                 </label>
                 <input
                   type="number"
@@ -994,7 +996,7 @@ export default function SellerMarketPanel() {
               </div>
               <div>
                 <label className="text-xs font-bold text-gray-600 dark:text-gray-300">
-                  Stock Qty *
+                  {t.marketStockQtyLabel}
                 </label>
                 <input
                   type="number"
@@ -1009,7 +1011,7 @@ export default function SellerMarketPanel() {
 
             <div>
               <label className="text-xs font-bold text-gray-600 dark:text-gray-300">
-                Description
+                {t.marketDescFieldLabel}
               </label>
               <textarea
                 rows={2}
@@ -1022,7 +1024,7 @@ export default function SellerMarketPanel() {
             <div className="flex items-center gap-3">
               <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#DCE8D8] bg-[#F5FAF3] px-3.5 py-2 text-xs font-bold text-[#1B5E20] dark:border-[#26382E] dark:bg-[#0B120E] dark:text-[#8BC34A]">
                 <Camera className="h-4 w-4" />
-                <span>Product Image</span>
+                <span>{t.marketProductImgBtn}</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -1044,7 +1046,7 @@ export default function SellerMarketPanel() {
               disabled={savingProduct}
               className="ios-btn-primary w-full bg-[#2E7D32] px-5 text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
             >
-              {savingProduct ? "Saving..." : "Save Product"}
+              {savingProduct ? t.marketSavingBtn : t.marketSaveProductBtn}
             </button>
           </form>
         </div>

@@ -4,13 +4,14 @@ import React from "react";
 import { Clock, Heart, ShieldCheck, X } from "lucide-react";
 import SafePhoto from "@/components/SafePhoto";
 import QuantityStepper from "./QuantityStepper";
-import type { MarketProduct } from "@/lib/marketTypes";
+import { getLocalizedCategoryName, type MarketProduct } from "@/lib/marketTypes";
 
 interface MarketProductDetailModalProps {
   product: MarketProduct | null;
   quantity: number;
   wishlisted: boolean;
   language: string;
+  t: Record<string, string>;
   minsSuffix: string;
   partnerLabel: string;
   inStockLabel: string;
@@ -27,6 +28,7 @@ export default function MarketProductDetailModal({
   quantity,
   wishlisted,
   language,
+  t,
   minsSuffix,
   partnerLabel,
   inStockLabel,
@@ -39,10 +41,15 @@ export default function MarketProductDetailModal({
 }: MarketProductDetailModalProps) {
   if (!product) return null;
 
-  const categoryLabel =
-    language === "mr" && product.category_name_mr
-      ? product.category_name_mr
-      : product.category_name_en;
+  const categoryLabel = getLocalizedCategoryName(
+    product.category_slug,
+    t,
+    {
+      name_en: product.category_name_en,
+      name_mr: product.category_name_mr,
+    },
+    language
+  );
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center sm:p-4">
@@ -116,7 +123,7 @@ export default function MarketProductDetailModal({
 
         <div className="mt-5 flex items-center justify-between gap-3 border-t border-[#E2EDE0] pt-4 dark:border-[#26382E]">
           <div>
-            <p className="text-xs text-gray-500 dark:text-gray-400">Price</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">{t.marketPriceLabel}</p>
             <p className="text-2xl font-extrabold text-[#142815] dark:text-[#F1F5F2]">
               ₹{Number(product.price).toFixed(0)}
             </p>

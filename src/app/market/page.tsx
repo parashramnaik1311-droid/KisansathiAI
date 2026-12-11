@@ -24,12 +24,14 @@ import ProductCard from "@/components/market/ProductCard";
 import MarketProductDetailModal from "@/components/market/MarketProductDetailModal";
 import MarketCartDrawer from "@/components/market/MarketCartDrawer";
 import SellerMarketPanel from "@/components/market/SellerMarketPanel";
-import type {
-  BuyerMarketOrder,
-  MarketBanner,
-  MarketCartItem,
-  MarketCategory,
-  MarketProduct,
+import {
+  getLocalizedCategoryName,
+  getLocalizedOrderStatus,
+  type BuyerMarketOrder,
+  type MarketBanner,
+  type MarketCartItem,
+  type MarketCategory,
+  type MarketProduct,
 } from "@/lib/marketTypes";
 
 const PAGE_SIZE = 20;
@@ -452,7 +454,7 @@ export default function MarketPage() {
         {isOffline && (
           <div className="flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
             <WifiOff className="h-4 w-4 shrink-0" />
-            <span>Offline mode — reconnect to browse live nearby inventory.</span>
+            <span>{t.marketOfflineBanner}</span>
           </div>
         )}
 
@@ -465,14 +467,14 @@ export default function MarketPage() {
           >
             <div className="min-w-0">
               <p className="text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
-                #{routingOrder.order_code} • {routingOrder.status.replace(/_/g, " ").toUpperCase()}
+                #{routingOrder.order_code} • {getLocalizedOrderStatus(routingOrder.status, t)}
               </p>
               <p className="truncate text-xs text-gray-600 dark:text-gray-300">
-                {routingOrder.fulfillment_label} • ETA ~{routingOrder.eta_minutes} mins
+                {t.marketPartnerLabel} • {t.marketEtaPrefix} {routingOrder.eta_minutes} {t.marketEtaMinsUnit}
               </p>
             </div>
             <span className="shrink-0 rounded-full bg-[#E8F5E9] px-3 py-1 text-xs font-bold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
-              Track
+              {t.marketTrackBtn}
             </span>
           </button>
         )}
@@ -533,7 +535,7 @@ export default function MarketPage() {
                 <CategoryChip
                   key={cat.id}
                   category={cat}
-                  label={language === "mr" ? cat.name_mr : cat.name_en}
+                  label={getLocalizedCategoryName(cat.slug, t, cat, language)}
                   selected={selectedCategoryId === cat.id}
                   onSelect={() =>
                     setSelectedCategoryId((prev) => (prev === cat.id ? null : cat.id))
@@ -605,7 +607,7 @@ export default function MarketPage() {
               <MapPin className="mx-auto h-10 w-10 text-[#2E7D32] dark:text-[#8BC34A]" />
               <p className="mt-2 text-base font-bold">{t.selectVillageTitle}</p>
               <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                Set your location to browse products within {deliveryRadiusKm} km.
+                {t.marketSetLocPromptPrefix} {deliveryRadiusKm} km)
               </p>
               <button
                 type="button"
@@ -626,8 +628,8 @@ export default function MarketPage() {
               </h3>
               <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 {!hasNearbySellers
-                  ? `No active partners within ${deliveryRadiusKm} km of ${addressShort}.`
-                  : "Try clearing filters or changing your delivery location."}
+                  ? `${t.marketNoServiceSubPrefix} ${deliveryRadiusKm} ${t.marketNoServiceSubSuffix} ${addressShort}`
+                  : t.marketClearFiltersHint}
               </p>
 
               {!hasNearbySellers && (
@@ -683,7 +685,7 @@ export default function MarketPage() {
                 {loadingMore && (
                   <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#2E7D32] dark:text-[#8BC34A]">
                     <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                    <span>Loading more...</span>
+                    <span>{t.marketLoadMore}</span>
                   </div>
                 )}
               </div>
@@ -704,6 +706,7 @@ export default function MarketPage() {
           detailProduct ? wishlistIds.includes(detailProduct.master_product_id) : false
         }
         language={language}
+        t={t}
         minsSuffix={t.marketMinsSuffix}
         partnerLabel={t.marketPartnerLabel}
         inStockLabel={t.marketInStock}

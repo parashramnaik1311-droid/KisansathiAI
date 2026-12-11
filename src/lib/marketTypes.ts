@@ -255,3 +255,47 @@ export function normalizeProductKey(name: string, unit: string): {
     normalized_unit: norm(unit).replace(/\s+/g, ""),
   };
 }
+
+const SLUG_TO_TRANS_KEY: Record<string, string> = {
+  seeds: "marketCatSeeds",
+  fertilizers: "marketCatFertilizers",
+  pesticides: "marketCatPesticides",
+  tools: "marketCatTools",
+  "animal-feed": "marketCatAnimalFeed",
+  vegetables: "marketCatVegetables",
+  fruits: "marketCatFruits",
+  dairy: "marketCatDairy",
+};
+
+export function getLocalizedCategoryName(
+  slug: string | undefined,
+  t: Record<string, string>,
+  fallback?: { name_en?: string; name_mr?: string; name_hi?: string },
+  language?: string
+): string {
+  const key = slug ? SLUG_TO_TRANS_KEY[slug] : undefined;
+  if (key && t[key]) return t[key];
+  if (language === "mr" && fallback?.name_mr) return fallback.name_mr;
+  if (language === "hi" && fallback?.name_hi) return fallback.name_hi;
+  return fallback?.name_en || fallback?.name_mr || slug || "";
+}
+
+const STATUS_TO_TRANS_KEY: Record<string, string> = {
+  placed: "marketStatusPlaced",
+  routing: "marketStatusRouting",
+  accepted: "marketStatusAccepted",
+  packed: "marketStatusPacked",
+  out_for_delivery: "marketStatusOutForDelivery",
+  delivered: "marketStatusDelivered",
+  cancelled: "marketStatusCancelled",
+  unfulfilled: "marketStatusUnfulfilled",
+};
+
+export function getLocalizedOrderStatus(
+  status: string,
+  t: Record<string, string>
+): string {
+  const key = STATUS_TO_TRANS_KEY[status];
+  if (key && t[key]) return t[key];
+  return status.replace(/_/g, " ");
+}

@@ -18,7 +18,11 @@ import {
 import SafePhoto from "@/components/SafePhoto";
 import QuantityStepper from "./QuantityStepper";
 import { openRazorpayCheckout } from "@/lib/razorpayClient";
-import type { BuyerMarketOrder, MarketCartItem } from "@/lib/marketTypes";
+import {
+  getLocalizedOrderStatus,
+  type BuyerMarketOrder,
+  type MarketCartItem,
+} from "@/lib/marketTypes";
 
 interface MarketCartDrawerProps {
   open: boolean;
@@ -97,11 +101,11 @@ export default function MarketCartDrawer({
 
   const handleCheckout = async () => {
     if (!accessToken) {
-      setErrorMsg("Please sign in to place an order.");
+      setErrorMsg(t.marketSignInOrderErr);
       return;
     }
     if (!lat || !lng || !address.trim()) {
-      setErrorMsg("Please select your delivery location and enter an address.");
+      setErrorMsg(t.marketAddressRequiredErr);
       return;
     }
     if (cartItems.length === 0) return;
@@ -269,7 +273,7 @@ export default function MarketCartDrawer({
                     type="text"
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
-                    placeholder="House / Farm / Landmark, Village"
+                    placeholder={t.marketAddressPlaceholder}
                     className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3.5 py-2.5 text-sm focus:border-[#2E7D32] focus:outline-none dark:border-[#26382E] dark:bg-[#0B120E]"
                   />
                 </div>
@@ -322,7 +326,7 @@ export default function MarketCartDrawer({
             <div className="py-10 text-center space-y-2">
               <Truck className="mx-auto h-10 w-10 text-[#2E7D32]/50 dark:text-[#8BC34A]/50" />
               <p className="text-sm font-bold text-gray-600 dark:text-gray-300">
-                No recent market orders
+                {t.marketNoRecentOrders}
               </p>
             </div>
           ) : (
@@ -336,7 +340,7 @@ export default function MarketCartDrawer({
                     <div>
                       <p className="text-sm font-extrabold">#{ord.order_code}</p>
                       <p className="text-[11px] font-medium text-gray-500 dark:text-gray-400">
-                        {ord.fulfillment_label || t.marketTrackAnonymousNote}
+                        {t.marketTrackAnonymousNote}
                       </p>
                     </div>
                     <span
@@ -344,7 +348,7 @@ export default function MarketCartDrawer({
                         ord.status
                       )}`}
                     >
-                      {ord.status.replace(/_/g, " ")}
+                      {getLocalizedOrderStatus(ord.status, t)}
                     </span>
                   </div>
 
@@ -369,10 +373,12 @@ export default function MarketCartDrawer({
                         <Clock className="h-3.5 w-3.5" />
                       )}
                       {ord.status === "routing"
-                        ? "Matching nearest partner..."
-                        : `ETA ~${ord.eta_minutes} mins`}
+                        ? t.marketMatchingPartner
+                        : `${t.marketEtaPrefix} ${ord.eta_minutes} ${t.marketEtaMinsUnit}`}
                     </span>
-                    <span className="font-extrabold">Total ₹{Number(ord.total).toFixed(0)}</span>
+                    <span className="font-extrabold">
+                      {t.marketTotalLabel} ₹{Number(ord.total).toFixed(0)}
+                    </span>
                   </div>
 
                   {["placed", "routing", "accepted"].includes(ord.status) && (

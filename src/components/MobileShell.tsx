@@ -13,6 +13,7 @@ import {
   User,
   Store,
   ShoppingBag,
+  ShoppingBasket,
   BellRing,
   X,
   MessageSquare,
@@ -101,7 +102,7 @@ export default function MobileShell({ children }: { children: React.ReactNode })
   const isSellerMode = isSeller && appMode === "seller";
 
   useEffect(() => {
-    if (!authLoading && !isSellerMode && pathname.startsWith("/seller")) {
+    if (!authLoading && !isSellerMode && pathname === "/seller") {
       router.replace("/");
     }
   }, [authLoading, isSellerMode, pathname, router]);
@@ -109,6 +110,7 @@ export default function MobileShell({ children }: { children: React.ReactNode })
   const DESKTOP_NAV = isSellerMode
     ? [
         { href: "/", label: t.navSellerHub, icon: Store },
+        { href: "/seller/market", label: t.navMarket, icon: ShoppingBasket },
         { href: "/seller", label: t.tabEnquiries, icon: MessageSquare },
         { href: "/orders", label: t.myOrdersLabel, icon: ShoppingBag },
         { href: "/bookings", label: t.catBookings, icon: CalendarCheck },
@@ -118,6 +120,7 @@ export default function MobileShell({ children }: { children: React.ReactNode })
       ]
     : [
         { href: "/", label: t.navHome, icon: Home },
+        { href: "/market", label: t.navMarket, icon: ShoppingBasket },
         { href: "/scan", label: t.navScan, icon: ScanLine },
         { href: "/weather", label: t.catWeather, icon: Droplets },
         { href: "/mandi", label: t.catMandi, icon: TrendingUp },

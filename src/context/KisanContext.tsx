@@ -1388,17 +1388,20 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
       }
       try {
         const headers = { Authorization: `Bearer ${accessToken}` };
-        const [provRes, shopRes] = await Promise.all([
+        const [provRes, shopRes, bizRes] = await Promise.all([
           fetch("/api/providers?ownerOnly=true", { headers }),
           fetch("/api/shops?ownerOnly=true&includeOsm=false", { headers }),
+          fetch("/api/market/seller/business", { headers }),
         ]);
-        const [provJ, shopJ] = await Promise.all([
+        const [provJ, shopJ, bizJ] = await Promise.all([
           provRes.json().catch(() => ({})),
           shopRes.json().catch(() => ({})),
+          bizRes.json().catch(() => ({})),
         ]);
         const hasProv = Array.isArray(provJ.providers) && provJ.providers.length > 0;
         const hasShop = Array.isArray(shopJ.shops) && shopJ.shops.length > 0;
-        const sellerFound = hasProv || hasShop;
+        const hasBiz = Boolean(bizJ?.business?.id);
+        const sellerFound = hasProv || hasShop || hasBiz;
         isSellerRef.current = sellerFound;
         setIsSeller(sellerFound);
         try {

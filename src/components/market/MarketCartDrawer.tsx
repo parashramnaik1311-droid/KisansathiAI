@@ -11,10 +11,13 @@ import {
   Loader2,
   MapPin,
   Package,
+  Phone,
   QrCode,
   ShieldCheck,
   ShoppingBag,
+  Trash2,
   Truck,
+  User,
   Wallet,
   X,
   XCircle,
@@ -81,6 +84,8 @@ export default function MarketCartDrawer({
   onCancelOrder,
 }: MarketCartDrawerProps) {
   const [address, setAddress] = useState(defaultAddress);
+  const [receiverName, setReceiverName] = useState(buyerName);
+  const [receiverPhone, setReceiverPhone] = useState(buyerPhone);
   const [paymentMethod, setPaymentMethod] = useState<
     "cod" | "upi_qr" | "wallet" | "razorpay"
   >("cod");
@@ -90,6 +95,7 @@ export default function MarketCartDrawer({
   const [upiQrDataUrl, setUpiQrDataUrl] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [justPlacedCode, setJustPlacedCode] = useState<string | null>(null);
   const [tab, setTab] = useState<"cart" | "orders">(
     cartItems.length > 0 ? "cart" : "orders"
   );
@@ -99,10 +105,19 @@ export default function MarketCartDrawer({
   }, [defaultAddress, address]);
 
   React.useEffect(() => {
+    if (buyerName && !receiverName) setReceiverName(buyerName);
+  }, [buyerName, receiverName]);
+
+  React.useEffect(() => {
+    if (buyerPhone && !receiverPhone) setReceiverPhone(buyerPhone);
+  }, [buyerPhone, receiverPhone]);
+
+  React.useEffect(() => {
     if (open) {
       setTab(cartItems.length > 0 ? "cart" : "orders");
       setCheckoutStep("summary");
       setErrorMsg(null);
+      setJustPlacedCode(null);
     }
   }, [open, cartItems.length]);
 
@@ -164,7 +179,6 @@ export default function MarketCartDrawer({
       let razorpayPayload: Record<string, string> = {};
 
       if (method === "razorpay" || (method === "upi_qr" && extra?.vpaApp)) {
-        // Attempt Razorpay checkout if configured, otherwise allow direct UPI QR confirm
         const orderRes = await fetch("/api/razorpay/create-order", {
           method: "POST",
           headers: {
@@ -185,8 +199,8 @@ export default function MarketCartDrawer({
             amountPaise: Math.round(subtotal * 100),
             description: "MeKisan OS Market Order",
             prefill: {
-              name: buyerName,
-              contact: buyerPhone,
+              name: receiverName.trim() || buyerName,
+              contact: receiverPhone.trim() || buyerPhone,
               ...(method === "upi_qr"
                 ? { method: "upi" as const, vpa: extra?.upiId }
                 : {}),
@@ -214,8 +228,8 @@ export default function MarketCartDrawer({
           Authorization: `Bearer ${accessToken}`,
         },
         body: JSON.stringify({
-          buyer_name: buyerName,
-          buyer_phone: buyerPhone,
+          buyer_name: receiverName.trim() || buyerName,
+          buyer_phone: receiverPhone.trim() || buyerPhone,
           delivery_lat: lat,
           delivery_lng: lng,
           delivery_address: address.trim(),
@@ -234,6 +248,7 @@ export default function MarketCartDrawer({
       }
 
       onOrderPlaced(json.order);
+      setJustPlacedCode(json.order.order_code || null);
       setCheckoutStep("summary");
       setTab("orders");
     } catch (err) {
@@ -245,7 +260,7 @@ export default function MarketCartDrawer({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center sm:p-4">
-      <div className="flex max-h-[90vh] w-full max-w-lg flex-col rounded-t-[28px] bg-white text-[#142815] shadow-2xl dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] sm:rounded-[28px]">
+      <div className="flex max-h-[92vh] w-full max-w-lg flex-col rounded-t-[28px] bg-white text-[#142815] shadow-2xl dark:border dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#F1F5F2] sm:rounded-[28px]">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#E2EDE0] px-5 py-4 dark:border-[#26382E]">
           <div className="flex items-center gap-2">
@@ -325,6 +340,28 @@ export default function MarketCartDrawer({
                   </span>
                 </div>
 
+                {/* Bill Breakdown */}
+                <div className="rounded-2xl border border-[#E2EDE0] bg-[#F5FAF3] p-3.5 text-xs space-y-1.5 dark:border-[#26382E] dark:bg-[#0B120E]">
+                  <div className="flex justify-between">
+                    <span className="text-gray-600 dark:text-gray-400">
+                      {t.marketItemTotalLabel}
+                    </span>
+                    <span className="font-bold">₹{subtotal.toFixed(0)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-600 dark:text-gray-400">
+                      {t.marketDeliveryFeeLabel}
+                    </span>
+                    <span className="font-bold text-[#2E7D32] dark:text-[#8BC34A]">
+                      {t.marketFreeLabel}
+                    </span>
+                  </div>
+                  <div className="flex justify-between border-t border-[#DCE8D8] pt-1.5 text-sm font-extrabold dark:border-[#26382E]">
+                    <span>{t.marketTotalLabel}</span>
+                    <span>₹{subtotal.toFixed(0)}</span>
+                  </div>
+                </div>
+
                 <div className="space-y-2">
                   <p className="text-xs font-bold text-gray-600 dark:text-gray-300">
                     {t.marketPaymentMethodLabel}
@@ -380,9 +417,9 @@ export default function MarketCartDrawer({
                   {cartItems.map((item) => (
                     <div
                       key={item.master_product_id}
-                      className="flex items-center justify-between gap-3 rounded-2xl border border-[#E2EDE0] bg-[#F5FAF3] p-3 dark:border-[#26382E] dark:bg-[#0B120E]"
+                      className="flex items-center justify-between gap-2.5 rounded-2xl border border-[#E2EDE0] bg-[#F5FAF3] p-3 dark:border-[#26382E] dark:bg-[#0B120E]"
                     >
-                      <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex min-w-0 items-center gap-2.5">
                         <SafePhoto
                           src={item.image_url || "/images/carousel/seed.jpg"}
                           alt={item.name}
@@ -391,20 +428,61 @@ export default function MarketCartDrawer({
                         <div className="min-w-0">
                           <p className="truncate text-sm font-bold">{item.name}</p>
                           <p className="text-xs text-gray-500 dark:text-gray-400">
-                            {item.unit} • ₹{Number(item.price).toFixed(0)}
+                            {item.unit} • ₹{Number(item.price).toFixed(0)} × {item.quantity} ={" "}
+                            <span className="font-bold text-[#142815] dark:text-[#F1F5F2]">
+                              ₹{(Number(item.price) * item.quantity).toFixed(0)}
+                            </span>
                           </p>
                         </div>
                       </div>
-                      <QuantityStepper
-                        quantity={item.quantity}
-                        onIncrement={() => onUpdateQty(item.master_product_id, item.quantity + 1)}
-                        onDecrement={() => onUpdateQty(item.master_product_id, item.quantity - 1)}
-                      />
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <QuantityStepper
+                          quantity={item.quantity}
+                          onIncrement={() => onUpdateQty(item.master_product_id, item.quantity + 1)}
+                          onDecrement={() => onUpdateQty(item.master_product_id, item.quantity - 1)}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => onUpdateQty(item.master_product_id, 0)}
+                          aria-label="Remove item"
+                          className="flex h-8 w-8 items-center justify-center rounded-full bg-rose-50 text-rose-600 transition hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-300"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
 
-                <div className="space-y-1.5">
+                {/* Receiver & Delivery Details */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="flex items-center gap-1 text-[11px] font-bold text-gray-600 dark:text-gray-300">
+                      <User className="h-3 w-3 text-[#2E7D32] dark:text-[#8BC34A]" />
+                      <span>{t.marketReceiverNameLabel}</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={receiverName}
+                      onChange={(e) => setReceiverName(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 text-xs focus:border-[#2E7D32] focus:outline-none dark:border-[#26382E] dark:bg-[#0B120E]"
+                    />
+                  </div>
+                  <div>
+                    <label className="flex items-center gap-1 text-[11px] font-bold text-gray-600 dark:text-gray-300">
+                      <Phone className="h-3 w-3 text-[#2E7D32] dark:text-[#8BC34A]" />
+                      <span>{t.marketReceiverPhoneLabel}</span>
+                    </label>
+                    <input
+                      type="tel"
+                      value={receiverPhone}
+                      onChange={(e) => setReceiverPhone(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3 py-2 text-xs focus:border-[#2E7D32] focus:outline-none dark:border-[#26382E] dark:bg-[#0B120E]"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
                   <label className="flex items-center gap-1.5 text-xs font-bold text-gray-600 dark:text-gray-300">
                     <MapPin className="h-3.5 w-3.5 text-[#2E7D32] dark:text-[#8BC34A]" />
                     <span>{t.marketDeliveryAddressLabel}</span>
@@ -418,9 +496,22 @@ export default function MarketCartDrawer({
                   />
                 </div>
 
-                <div className="flex items-center gap-2 rounded-xl bg-[#F5FAF3] px-3 py-2 text-xs font-semibold text-[#1B5E20] dark:bg-[#0B120E] dark:text-[#A5D6A7]">
-                  <ShieldCheck className="h-4 w-4 shrink-0" />
-                  <span>{t.marketPartnerLabel}</span>
+                {/* Bill Preview */}
+                <div className="rounded-2xl border border-[#E2EDE0] bg-[#F5FAF3] p-3 text-xs space-y-1 dark:border-[#26382E] dark:bg-[#0B120E]">
+                  <div className="flex justify-between">
+                    <span className="text-gray-600 dark:text-gray-400">
+                      {t.marketItemTotalLabel}
+                    </span>
+                    <span className="font-bold">₹{subtotal.toFixed(0)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-600 dark:text-gray-400">
+                      {t.marketDeliveryFeeLabel}
+                    </span>
+                    <span className="font-bold text-[#2E7D32] dark:text-[#8BC34A]">
+                      {t.marketFreeLabel}
+                    </span>
+                  </div>
                 </div>
 
                 {errorMsg && (
@@ -430,77 +521,90 @@ export default function MarketCartDrawer({
                 )}
               </>
             )
-          ) : activeOrders.length === 0 ? (
-            <div className="py-10 text-center space-y-2">
-              <Truck className="mx-auto h-10 w-10 text-[#2E7D32]/50 dark:text-[#8BC34A]/50" />
-              <p className="text-sm font-bold text-gray-600 dark:text-gray-300">
-                {t.marketNoRecentOrders}
-              </p>
-            </div>
           ) : (
-            <div className="space-y-3">
-              {activeOrders.map((ord) => (
-                <div
-                  key={ord.id}
-                  className="rounded-2xl border border-[#E2EDE0] bg-[#F5FAF3] p-3.5 space-y-2 dark:border-[#26382E] dark:bg-[#0B120E]"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-extrabold">#{ord.order_code}</p>
-                      <p className="text-[11px] font-medium text-gray-500 dark:text-gray-400">
-                        {t.marketTrackAnonymousNote}
-                      </p>
-                    </div>
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-[11px] font-bold uppercase ${getStatusColor(
-                        ord.status
-                      )}`}
-                    >
-                      {getLocalizedOrderStatus(ord.status, t)}
-                    </span>
-                  </div>
-
-                  <div className="space-y-1 text-xs">
-                    {ord.items.map((it) => (
-                      <div key={it.id} className="flex justify-between">
-                        <span className="truncate pr-2">
-                          {it.quantity}× {it.product_name} ({it.unit})
-                        </span>
-                        <span className="font-bold">₹{Number(it.line_total).toFixed(0)}</span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center justify-between border-t border-[#DCE8D8] pt-2 text-xs dark:border-[#26382E]">
-                    <span className="flex items-center gap-1 font-semibold text-[#2E7D32] dark:text-[#8BC34A]">
-                      {ord.status === "delivered" ? (
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                      ) : ord.status === "unfulfilled" || ord.status === "cancelled" ? (
-                        <XCircle className="h-3.5 w-3.5 text-rose-500" />
-                      ) : (
-                        <Clock className="h-3.5 w-3.5" />
-                      )}
-                      {ord.status === "routing"
-                        ? t.marketMatchingPartner
-                        : `${t.marketEtaPrefix} ${ord.eta_minutes} ${t.marketEtaMinsUnit}`}
-                    </span>
-                    <span className="font-extrabold">
-                      {t.marketTotalLabel} ₹{Number(ord.total).toFixed(0)}
-                    </span>
-                  </div>
-
-                  {["placed", "routing", "accepted"].includes(ord.status) && (
-                    <button
-                      type="button"
-                      onClick={() => void onCancelOrder(ord.id)}
-                      className="w-full rounded-xl border border-rose-200 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-50 dark:border-rose-900/60 dark:text-rose-300"
-                    >
-                      {t.marketCancelOrder}
-                    </button>
-                  )}
+            <>
+              {justPlacedCode && (
+                <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-200">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span>
+                    #{justPlacedCode} — {t.marketOrderConfirmedBanner}
+                  </span>
                 </div>
-              ))}
-            </div>
+              )}
+
+              {activeOrders.length === 0 ? (
+                <div className="py-10 text-center space-y-2">
+                  <Truck className="mx-auto h-10 w-10 text-[#2E7D32]/50 dark:text-[#8BC34A]/50" />
+                  <p className="text-sm font-bold text-gray-600 dark:text-gray-300">
+                    {t.marketNoRecentOrders}
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {activeOrders.map((ord) => (
+                    <div
+                      key={ord.id}
+                      className="rounded-2xl border border-[#E2EDE0] bg-[#F5FAF3] p-3.5 space-y-2 dark:border-[#26382E] dark:bg-[#0B120E]"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <p className="text-sm font-extrabold">#{ord.order_code}</p>
+                          <p className="text-[11px] font-medium text-gray-500 dark:text-gray-400">
+                            {t.marketTrackAnonymousNote}
+                          </p>
+                        </div>
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-bold uppercase ${getStatusColor(
+                            ord.status
+                          )}`}
+                        >
+                          {getLocalizedOrderStatus(ord.status, t)}
+                        </span>
+                      </div>
+
+                      <div className="space-y-1 text-xs">
+                        {ord.items.map((it) => (
+                          <div key={it.id} className="flex justify-between">
+                            <span className="truncate pr-2">
+                              {it.quantity}× {it.product_name} ({it.unit})
+                            </span>
+                            <span className="font-bold">₹{Number(it.line_total).toFixed(0)}</span>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="flex items-center justify-between border-t border-[#DCE8D8] pt-2 text-xs dark:border-[#26382E]">
+                        <span className="flex items-center gap-1 font-semibold text-[#2E7D32] dark:text-[#8BC34A]">
+                          {ord.status === "delivered" ? (
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          ) : ord.status === "unfulfilled" || ord.status === "cancelled" ? (
+                            <XCircle className="h-3.5 w-3.5 text-rose-500" />
+                          ) : (
+                            <Clock className="h-3.5 w-3.5" />
+                          )}
+                          {ord.status === "routing"
+                            ? t.marketMatchingPartner
+                            : `${t.marketEtaPrefix} ${ord.eta_minutes} ${t.marketEtaMinsUnit}`}
+                        </span>
+                        <span className="font-extrabold">
+                          {t.marketTotalLabel} ₹{Number(ord.total).toFixed(0)}
+                        </span>
+                      </div>
+
+                      {["placed", "routing", "accepted"].includes(ord.status) && (
+                        <button
+                          type="button"
+                          onClick={() => void onCancelOrder(ord.id)}
+                          className="w-full rounded-xl border border-rose-200 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-50 dark:border-rose-900/60 dark:text-rose-300"
+                        >
+                          {t.marketCancelOrder}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
           )}
         </div>
 

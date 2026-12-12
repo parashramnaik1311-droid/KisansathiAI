@@ -782,7 +782,7 @@ export default function MarketPage() {
       {totalCartCount > 0 &&
         !cartOpen &&
         !(isSellerMode && sellerView === "manage") && (
-          <div className="fixed inset-x-0 bottom-[76px] z-30 mx-auto max-w-lg px-4 lg:bottom-5">
+          <div className="fixed inset-x-0 bottom-[82px] z-40 mx-auto max-w-lg px-4 lg:bottom-5">
             <button
               type="button"
               onClick={() => setCartOpen(true)}

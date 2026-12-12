@@ -3,8 +3,12 @@ import fs from "node:fs";
 import path from "node:path";
 
 const root = process.cwd();
-const migrationSql = fs.readFileSync(
+const migration027 = fs.readFileSync(
   path.join(root, "supabase/migrations/027_hyperlocal_market_system.sql"),
+  "utf8"
+);
+const migration028 = fs.readFileSync(
+  path.join(root, "supabase/migrations/028_market_radius_exclusion_and_fast_catalog.sql"),
   "utf8"
 );
 const marketTypesTs = fs.readFileSync(
@@ -20,23 +24,24 @@ const ordersRouteJs = fs.readFileSync(
   "utf8"
 );
 
-// Check 1: PostGIS + GIST index + ST_DWithin radius filter (1 km default)
-assert.match(migrationSql, /CREATE EXTENSION IF NOT EXISTS postgis;/);
-assert.match(migrationSql, /USING GIST \(location\)/);
-assert.match(migrationSql, /ST_DWithin\(b\.location,\s*v_buyer_point,\s*v_radius_m\)/);
-assert.match(migrationSql, /delivery_radius_km NUMERIC\(6, 2\) NOT NULL DEFAULT 1\.00/);
+// Check 1: PostGIS + GIST index + 1 km exclusion rule in 028
+assert.match(migration027, /CREATE EXTENSION IF NOT EXISTS postgis;/);
+assert.match(migration027, /USING GIST \(location\)/);
+assert.match(migration028, /NOT ST_DWithin\(b\.location,\s*v_order\.delivery_location,\s*v_radius_m\)/);
+assert.match(migration028, /NOT ST_DWithin\(b\.location,\s*v_buyer_point,\s*v_radius_m\)/);
+assert.match(migration028, /b\.owner_id <> v_order\.buyer_id/);
 
 // Check 2: Businesses RLS has NO buyer select policy & market_orders revokes accepted_business_id
-assert.match(migrationSql, /ON public\.businesses FOR SELECT TO authenticated\s+USING \(auth\.uid\(\) = owner_id\)/);
-assert.match(migrationSql, /REVOKE SELECT \(accepted_business_id\) ON public\.market_orders FROM anon, authenticated;/);
-assert.match(migrationSql, /CREATE OR REPLACE VIEW public\.buyer_market_orders_view/);
+assert.match(migration027, /ON public\.businesses FOR SELECT TO authenticated\s+USING \(auth\.uid\(\) = owner_id\)/);
+assert.match(migration027, /REVOKE SELECT \(accepted_business_id\) ON public\.market_orders FROM anon, authenticated;/);
+assert.match(migration027, /CREATE OR REPLACE VIEW public\.buyer_market_orders_view/);
 
 // Check 3: Atomic accept lock & unfulfilled fallback when exhausted
 assert.match(
-  migrationSql,
+  migration027,
   /UPDATE public\.market_orders[\s\S]*SET status = 'accepted',[\s\S]*WHERE id = p_order_id[\s\S]*AND status IN \('placed', 'routing'\)[\s\S]*AND accepted_business_id IS NULL[\s\S]*RETURNING \* INTO v_order/
 );
-assert.match(migrationSql, /SET status = 'unfulfilled'/);
+assert.match(migration028, /SET status = 'unfulfilled'/);
 
 // Check 4: Buyer API sanitizers strip every forbidden seller identity key
 assert.match(catalogRouteJs, /sanitizeBuyerProduct/);
@@ -61,7 +66,6 @@ const forbiddenKeys = [
   "gst_no",
 ];
 
-// Simulate sanitizeBuyerProduct & sanitizeBuyerOrder allowlists against polluted DB row
 const pollutedProduct = {
   master_product_id: "mp-1",
   name: "Hybrid Tomato Seeds",
@@ -74,9 +78,9 @@ const pollutedProduct = {
   image_url: "/images/carousel/seed.jpg",
   description: "High yield",
   in_stock: true,
-  delivery_eta_mins: 10,
+  delivery_eta_mins: 15,
   fulfillment_label: "Sold & fulfilled by Kisan OS Partner",
-  // Polluted seller fields that must never leak:
+  is_serviceable: true,
   business_id: "biz-secret",
   shop_name: "Secret Agro Kendra",
   owner_id: "owner-secret",
@@ -86,7 +90,6 @@ const pollutedProduct = {
   seller_lng: 73.85,
 };
 
-// Replicate exact allowlist from sanitizeBuyerProduct
 const cleanProduct = {
   master_product_id: String(pollutedProduct.master_product_id || ""),
   name: String(pollutedProduct.name || ""),
@@ -103,6 +106,7 @@ const cleanProduct = {
   fulfillment_label: String(
     pollutedProduct.fulfillment_label || "Sold & fulfilled by Kisan OS Partner"
   ),
+  is_serviceable: Boolean(pollutedProduct.is_serviceable),
 };
 
 for (const key of forbiddenKeys) {
@@ -110,4 +114,4 @@ for (const key of forbiddenKeys) {
 }
 assert.ok(marketTypesTs.includes("FORBIDDEN_SELLER_KEYS"));
 
-console.log("All hyperlocal Market SQL, RLS, atomic dispatch & zero-seller-leakage assertions passed!");
+console.log("All hyperlocal Market SQL, 1km exclusion, RLS, atomic dispatch & zero-seller-leakage assertions passed!");

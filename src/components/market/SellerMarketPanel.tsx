@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { useKisan } from "@/context/KisanContext";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
+import { getMarketTranslations } from "@/lib/marketTranslations";
 import SafePhoto from "@/components/SafePhoto";
 import { compressImageFile } from "@/lib/compressImage";
 import {
@@ -39,7 +40,7 @@ type SellerSubTab = "incoming" | "products" | "shop";
 
 export default function SellerMarketPanel() {
   const {
-    t,
+    t: baseT,
     language,
     accessToken,
     location,
@@ -47,6 +48,11 @@ export default function SellerMarketPanel() {
     farmerPhone,
     refreshSellerStatus,
   } = useKisan();
+
+  const t = React.useMemo(
+    () => ({ ...baseT, ...getMarketTranslations(language) }),
+    [baseT, language]
+  );
 
   const [tab, setTab] = useState<SellerSubTab>("incoming");
   const [business, setBusiness] = useState<SellerBusinessProfile | null>(null);

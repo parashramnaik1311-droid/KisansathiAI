@@ -193,15 +193,18 @@ export async function POST(request) {
 
     if (rpcErr || !rpcRes?.ok) {
       const msg = rpcErr?.message || rpcRes?.error || "Could not place order";
-      const isOutOfRadius = /ITEM_OUT_OF_STOCK_OR_OUT_OF_RADIUS/i.test(msg);
+      const isUnavailable =
+        /ITEM_OUT_OF_STOCK_OR_OUT_OF_RADIUS|SERVICE_NOT_AVAILABLE_OR_OUT_OF_STOCK/i.test(
+          msg
+        );
       return NextResponse.json(
         {
-          error: isOutOfRadius
-            ? "One or more items are unavailable or out of stock within your delivery radius."
+          error: isUnavailable
+            ? "Service is currently not available for your delivery location (sellers within 1 km of buyer or same-account sellers cannot receive orders)."
             : msg,
-          code: isOutOfRadius ? "OUT_OF_RADIUS_OR_STOCK" : "ORDER_FAILED",
+          code: isUnavailable ? "SERVICE_UNAVAILABLE_FOR_LOCATION" : "ORDER_FAILED",
         },
-        { status: isOutOfRadius ? 409 : 400 }
+        { status: isUnavailable ? 409 : 400 }
       );
     }
 

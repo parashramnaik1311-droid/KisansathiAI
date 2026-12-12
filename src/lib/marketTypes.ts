@@ -36,6 +36,7 @@ export interface MarketProduct {
   in_stock: boolean;
   delivery_eta_mins: number;
   fulfillment_label: string;
+  is_serviceable?: boolean;
 }
 
 export interface MarketCartItem {
@@ -197,6 +198,8 @@ export function sanitizeBuyerProduct(row: Record<string, unknown>): MarketProduc
     fulfillment_label: String(
       row.fulfillment_label || "Sold & fulfilled by Kisan OS Partner"
     ),
+    is_serviceable:
+      row.is_serviceable === undefined ? true : Boolean(row.is_serviceable),
   };
 }
 

@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   Bell,
   CheckCircle2,
-  MapPin,
   RefreshCw,
   Search,
   Sparkles,
@@ -15,15 +15,12 @@ import {
 } from "lucide-react";
 import { useKisan } from "@/context/KisanContext";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
-import LocationModal from "@/components/LocationModal";
+import { getMarketTranslations } from "@/lib/marketTranslations";
 import LocationHeader from "@/components/market/LocationHeader";
 import CategoryChip from "@/components/market/CategoryChip";
 import PromoBannerCarousel from "@/components/market/PromoBannerCarousel";
 import SectionHeader from "@/components/market/SectionHeader";
 import ProductCard from "@/components/market/ProductCard";
-import MarketProductDetailModal from "@/components/market/MarketProductDetailModal";
-import MarketCartDrawer from "@/components/market/MarketCartDrawer";
-import SellerMarketPanel from "@/components/market/SellerMarketPanel";
 import {
   getLocalizedCategoryName,
   getLocalizedOrderStatus,
@@ -34,12 +31,38 @@ import {
   type MarketProduct,
 } from "@/lib/marketTypes";
 
+// Lazy-load heavy modals, drawers, and seller panel so initial Market load stays fast
+const LocationModal = dynamic(() => import("@/components/LocationModal"), {
+  ssr: false,
+});
+const MarketProductDetailModal = dynamic(
+  () => import("@/components/market/MarketProductDetailModal"),
+  { ssr: false }
+);
+const MarketCartDrawer = dynamic(
+  () => import("@/components/market/MarketCartDrawer"),
+  { ssr: false }
+);
+const SellerMarketPanel = dynamic(
+  () => import("@/components/market/SellerMarketPanel"),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="space-y-3">
+        <div className="h-24 animate-pulse rounded-[20px] bg-white dark:bg-[#16221B]" />
+        <div className="h-44 animate-pulse rounded-[20px] bg-white dark:bg-[#16221B]" />
+      </div>
+    ),
+  }
+);
+
 const PAGE_SIZE = 20;
+const CATALOG_CACHE_KEY = "kisan_market_catalog_cache_v2";
 
 export default function MarketPage() {
   const router = useRouter();
   const {
-    t,
+    t: baseT,
     language,
     location,
     detectGpsLocation,
@@ -50,6 +73,11 @@ export default function MarketPage() {
     isSeller,
     appMode,
   } = useKisan();
+
+  const t = useMemo(
+    () => ({ ...baseT, ...getMarketTranslations(language) }),
+    [baseT, language]
+  );
 
   const isSellerMode = isSeller && appMode === "seller";
   const [sellerView, setSellerView] = useState<"market" | "manage">("market");
@@ -65,7 +93,7 @@ export default function MarketPage() {
   const [banners, setBanners] = useState<MarketBanner[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [products, setProducts] = useState<MarketProduct[]>([]);
-  const [hasNearbySellers, setHasNearbySellers] = useState<boolean>(true);
+  const [hasServiceableSellers, setHasServiceableSellers] = useState<boolean>(true);
   const [deliveryRadiusKm, setDeliveryRadiusKm] = useState<number>(1);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
@@ -86,8 +114,14 @@ export default function MarketPage() {
   const [cartOpen, setCartOpen] = useState(false);
   const [activeOrders, setActiveOrders] = useState<BuyerMarketOrder[]>([]);
 
-  // Infinite scroll sentinel
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const hasRoutingOrderRef = useRef(false);
+
+  useEffect(() => {
+    hasRoutingOrderRef.current = activeOrders.some(
+      (o) => o.status === "routing" || o.status === "placed"
+    );
+  }, [activeOrders]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -105,7 +139,32 @@ export default function MarketPage() {
     }
   }, []);
 
-  // Auto-request GPS if no saved location yet
+  // Hydrate cached catalog, cart, and wishlist immediately for 0ms perceived render
+  useEffect(() => {
+    try {
+      const cachedCat = localStorage.getItem(CATALOG_CACHE_KEY);
+      if (cachedCat) {
+        const parsed = JSON.parse(cachedCat);
+        if (Array.isArray(parsed?.categories)) setCategories(parsed.categories);
+        if (Array.isArray(parsed?.banners)) setBanners(parsed.banners);
+        if (Array.isArray(parsed?.products)) {
+          setProducts(parsed.products);
+          setLoading(false);
+        }
+      }
+      const savedCart = localStorage.getItem("kisan_market_cart_v1");
+      if (savedCart) {
+        const parsed = JSON.parse(savedCart);
+        if (Array.isArray(parsed)) setCartItems(parsed);
+      }
+      const savedWish = localStorage.getItem("kisan_market_wishlist_v1");
+      if (savedWish) {
+        const parsed = JSON.parse(savedWish);
+        if (Array.isArray(parsed)) setWishlistIds(parsed);
+      }
+    } catch {}
+  }, []);
+
   useEffect(() => {
     if (!location) {
       detectGpsLocation();
@@ -119,22 +178,6 @@ export default function MarketPage() {
     }, 300);
     return () => window.clearTimeout(timer);
   }, [searchInput]);
-
-  // Load persisted cart from localStorage + sync server cart/wishlist
-  useEffect(() => {
-    try {
-      const savedCart = localStorage.getItem("kisan_market_cart_v1");
-      if (savedCart) {
-        const parsed = JSON.parse(savedCart);
-        if (Array.isArray(parsed)) setCartItems(parsed);
-      }
-      const savedWish = localStorage.getItem("kisan_market_wishlist_v1");
-      if (savedWish) {
-        const parsed = JSON.parse(savedWish);
-        if (Array.isArray(parsed)) setWishlistIds(parsed);
-      }
-    } catch {}
-  }, []);
 
   useEffect(() => {
     try {
@@ -152,7 +195,7 @@ export default function MarketPage() {
     async (targetPage: number, opts?: { append?: boolean; isRefresh?: boolean }) => {
       if (opts?.append) setLoadingMore(true);
       else if (opts?.isRefresh) setRefreshing(true);
-      else setLoading(true);
+      else if (products.length === 0) setLoading(true);
 
       setErrorMsg(null);
       try {
@@ -167,7 +210,7 @@ export default function MarketPage() {
         params.set("pageSize", String(PAGE_SIZE));
 
         const res = await fetch(`/api/market/catalog?${params.toString()}`, {
-          cache: "no-store",
+          headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
         });
         const json = await res.json();
         if (!res.ok) {
@@ -179,7 +222,11 @@ export default function MarketPage() {
         if (typeof json.deliveryRadiusKm === "number") {
           setDeliveryRadiusKm(json.deliveryRadiusKm);
         }
-        setHasNearbySellers(Boolean(json.hasNearbySellers));
+        setHasServiceableSellers(
+          json.hasServiceableSellers === undefined
+            ? true
+            : Boolean(json.hasServiceableSellers)
+        );
         setHasMore(Boolean(json.hasMore));
         setPage(targetPage);
 
@@ -189,6 +236,19 @@ export default function MarketPage() {
         setProducts((prev) =>
           opts?.append ? [...prev, ...incomingProducts] : incomingProducts
         );
+
+        if (targetPage === 1 && !selectedCategoryId && !debouncedSearch) {
+          try {
+            localStorage.setItem(
+              CATALOG_CACHE_KEY,
+              JSON.stringify({
+                categories: json.categories || [],
+                banners: json.banners || [],
+                products: incomingProducts,
+              })
+            );
+          } catch {}
+        }
       } catch (err) {
         setErrorMsg(err instanceof Error ? err.message : t.marketLoadError);
       } finally {
@@ -197,13 +257,21 @@ export default function MarketPage() {
         setRefreshing(false);
       }
     },
-    [location?.lat, location?.lon, selectedCategoryId, debouncedSearch, t.marketLoadError]
+    [
+      location?.lat,
+      location?.lon,
+      selectedCategoryId,
+      debouncedSearch,
+      accessToken,
+      t.marketLoadError,
+      products.length,
+    ]
   );
 
-  // Recompute listings whenever location, category, or search changes
   useEffect(() => {
     void fetchCatalog(1);
-  }, [fetchCatalog]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location?.lat, location?.lon, selectedCategoryId, debouncedSearch]);
 
   // Infinite scroll observer
   useEffect(() => {
@@ -238,26 +306,33 @@ export default function MarketPage() {
   }, [accessToken]);
 
   useEffect(() => {
-    void loadBuyerOrders();
-  }, [loadBuyerOrders]);
+    if (!accessToken) return;
+    const timer = window.setTimeout(() => {
+      void loadBuyerOrders();
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [accessToken, loadBuyerOrders]);
 
-  // Sync wishlist & cart with server when signed in
+  // Sync wishlist & cart with server when signed in (deferred slightly to prioritize catalog paint)
   useEffect(() => {
     if (!accessToken) return;
-    fetch("/api/market/cart", {
-      headers: { Authorization: `Bearer ${accessToken}` },
-      cache: "no-store",
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d && Array.isArray(d.wishlistIds)) {
-          setWishlistIds((prev) => Array.from(new Set([...prev, ...d.wishlistIds])));
-        }
+    const timer = window.setTimeout(() => {
+      fetch("/api/market/cart", {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        cache: "no-store",
       })
-      .catch(() => {});
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d && Array.isArray(d.wishlistIds)) {
+            setWishlistIds((prev) => Array.from(new Set([...prev, ...d.wishlistIds])));
+          }
+        })
+        .catch(() => {});
+    }, 450);
+    return () => window.clearTimeout(timer);
   }, [accessToken]);
 
-  // Supabase Realtime updates for buyer's market orders
+  // Supabase Realtime updates for buyer's market orders (no activeOrders in deps -> no re-subscribe loop!)
   useEffect(() => {
     const sb = getSupabaseBrowserClient();
     if (!sb || !supabaseUser?.id) return;
@@ -278,15 +353,17 @@ export default function MarketPage() {
       )
       .subscribe();
 
-    // Also poll gently while an order is in `routing` state so 60s escalation reflects immediately
-    const hasRouting = activeOrders.some((o) => o.status === "routing" || o.status === "placed");
-    const timer = hasRouting ? window.setInterval(() => void loadBuyerOrders(), 10000) : null;
+    const timer = window.setInterval(() => {
+      if (hasRoutingOrderRef.current && document.visibilityState === "visible") {
+        void loadBuyerOrders();
+      }
+    }, 12000);
 
     return () => {
       void sb.removeChannel(channel);
-      if (timer) window.clearInterval(timer);
+      window.clearInterval(timer);
     };
-  }, [supabaseUser?.id, loadBuyerOrders, activeOrders]);
+  }, [supabaseUser?.id, loadBuyerOrders]);
 
   const getQty = (masterProductId: string) =>
     cartItems.find((c) => c.master_product_id === masterProductId)?.quantity || 0;
@@ -449,307 +526,300 @@ export default function MarketPage() {
           <SellerMarketPanel />
         ) : (
           <>
-
-        {/* Offline Banner */}
-        {isOffline && (
-          <div className="flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
-            <WifiOff className="h-4 w-4 shrink-0" />
-            <span>{t.marketOfflineBanner}</span>
-          </div>
-        )}
-
-        {/* Live Active Market Order Banner (Anonymous Partner) */}
-        {routingOrder && (
-          <button
-            type="button"
-            onClick={() => setCartOpen(true)}
-            className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#A5D6A7] bg-white px-4 py-3 text-left shadow-card transition hover:border-[#2E7D32] dark:border-[#26382E] dark:bg-[#16221B]"
-          >
-            <div className="min-w-0">
-              <p className="text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
-                #{routingOrder.order_code} • {getLocalizedOrderStatus(routingOrder.status, t)}
-              </p>
-              <p className="truncate text-xs text-gray-600 dark:text-gray-300">
-                {t.marketPartnerLabel} • {t.marketEtaPrefix} {routingOrder.eta_minutes} {t.marketEtaMinsUnit}
-              </p>
-            </div>
-            <span className="shrink-0 rounded-full bg-[#E8F5E9] px-3 py-1 text-xs font-bold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
-              {t.marketTrackBtn}
-            </span>
-          </button>
-        )}
-
-        {/* 2. Pill Search Bar + Pull-to-Refresh button */}
-        <div className="flex items-center gap-2.5">
-          <div className="flex flex-1 items-center gap-2.5 rounded-full border border-[#DCE8D8] bg-white px-4 py-2.5 shadow-sm focus-within:border-[#2E7D32] dark:border-[#26382E] dark:bg-[#16221B]">
-            <Search className="h-4 w-4 shrink-0 text-[#2E7D32] dark:text-[#8BC34A]" />
-            <input
-              type="text"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder={t.marketSearchPlaceholder}
-              className="w-full bg-transparent text-sm text-[#142815] placeholder:text-gray-400 focus:outline-none dark:text-[#F1F5F2]"
-            />
-            {searchInput && (
-              <button
-                type="button"
-                onClick={() => setSearchInput("")}
-                aria-label="Clear search"
-                className="rounded-full bg-[#F5F7F5] p-1 text-gray-500 dark:bg-[#0B120E]"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => void fetchCatalog(1, { isRefresh: true })}
-            aria-label={t.marketPullRefresh}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#DCE8D8] bg-white text-[#2E7D32] shadow-sm transition active:scale-95 dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
-          >
-            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-          </button>
-        </div>
-
-        {/* 3. Horizontal Category Chips (Data-driven) */}
-        <section>
-          {loading && categories.length === 0 ? (
-            <div className="flex gap-3 overflow-x-auto pb-1 no-scrollbar">
-              {Array.from({ length: 6 }).map((_, idx) => (
-                <div key={idx} className="flex shrink-0 flex-col items-center gap-1.5">
-                  <div className="h-14 w-14 animate-pulse rounded-full bg-[#E8F5E9] dark:bg-[#16221B]" />
-                  <div className="h-3 w-12 animate-pulse rounded bg-[#E8F5E9] dark:bg-[#16221B]" />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="flex gap-3.5 overflow-x-auto px-1 py-1 no-scrollbar">
-              <CategoryChip
-                isAll
-                label={t.marketAllCategory}
-                selected={selectedCategoryId === null}
-                onSelect={() => setSelectedCategoryId(null)}
-              />
-              {categories.map((cat) => (
-                <CategoryChip
-                  key={cat.id}
-                  category={cat}
-                  label={getLocalizedCategoryName(cat.slug, t, cat, language)}
-                  selected={selectedCategoryId === cat.id}
-                  onSelect={() =>
-                    setSelectedCategoryId((prev) => (prev === cat.id ? null : cat.id))
-                  }
-                />
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* 4. Promo Banner Carousel */}
-        <PromoBannerCarousel
-          banners={banners}
-          language={language}
-          loading={loading && banners.length === 0}
-          onSelectCategorySlug={(slug) => {
-            if (!slug) return;
-            const match = categories.find((c) => c.slug === slug);
-            if (match) setSelectedCategoryId(match.id);
-          }}
-        />
-
-        {/* 5. Fresh Items 2-Column Grid */}
-        <section className="space-y-3.5">
-          <SectionHeader
-            title={t.marketFreshItems}
-            actionLabel={selectedCategoryId || debouncedSearch ? t.marketSeeAll : undefined}
-            onAction={() => {
-              setSelectedCategoryId(null);
-              setSearchInput("");
-            }}
-          />
-
-          {/* Skeleton loader */}
-          {loading ? (
-            <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3">
-              {Array.from({ length: 6 }).map((_, idx) => (
-                <div
-                  key={idx}
-                  className="h-60 animate-pulse rounded-[18px] border border-[#E2EDE0] bg-white p-3 dark:border-[#26382E] dark:bg-[#16221B]"
-                >
-                  <div className="h-28 w-full rounded-2xl bg-[#F5FAF3] dark:bg-[#0B120E]" />
-                  <div className="mt-3 h-3 w-12 rounded-full bg-[#E0F2FE] dark:bg-sky-950/50" />
-                  <div className="mt-2 h-4 w-3/4 rounded bg-[#E8F5E9] dark:bg-[#26382E]" />
-                  <div className="mt-4 flex items-center justify-between">
-                    <div className="h-5 w-14 rounded bg-[#E8F5E9] dark:bg-[#26382E]" />
-                    <div className="h-8 w-8 rounded-full bg-[#E8F5E9] dark:bg-[#26382E]" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : errorMsg ? (
-            /* Error State */
-            <div className="rounded-[20px] border border-rose-200 bg-white p-6 text-center shadow-card dark:border-rose-900/50 dark:bg-[#16221B]">
-              <AlertCircle className="mx-auto h-10 w-10 text-rose-500" />
-              <p className="mt-2 text-sm font-bold">{errorMsg}</p>
-              <button
-                type="button"
-                onClick={() => void fetchCatalog(1)}
-                className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#2E7D32] px-5 py-2 text-xs font-bold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                <span>{t.marketRetryBtn}</span>
-              </button>
-            </div>
-          ) : !location ? (
-            /* Location Prompt */
-            <div className="rounded-[20px] border border-[#DCE8D8] bg-white p-6 text-center shadow-card dark:border-[#26382E] dark:bg-[#16221B]">
-              <MapPin className="mx-auto h-10 w-10 text-[#2E7D32] dark:text-[#8BC34A]" />
-              <p className="mt-2 text-base font-bold">{t.selectVillageTitle}</p>
-              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                {t.marketSetLocPromptPrefix} {deliveryRadiusKm} km)
-              </p>
-              <button
-                type="button"
-                onClick={() => setLocModalOpen(true)}
-                className="mt-4 rounded-full bg-[#2E7D32] px-5 py-2.5 text-xs font-bold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
-              >
-                {t.changeLocation}
-              </button>
-            </div>
-          ) : products.length === 0 ? (
-            /* Empty State: either no seller within radius ("Notify me") or no matching filter */
-            <div className="rounded-[20px] border border-[#DCE8D8] bg-white p-6 text-center shadow-card dark:border-[#26382E] dark:bg-[#16221B]">
-              <Sparkles className="mx-auto h-10 w-10 text-[#2E7D32] dark:text-[#8BC34A]" />
-              <h3 className="mt-2 text-base font-bold">
-                {!hasNearbySellers
-                  ? t.marketNoServiceInArea
-                  : t.marketNoProductsNearYou}
-              </h3>
-              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                {!hasNearbySellers
-                  ? `${t.marketNoServiceSubPrefix} ${deliveryRadiusKm} ${t.marketNoServiceSubSuffix} ${addressShort}`
-                  : t.marketClearFiltersHint}
-              </p>
-
-              {!hasNearbySellers && (
-                <div className="mt-4">
-                  {notifySent ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E8F5E9] px-4 py-2 text-xs font-bold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
-                      <CheckCircle2 className="h-4 w-4" />
-                      {t.marketNotifiedMsg}
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={notifyBusy}
-                      onClick={handleNotifyMe}
-                      className="inline-flex items-center gap-2 rounded-full bg-[#2E7D32] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition active:scale-95 dark:bg-[#8BC34A] dark:text-[#0B120E]"
-                    >
-                      <Bell className="h-4 w-4" />
-                      <span>{t.marketNotifyMeBtn}</span>
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-          ) : (
-            <>
-              <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3">
-                {products.map((prod) => (
-                  <ProductCard
-                    key={prod.master_product_id}
-                    product={prod}
-                    quantity={getQty(prod.master_product_id)}
-                    wishlisted={wishlistIds.includes(prod.master_product_id)}
-                    minsSuffix={t.marketMinsSuffix}
-                    onOpenDetail={() => setDetailProduct(prod)}
-                    onToggleWishlist={(e) => {
-                      e.stopPropagation();
-                      handleToggleWishlist(prod.master_product_id);
-                    }}
-                    onIncrement={(e) => {
-                      e.stopPropagation();
-                      updateCartQty(prod, getQty(prod.master_product_id) + 1);
-                    }}
-                    onDecrement={(e) => {
-                      e.stopPropagation();
-                      updateCartQty(prod, getQty(prod.master_product_id) - 1);
-                    }}
-                  />
-                ))}
+            {/* Offline Banner */}
+            {isOffline && (
+              <div className="flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
+                <WifiOff className="h-4 w-4 shrink-0" />
+                <span>{t.marketOfflineBanner}</span>
               </div>
+            )}
 
-              {/* Infinite scroll sentinel & Load More fallback */}
-              <div ref={sentinelRef} className="pt-2 text-center">
-                {loadingMore && (
-                  <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#2E7D32] dark:text-[#8BC34A]">
-                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                    <span>{t.marketLoadMore}</span>
-                  </div>
+            {/* Non-blocking info strip when products are browsable, but no eligible seller outside 1km can deliver to this spot yet */}
+            {!loading && products.length > 0 && !hasServiceableSellers && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-xs dark:border-amber-900/50 dark:bg-amber-950/30">
+                <span className="font-semibold text-amber-900 dark:text-amber-200">
+                  {t.marketNoServiceInArea} ({addressShort})
+                </span>
+                {notifySent ? (
+                  <span className="inline-flex items-center gap-1 font-bold text-[#1B5E20] dark:text-[#8BC34A]">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    {t.marketNotifyMeBtn} ✓
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={notifyBusy}
+                    onClick={handleNotifyMe}
+                    className="inline-flex items-center gap-1 rounded-full bg-[#2E7D32] px-3 py-1 text-[11px] font-bold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                  >
+                    <Bell className="h-3 w-3" />
+                    <span>{t.marketNotifyMeBtn}</span>
+                  </button>
                 )}
               </div>
-            </>
-          )}
-        </section>
+            )}
+
+            {/* Live Active Market Order Banner (Anonymous Partner) */}
+            {routingOrder && (
+              <button
+                type="button"
+                onClick={() => setCartOpen(true)}
+                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#A5D6A7] bg-white px-4 py-3 text-left shadow-card transition hover:border-[#2E7D32] dark:border-[#26382E] dark:bg-[#16221B]"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-[#1B5E20] dark:text-[#8BC34A]">
+                    #{routingOrder.order_code} • {getLocalizedOrderStatus(routingOrder.status, t)}
+                  </p>
+                  <p className="truncate text-xs text-gray-600 dark:text-gray-300">
+                    {t.marketPartnerLabel} • {t.marketEtaPrefix} {routingOrder.eta_minutes} {t.marketEtaMinsUnit}
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-full bg-[#E8F5E9] px-3 py-1 text-xs font-bold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                  {t.marketTrackBtn}
+                </span>
+              </button>
+            )}
+
+            {/* 2. Pill Search Bar + Pull-to-Refresh button */}
+            <div className="flex items-center gap-2.5">
+              <div className="flex flex-1 items-center gap-2.5 rounded-full border border-[#DCE8D8] bg-white px-4 py-2.5 shadow-sm focus-within:border-[#2E7D32] dark:border-[#26382E] dark:bg-[#16221B]">
+                <Search className="h-4 w-4 shrink-0 text-[#2E7D32] dark:text-[#8BC34A]" />
+                <input
+                  type="text"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  placeholder={t.marketSearchPlaceholder}
+                  className="w-full bg-transparent text-sm text-[#142815] placeholder:text-gray-400 focus:outline-none dark:text-[#F1F5F2]"
+                />
+                {searchInput && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchInput("")}
+                    aria-label="Clear search"
+                    className="rounded-full bg-[#F5F7F5] p-1 text-gray-500 dark:bg-[#0B120E]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => void fetchCatalog(1, { isRefresh: true })}
+                aria-label={t.marketPullRefresh}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#DCE8D8] bg-white text-[#2E7D32] shadow-sm transition active:scale-95 dark:border-[#26382E] dark:bg-[#16221B] dark:text-[#8BC34A]"
+              >
+                <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+              </button>
+            </div>
+
+            {/* 3. Horizontal Category Chips (Data-driven) */}
+            <section>
+              {loading && categories.length === 0 ? (
+                <div className="flex gap-3 overflow-x-auto pb-1 no-scrollbar">
+                  {Array.from({ length: 6 }).map((_, idx) => (
+                    <div key={idx} className="flex shrink-0 flex-col items-center gap-1.5">
+                      <div className="h-14 w-14 animate-pulse rounded-full bg-[#E8F5E9] dark:bg-[#16221B]" />
+                      <div className="h-3 w-12 animate-pulse rounded bg-[#E8F5E9] dark:bg-[#16221B]" />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex gap-3.5 overflow-x-auto px-1 py-1 no-scrollbar">
+                  <CategoryChip
+                    isAll
+                    label={t.marketAllCategory}
+                    selected={selectedCategoryId === null}
+                    onSelect={() => setSelectedCategoryId(null)}
+                  />
+                  {categories.map((cat) => (
+                    <CategoryChip
+                      key={cat.id}
+                      category={cat}
+                      label={getLocalizedCategoryName(cat.slug, t, cat, language)}
+                      selected={selectedCategoryId === cat.id}
+                      onSelect={() =>
+                        setSelectedCategoryId((prev) => (prev === cat.id ? null : cat.id))
+                      }
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* 4. Promo Banner Carousel */}
+            <PromoBannerCarousel
+              banners={banners}
+              language={language}
+              loading={loading && banners.length === 0}
+              onSelectCategorySlug={(slug) => {
+                if (!slug) return;
+                const match = categories.find((c) => c.slug === slug);
+                if (match) setSelectedCategoryId(match.id);
+              }}
+            />
+
+            {/* 5. Fresh Items 2-Column Grid */}
+            <section className="space-y-3.5">
+              <SectionHeader
+                title={t.marketFreshItems}
+                actionLabel={selectedCategoryId || debouncedSearch ? t.marketSeeAll : undefined}
+                onAction={() => {
+                  setSelectedCategoryId(null);
+                  setSearchInput("");
+                }}
+              />
+
+              {loading && products.length === 0 ? (
+                <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3">
+                  {Array.from({ length: 6 }).map((_, idx) => (
+                    <div
+                      key={idx}
+                      className="h-60 animate-pulse rounded-[18px] border border-[#E2EDE0] bg-white p-3 dark:border-[#26382E] dark:bg-[#16221B]"
+                    >
+                      <div className="h-28 w-full rounded-2xl bg-[#F5FAF3] dark:bg-[#0B120E]" />
+                      <div className="mt-3 h-3 w-12 rounded-full bg-[#E0F2FE] dark:bg-sky-950/50" />
+                      <div className="mt-2 h-4 w-3/4 rounded bg-[#E8F5E9] dark:bg-[#26382E]" />
+                      <div className="mt-4 flex items-center justify-between">
+                        <div className="h-5 w-14 rounded bg-[#E8F5E9] dark:bg-[#26382E]" />
+                        <div className="h-8 w-8 rounded-full bg-[#E8F5E9] dark:bg-[#26382E]" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : errorMsg && products.length === 0 ? (
+                <div className="rounded-[20px] border border-rose-200 bg-white p-6 text-center shadow-card dark:border-rose-900/50 dark:bg-[#16221B]">
+                  <AlertCircle className="mx-auto h-10 w-10 text-rose-500" />
+                  <p className="mt-2 text-sm font-bold">{errorMsg}</p>
+                  <button
+                    type="button"
+                    onClick={() => void fetchCatalog(1)}
+                    className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#2E7D32] px-5 py-2 text-xs font-bold text-white dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>{t.marketRetryBtn}</span>
+                  </button>
+                </div>
+              ) : products.length === 0 ? (
+                <div className="rounded-[20px] border border-[#DCE8D8] bg-white p-6 text-center shadow-card dark:border-[#26382E] dark:bg-[#16221B]">
+                  <Sparkles className="mx-auto h-10 w-10 text-[#2E7D32] dark:text-[#8BC34A]" />
+                  <h3 className="mt-2 text-base font-bold">{t.marketNoProductsNearYou}</h3>
+                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    {t.marketClearFiltersHint}
+                  </p>
+                  <div className="mt-4">
+                    {notifySent ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E8F5E9] px-4 py-2 text-xs font-bold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                        <CheckCircle2 className="h-4 w-4" />
+                        {t.marketNotifiedMsg}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={notifyBusy}
+                        onClick={handleNotifyMe}
+                        className="inline-flex items-center gap-2 rounded-full bg-[#2E7D32] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition active:scale-95 dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                      >
+                        <Bell className="h-4 w-4" />
+                        <span>{t.marketNotifyMeBtn}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3">
+                    {products.map((prod) => (
+                      <ProductCard
+                        key={prod.master_product_id}
+                        product={prod}
+                        quantity={getQty(prod.master_product_id)}
+                        wishlisted={wishlistIds.includes(prod.master_product_id)}
+                        minsSuffix={t.marketMinsSuffix}
+                        onOpenDetail={() => setDetailProduct(prod)}
+                        onToggleWishlist={(e) => {
+                          e.stopPropagation();
+                          handleToggleWishlist(prod.master_product_id);
+                        }}
+                        onIncrement={(e) => {
+                          e.stopPropagation();
+                          updateCartQty(prod, getQty(prod.master_product_id) + 1);
+                        }}
+                        onDecrement={(e) => {
+                          e.stopPropagation();
+                          updateCartQty(prod, getQty(prod.master_product_id) - 1);
+                        }}
+                      />
+                    ))}
+                  </div>
+
+                  <div ref={sentinelRef} className="pt-2 text-center">
+                    {loadingMore && (
+                      <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#2E7D32] dark:text-[#8BC34A]">
+                        <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                        <span>{t.marketLoadMore}</span>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </section>
           </>
         )}
       </div>
 
-      {/* Modals & Drawers */}
-      <LocationModal open={locModalOpen} onClose={() => setLocModalOpen(false)} />
+      {/* Lazy-mounted Modals & Drawers */}
+      {locModalOpen && (
+        <LocationModal open={locModalOpen} onClose={() => setLocModalOpen(false)} />
+      )}
 
-      <MarketProductDetailModal
-        product={detailProduct}
-        quantity={detailProduct ? getQty(detailProduct.master_product_id) : 0}
-        wishlisted={
-          detailProduct ? wishlistIds.includes(detailProduct.master_product_id) : false
-        }
-        language={language}
-        t={t}
-        minsSuffix={t.marketMinsSuffix}
-        partnerLabel={t.marketPartnerLabel}
-        inStockLabel={t.marketInStock}
-        descriptionLabel={t.marketDescription}
-        addToCartLabel={t.marketAddToCart}
-        onClose={() => setDetailProduct(null)}
-        onToggleWishlist={() => {
-          if (detailProduct) handleToggleWishlist(detailProduct.master_product_id);
-        }}
-        onIncrement={() => {
-          if (detailProduct) {
-            updateCartQty(detailProduct, getQty(detailProduct.master_product_id) + 1);
+      {detailProduct && (
+        <MarketProductDetailModal
+          product={detailProduct}
+          quantity={getQty(detailProduct.master_product_id)}
+          wishlisted={wishlistIds.includes(detailProduct.master_product_id)}
+          language={language}
+          t={t}
+          minsSuffix={t.marketMinsSuffix}
+          partnerLabel={t.marketPartnerLabel}
+          inStockLabel={t.marketInStock}
+          descriptionLabel={t.marketDescription}
+          addToCartLabel={t.marketAddToCart}
+          onClose={() => setDetailProduct(null)}
+          onToggleWishlist={() => handleToggleWishlist(detailProduct.master_product_id)}
+          onIncrement={() =>
+            updateCartQty(detailProduct, getQty(detailProduct.master_product_id) + 1)
           }
-        }}
-        onDecrement={() => {
-          if (detailProduct) {
-            updateCartQty(detailProduct, getQty(detailProduct.master_product_id) - 1);
+          onDecrement={() =>
+            updateCartQty(detailProduct, getQty(detailProduct.master_product_id) - 1)
           }
-        }}
-      />
+        />
+      )}
 
-      <MarketCartDrawer
-        open={cartOpen}
-        onClose={() => setCartOpen(false)}
-        cartItems={cartItems}
-        activeOrders={activeOrders}
-        defaultAddress={location?.name || ""}
-        buyerName={farmerName}
-        buyerPhone={farmerPhone}
-        lat={location?.lat ?? null}
-        lng={location?.lon ?? null}
-        accessToken={accessToken}
-        t={t}
-        onUpdateQty={(masterProductId, nextQty) => {
-          const item = cartItems.find((c) => c.master_product_id === masterProductId);
-          if (item) updateCartQty(item, nextQty);
-        }}
-        onOrderPlaced={(newOrder) => {
-          setCartItems([]);
-          setActiveOrders((prev) => [newOrder, ...prev]);
-        }}
-        onCancelOrder={handleCancelOrder}
-      />
+      {cartOpen && (
+        <MarketCartDrawer
+          open={cartOpen}
+          onClose={() => setCartOpen(false)}
+          cartItems={cartItems}
+          activeOrders={activeOrders}
+          defaultAddress={location?.name || ""}
+          buyerName={farmerName}
+          buyerPhone={farmerPhone}
+          lat={location?.lat ?? null}
+          lng={location?.lon ?? null}
+          accessToken={accessToken}
+          t={t}
+          onUpdateQty={(masterProductId, nextQty) => {
+            const item = cartItems.find((c) => c.master_product_id === masterProductId);
+            if (item) updateCartQty(item, nextQty);
+          }}
+          onOrderPlaced={(newOrder) => {
+            setCartItems([]);
+            setActiveOrders((prev) => [newOrder, ...prev]);
+          }}
+          onCancelOrder={handleCancelOrder}
+        />
+      )}
     </div>
   );
 }

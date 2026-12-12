@@ -4,6 +4,7 @@ import React, {
   createContext,
   useContext,
   useEffect,
+  useMemo,
   useState,
   useCallback,
   useRef,
@@ -1388,19 +1389,22 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
       }
       try {
         const headers = { Authorization: `Bearer ${accessToken}` };
-        const [provRes, shopRes, bizRes] = await Promise.all([
+        const [provRes, shopRes] = await Promise.all([
           fetch("/api/providers?ownerOnly=true", { headers }),
           fetch("/api/shops?ownerOnly=true&includeOsm=false", { headers }),
-          fetch("/api/market/seller/business", { headers }),
         ]);
-        const [provJ, shopJ, bizJ] = await Promise.all([
+        const [provJ, shopJ] = await Promise.all([
           provRes.json().catch(() => ({})),
           shopRes.json().catch(() => ({})),
-          bizRes.json().catch(() => ({})),
         ]);
         const hasProv = Array.isArray(provJ.providers) && provJ.providers.length > 0;
         const hasShop = Array.isArray(shopJ.shops) && shopJ.shops.length > 0;
-        const hasBiz = Boolean(bizJ?.business?.id);
+        let hasBiz = false;
+        if (!hasProv && !hasShop) {
+          const bizRes = await fetch("/api/market/seller/business", { headers });
+          const bizJ = await bizRes.json().catch(() => ({}));
+          hasBiz = Boolean(bizJ?.business?.id);
+        }
         const sellerFound = hasProv || hasShop || hasBiz;
         isSellerRef.current = sellerFound;
         setIsSeller(sellerFound);
@@ -1426,19 +1430,30 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!accessToken) return;
-    refreshSellerStatus(false);
+    let hasCached = false;
+    try {
+      hasCached = localStorage.getItem("kisan_is_seller") !== null;
+    } catch {}
+    if (!hasCached) {
+      void refreshSellerStatus(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void refreshSellerStatus(false);
+    }, 600);
+    return () => window.clearTimeout(timer);
   }, [accessToken, refreshSellerStatus]);
 
   useEffect(() => {
     const token = accessToken || "";
     const triggerSync = () => syncLiveEvents(isSellerRef.current, token);
-    void triggerSync();
+    const bootSync = window.setTimeout(triggerSync, 250);
 
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         triggerSync();
       }
-    }, 4000);
+    }, 20000);
 
     const onVisibility = () => {
       if (document.visibilityState === "visible") {
@@ -1491,6 +1506,7 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
       : null;
 
     return () => {
+      window.clearTimeout(bootSync);
       window.clearInterval(interval);
       if (debounceTimer) window.clearTimeout(debounceTimer);
       window.removeEventListener("focus", triggerSync);
@@ -1519,18 +1535,29 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
       if (res.ok) {
         const json = (await res.json()) as ClientAppEvaluation;
         setAppConfigStatus(json);
+        try {
+          sessionStorage.setItem(`kisan_app_cfg_${effectiveAppMode}`, JSON.stringify(json));
+        } catch {}
       }
     } catch {}
   }, [effectiveAppMode, farmerPhone, supabaseUser?.email, supabaseUser?.id]);
 
   useEffect(() => {
-    void refreshAppConfig();
+    try {
+      const cached = sessionStorage.getItem(`kisan_app_cfg_${effectiveAppMode}`);
+      if (cached) {
+        setAppConfigStatus(JSON.parse(cached) as ClientAppEvaluation);
+      }
+    } catch {}
+    const initTimer = window.setTimeout(() => {
+      void refreshAppConfig();
+    }, 350);
 
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         void refreshAppConfig();
       }
-    }, 10000);
+    }, 60000);
 
     const onVisOrFocus = () => {
       if (document.visibilityState === "visible") {
@@ -1555,6 +1582,7 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
       : null;
 
     return () => {
+      window.clearTimeout(initTimer);
       window.clearInterval(interval);
       window.removeEventListener("focus", onVisOrFocus);
       document.removeEventListener("visibilitychange", onVisOrFocus);
@@ -1564,7 +1592,7 @@ export function KisanProvider({ children }: { children: React.ReactNode }) {
     };
   }, [effectiveAppMode, refreshAppConfig]);
 
-  const t = getTranslation(language);
+  const t = useMemo(() => getTranslation(language), [language]);
   const farmerName = customFarmerName.trim() ? customFarmerName : t.defaultFarmerName;
 
   return (

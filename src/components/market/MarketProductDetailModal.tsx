@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Clock, Heart, ShieldCheck, X } from "lucide-react";
+import { ArrowRight, Clock, Heart, ShieldCheck, X } from "lucide-react";
 import SafePhoto from "@/components/SafePhoto";
 import QuantityStepper from "./QuantityStepper";
 import { getLocalizedCategoryName, type MarketProduct } from "@/lib/marketTypes";
@@ -21,6 +21,7 @@ interface MarketProductDetailModalProps {
   onToggleWishlist: () => void;
   onIncrement: () => void;
   onDecrement: () => void;
+  onContinueToCart?: () => void;
 }
 
 export default function MarketProductDetailModal({
@@ -38,6 +39,7 @@ export default function MarketProductDetailModal({
   onToggleWishlist,
   onIncrement,
   onDecrement,
+  onContinueToCart,
 }: MarketProductDetailModalProps) {
   if (!product) return null;
 
@@ -130,12 +132,24 @@ export default function MarketProductDetailModal({
           </div>
 
           {quantity > 0 ? (
-            <QuantityStepper
-              size="md"
-              quantity={quantity}
-              onIncrement={onIncrement}
-              onDecrement={onDecrement}
-            />
+            <div className="flex items-center gap-2.5">
+              <QuantityStepper
+                size="md"
+                quantity={quantity}
+                onIncrement={onIncrement}
+                onDecrement={onDecrement}
+              />
+              {onContinueToCart && (
+                <button
+                  type="button"
+                  onClick={onContinueToCart}
+                  className="ios-btn-primary bg-[#142815] px-4 text-xs text-white shadow-sm transition hover:bg-black active:scale-95 dark:bg-[#8BC34A] dark:text-[#0B120E]"
+                >
+                  <span>{t.marketContinueToCartBtn}</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
           ) : (
             <button
               type="button"

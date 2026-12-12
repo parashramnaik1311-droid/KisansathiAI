@@ -20,6 +20,18 @@ function mapLegacyCategoryToSlug(rawCat) {
   return "pesticides";
 }
 
+function getFallbackProductImage(name, categorySlug) {
+  const lower = String(name || "").toLowerCase();
+  if (lower.includes("neem") || lower.includes("azadirachtin")) return "/images/carousel/neem-oil.jpg";
+  if (lower.includes("milk") || lower.includes("dairy") || lower.includes("cattle") || categorySlug === "animal-feed" || categorySlug === "dairy") {
+    return "/images/carousel/vet.jpg";
+  }
+  if (categorySlug === "fertilizers") return "/images/carousel/fertilizer.jpg";
+  if (categorySlug === "pesticides") return "/images/carousel/medicine.jpg";
+  if (categorySlug === "tools") return "/images/carousel/tool.jpg";
+  return "/images/carousel/seed.jpg";
+}
+
 export async function GET(request) {
   const limit = checkRateLimit(request, { keyPrefix: "market-catalog-get", max: 120 });
   if (!limit.allowed) return limit.response;
@@ -98,7 +110,14 @@ export async function GET(request) {
 
     if (Array.isArray(rpcRows) && rpcRows.length > 0) {
       totalCount = Number(rpcRows[0].total_count || rpcRows.length);
-      products = rpcRows.map((row) => sanitizeBuyerProduct(row));
+      products = rpcRows.map((row) =>
+        sanitizeBuyerProduct({
+          ...row,
+          image_url:
+            row.image_url ||
+            getFallbackProductImage(row.name, row.category_slug),
+        })
+      );
     } else {
       // Open-catalog fallback: show all active market_products (or legacy shop_products if market_products empty)
       // strictly passing through sanitizeBuyerProduct so ZERO seller identity fields leave the server.

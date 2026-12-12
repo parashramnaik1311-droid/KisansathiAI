@@ -295,6 +295,21 @@ export async function POST(request) {
         [body.photo]
       );
       itemPhoto = uploaded[0] || "";
+      if (itemPhoto && data.products?.name) {
+        try {
+          const { data: mp } = await supabase
+            .from("master_products")
+            .select("id")
+            .eq("name", data.products.name)
+            .maybeSingle();
+          if (mp?.id) {
+            await Promise.all([
+              supabase.from("master_products").update({ image_url: itemPhoto }).eq("id", mp.id),
+              supabase.from("market_products").update({ images: [itemPhoto] }).eq("master_product_id", mp.id),
+            ]);
+          }
+        } catch {}
+      }
     }
 
     return NextResponse.json({

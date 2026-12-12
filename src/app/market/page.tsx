@@ -5,10 +5,12 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  ArrowRight,
   Bell,
   CheckCircle2,
   RefreshCw,
   Search,
+  ShoppingBag,
   Sparkles,
   WifiOff,
   X,
@@ -471,6 +473,10 @@ export default function MarketPage() {
   };
 
   const totalCartCount = cartItems.reduce((sum, it) => sum + it.quantity, 0);
+  const totalCartValue = cartItems.reduce(
+    (sum, it) => sum + Number(it.price || 0) * Number(it.quantity || 0),
+    0
+  );
   const addressShort = location?.name
     ? location.name.split(",")[0]
     : t.selectVillageTitle;
@@ -480,7 +486,11 @@ export default function MarketPage() {
   );
 
   return (
-    <div className="min-h-screen bg-[#F5FAF3] px-4 pb-8 pt-4 text-[#142815] dark:bg-[#0B120E] dark:text-[#F1F5F2] lg:px-6">
+    <div
+      className={`min-h-screen bg-[#F5FAF3] px-4 pt-4 text-[#142815] dark:bg-[#0B120E] dark:text-[#F1F5F2] lg:px-6 ${
+        totalCartCount > 0 ? "pb-28" : "pb-8"
+      }`}
+    >
       <div className="mx-auto max-w-3xl space-y-5">
         {/* 1. Header row + Delivery Location */}
         <LocationHeader
@@ -768,6 +778,37 @@ export default function MarketPage() {
         )}
       </div>
 
+      {/* Floating Sticky Continue to Cart Bar */}
+      {totalCartCount > 0 &&
+        !cartOpen &&
+        !(isSellerMode && sellerView === "manage") && (
+          <div className="fixed inset-x-0 bottom-[76px] z-30 mx-auto max-w-lg px-4 lg:bottom-5">
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              className="flex w-full items-center justify-between gap-3 rounded-2xl bg-[#1B5E20] px-4 py-3 text-white shadow-xl ring-1 ring-white/15 transition hover:bg-[#14532D] active:scale-[0.99] dark:bg-[#8BC34A] dark:text-[#0B120E]"
+            >
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 dark:bg-black/15">
+                  <ShoppingBag className="h-4 w-4" />
+                </div>
+                <div className="text-left">
+                  <p className="text-[11px] font-semibold opacity-90">
+                    {totalCartCount} {t.marketItemsCountSuffix}
+                  </p>
+                  <p className="text-sm font-extrabold leading-tight">
+                    ₹{totalCartValue.toFixed(0)}
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-extrabold text-[#14532D] shadow-sm dark:bg-[#0B120E] dark:text-[#8BC34A]">
+                <span>{t.marketContinueToCartBtn}</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </span>
+            </button>
+          </div>
+        )}
+
       {/* Lazy-mounted Modals & Drawers */}
       {locModalOpen && (
         <LocationModal open={locModalOpen} onClose={() => setLocModalOpen(false)} />
@@ -793,6 +834,10 @@ export default function MarketPage() {
           onDecrement={() =>
             updateCartQty(detailProduct, getQty(detailProduct.master_product_id) - 1)
           }
+          onContinueToCart={() => {
+            setDetailProduct(null);
+            setCartOpen(true);
+          }}
         />
       )}
 
@@ -808,6 +853,7 @@ export default function MarketPage() {
           lat={location?.lat ?? null}
           lng={location?.lon ?? null}
           accessToken={accessToken}
+          language={language}
           t={t}
           onUpdateQty={(masterProductId, nextQty) => {
             const item = cartItems.find((c) => c.master_product_id === masterProductId);

@@ -1,13 +1,17 @@
 "use client";
 
 import React, { useState } from "react";
+import QRCode from "qrcode";
 import {
+  ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   Clock,
   CreditCard,
   Loader2,
   MapPin,
   Package,
+  QrCode,
   ShieldCheck,
   ShoppingBag,
   Truck,
@@ -17,6 +21,7 @@ import {
 } from "lucide-react";
 import SafePhoto from "@/components/SafePhoto";
 import QuantityStepper from "./QuantityStepper";
+import UpiCheckoutPanel from "@/components/UpiCheckoutPanel";
 import { openRazorpayCheckout } from "@/lib/razorpayClient";
 import {
   getLocalizedOrderStatus,
@@ -35,6 +40,7 @@ interface MarketCartDrawerProps {
   lat: number | null;
   lng: number | null;
   accessToken: string | null;
+  language?: string;
   t: Record<string, string>;
   onUpdateQty: (masterProductId: string, nextQty: number) => void;
   onOrderPlaced: (order: BuyerMarketOrder) => void;
@@ -68,13 +74,20 @@ export default function MarketCartDrawer({
   lat,
   lng,
   accessToken,
+  language = "mr",
   t,
   onUpdateQty,
   onOrderPlaced,
   onCancelOrder,
 }: MarketCartDrawerProps) {
   const [address, setAddress] = useState(defaultAddress);
-  const [paymentMethod, setPaymentMethod] = useState<"cod" | "wallet" | "razorpay">("cod");
+  const [paymentMethod, setPaymentMethod] = useState<
+    "cod" | "upi_qr" | "wallet" | "razorpay"
+  >("cod");
+  const [checkoutStep, setCheckoutStep] = useState<"summary" | "payment" | "upi_panel">(
+    "summary"
+  );
+  const [upiQrDataUrl, setUpiQrDataUrl] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [tab, setTab] = useState<"cart" | "orders">(
@@ -88,6 +101,7 @@ export default function MarketCartDrawer({
   React.useEffect(() => {
     if (open) {
       setTab(cartItems.length > 0 ? "cart" : "orders");
+      setCheckoutStep("summary");
       setErrorMsg(null);
     }
   }, [open, cartItems.length]);
@@ -99,7 +113,40 @@ export default function MarketCartDrawer({
     0
   );
 
-  const handleCheckout = async () => {
+  const handleContinueToPayment = () => {
+    setErrorMsg(null);
+    if (!accessToken) {
+      setErrorMsg(t.marketSignInOrderErr);
+      return;
+    }
+    if (!lat || !lng || !address.trim()) {
+      setErrorMsg(t.marketAddressRequiredErr);
+      return;
+    }
+    setCheckoutStep("payment");
+  };
+
+  const openUpiPanel = async () => {
+    setErrorMsg(null);
+    setPaymentMethod("upi_qr");
+    try {
+      const upiUri = `upi://pay?pa=mekisan.pay@okaxis&pn=${encodeURIComponent(
+        "MeKisan OS"
+      )}&am=${subtotal.toFixed(2)}&cu=INR&tn=${encodeURIComponent(
+        "MeKisan OS Market Order"
+      )}`;
+      const qr = await QRCode.toDataURL(upiUri, { width: 220, margin: 1 });
+      setUpiQrDataUrl(qr);
+    } catch {
+      setUpiQrDataUrl("");
+    }
+    setCheckoutStep("upi_panel");
+  };
+
+  const submitOrder = async (
+    method: "cod" | "upi_qr" | "wallet" | "razorpay",
+    extra?: { upiId?: string; vpaApp?: string }
+  ) => {
     if (!accessToken) {
       setErrorMsg(t.marketSignInOrderErr);
       return;
@@ -116,7 +163,8 @@ export default function MarketCartDrawer({
     try {
       let razorpayPayload: Record<string, string> = {};
 
-      if (paymentMethod === "razorpay") {
+      if (method === "razorpay" || (method === "upi_qr" && extra?.vpaApp)) {
+        // Attempt Razorpay checkout if configured, otherwise allow direct UPI QR confirm
         const orderRes = await fetch("/api/razorpay/create-order", {
           method: "POST",
           headers: {
@@ -130,22 +178,34 @@ export default function MarketCartDrawer({
           }),
         });
         const orderJson = await orderRes.json();
-        if (!orderRes.ok || !orderJson?.orderId || !orderJson?.keyId) {
+        if (orderRes.ok && orderJson?.orderId && orderJson?.keyId) {
+          const rzpResp = await openRazorpayCheckout({
+            keyId: orderJson.keyId,
+            orderId: orderJson.orderId,
+            amountPaise: Math.round(subtotal * 100),
+            description: "MeKisan OS Market Order",
+            prefill: {
+              name: buyerName,
+              contact: buyerPhone,
+              ...(method === "upi_qr"
+                ? { method: "upi" as const, vpa: extra?.upiId }
+                : {}),
+            },
+          });
+          razorpayPayload = {
+            razorpay_order_id: rzpResp.razorpay_order_id,
+            razorpay_payment_id: rzpResp.razorpay_payment_id,
+            razorpay_signature: rzpResp.razorpay_signature,
+          };
+        } else if (method === "razorpay") {
           throw new Error(orderJson?.error || "Could not initialize online payment");
         }
-        const rzpResp = await openRazorpayCheckout({
-          keyId: orderJson.keyId,
-          orderId: orderJson.orderId,
-          amountPaise: Math.round(subtotal * 100),
-          description: "MeKisan OS Market Order",
-          prefill: { name: buyerName, contact: buyerPhone },
-        });
-        razorpayPayload = {
-          razorpay_order_id: rzpResp.razorpay_order_id,
-          razorpay_payment_id: rzpResp.razorpay_payment_id,
-          razorpay_signature: rzpResp.razorpay_signature,
-        };
       }
+
+      const finalMethod =
+        method === "upi_qr" && razorpayPayload.razorpay_payment_id
+          ? "razorpay"
+          : method;
 
       const res = await fetch("/api/market/orders", {
         method: "POST",
@@ -159,7 +219,7 @@ export default function MarketCartDrawer({
           delivery_lat: lat,
           delivery_lng: lng,
           delivery_address: address.trim(),
-          payment_method: paymentMethod,
+          payment_method: finalMethod,
           items: cartItems.map((it) => ({
             master_product_id: it.master_product_id,
             quantity: it.quantity,
@@ -174,6 +234,7 @@ export default function MarketCartDrawer({
       }
 
       onOrderPlaced(json.order);
+      setCheckoutStep("summary");
       setTab("orders");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Order failed");
@@ -233,6 +294,86 @@ export default function MarketCartDrawer({
                   {t.marketCartEmptySub}
                 </p>
               </div>
+            ) : checkoutStep === "upi_panel" ? (
+              <UpiCheckoutPanel
+                payableAmountInr={subtotal}
+                payeeName="MeKisan OS"
+                orderNote="MeKisan OS Market Order"
+                qrDataUrl={upiQrDataUrl}
+                language={language}
+                busy={submitting}
+                errorText={errorMsg}
+                onBack={() => setCheckoutStep("payment")}
+                onPayWithRazorpayUpi={({ app, upiId }) =>
+                  submitOrder("upi_qr", { vpaApp: app.id, upiId })
+                }
+                onConfirmDirectUpi={() => submitOrder("upi_qr")}
+              />
+            ) : checkoutStep === "payment" ? (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => setCheckoutStep("summary")}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-[#2E7D32] dark:text-[#8BC34A]"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span>{t.marketBackToCartBtn}</span>
+                  </button>
+                  <span className="rounded-full bg-[#E8F5E9] px-3 py-1 text-xs font-extrabold text-[#1B5E20] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]">
+                    {t.marketTotalLabel}: ₹{subtotal.toFixed(0)}
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  <p className="text-xs font-bold text-gray-600 dark:text-gray-300">
+                    {t.marketPaymentMethodLabel}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {[
+                      { id: "cod" as const, label: t.marketPayCod, icon: Package },
+                      { id: "upi_qr" as const, label: t.marketPayUpiQr, icon: QrCode },
+                      { id: "wallet" as const, label: t.marketPayWallet, icon: Wallet },
+                      { id: "razorpay" as const, label: t.marketPayRazorpay, icon: CreditCard },
+                    ].map((opt) => {
+                      const Icon = opt.icon;
+                      const active = paymentMethod === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            if (opt.id === "upi_qr") {
+                              void openUpiPanel();
+                            } else {
+                              setPaymentMethod(opt.id);
+                            }
+                          }}
+                          className={`flex items-center gap-2.5 rounded-2xl border p-3 text-left text-xs font-bold transition ${
+                            active
+                              ? "border-[#2E7D32] bg-[#E8F5E9] text-[#1B5E20] dark:border-[#8BC34A] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]"
+                              : "border-[#E2EDE0] bg-[#F5F7F5] text-gray-700 dark:border-[#26382E] dark:bg-[#0B120E] dark:text-gray-300"
+                          }`}
+                        >
+                          <Icon className="h-4 w-4 shrink-0" />
+                          <span>{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 rounded-xl bg-[#F5FAF3] px-3 py-2 text-xs font-semibold text-[#1B5E20] dark:bg-[#0B120E] dark:text-[#A5D6A7]">
+                  <ShieldCheck className="h-4 w-4 shrink-0" />
+                  <span>{t.marketPartnerLabel}</span>
+                </div>
+
+                {errorMsg && (
+                  <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+                    {errorMsg}
+                  </p>
+                )}
+              </div>
             ) : (
               <>
                 <div className="space-y-2.5">
@@ -263,7 +404,6 @@ export default function MarketCartDrawer({
                   ))}
                 </div>
 
-                {/* Delivery Address */}
                 <div className="space-y-1.5">
                   <label className="flex items-center gap-1.5 text-xs font-bold text-gray-600 dark:text-gray-300">
                     <MapPin className="h-3.5 w-3.5 text-[#2E7D32] dark:text-[#8BC34A]" />
@@ -276,38 +416,6 @@ export default function MarketCartDrawer({
                     placeholder={t.marketAddressPlaceholder}
                     className="w-full rounded-xl border border-[#DCE8D8] bg-[#F5F7F5] px-3.5 py-2.5 text-sm focus:border-[#2E7D32] focus:outline-none dark:border-[#26382E] dark:bg-[#0B120E]"
                   />
-                </div>
-
-                {/* Payment Method */}
-                <div className="space-y-1.5">
-                  <p className="text-xs font-bold text-gray-600 dark:text-gray-300">
-                    {t.marketPaymentMethodLabel}
-                  </p>
-                  <div className="grid grid-cols-3 gap-2">
-                    {[
-                      { id: "cod" as const, label: t.marketPayCod, icon: Package },
-                      { id: "wallet" as const, label: t.marketPayWallet, icon: Wallet },
-                      { id: "razorpay" as const, label: t.marketPayRazorpay, icon: CreditCard },
-                    ].map((opt) => {
-                      const Icon = opt.icon;
-                      const active = paymentMethod === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => setPaymentMethod(opt.id)}
-                          className={`flex flex-col items-center gap-1 rounded-xl border p-2.5 text-center text-[11px] font-bold transition ${
-                            active
-                              ? "border-[#2E7D32] bg-[#E8F5E9] text-[#1B5E20] dark:border-[#8BC34A] dark:bg-[#2E7D32]/30 dark:text-[#8BC34A]"
-                              : "border-[#E2EDE0] bg-[#F5F7F5] text-gray-600 dark:border-[#26382E] dark:bg-[#0B120E] dark:text-gray-300"
-                          }`}
-                        >
-                          <Icon className="h-4 w-4" />
-                          <span className="line-clamp-2">{opt.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
                 </div>
 
                 <div className="flex items-center gap-2 rounded-xl bg-[#F5FAF3] px-3 py-2 text-xs font-semibold text-[#1B5E20] dark:bg-[#0B120E] dark:text-[#A5D6A7]">
@@ -397,25 +505,38 @@ export default function MarketCartDrawer({
         </div>
 
         {/* Footer CTA */}
-        {tab === "cart" && cartItems.length > 0 && (
+        {tab === "cart" && cartItems.length > 0 && checkoutStep !== "upi_panel" && (
           <div className="border-t border-[#E2EDE0] p-4 dark:border-[#26382E]">
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={handleCheckout}
-              className="ios-btn-primary w-full bg-[#2E7D32] px-5 text-white shadow-md transition hover:bg-[#1B5E20] active:scale-[0.99] disabled:opacity-60 dark:bg-[#8BC34A] dark:text-[#0B120E]"
-            >
-              {submitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>{t.marketPlacingOrder}</span>
-                </>
-              ) : (
+            {checkoutStep === "summary" ? (
+              <button
+                type="button"
+                onClick={handleContinueToPayment}
+                className="ios-btn-primary w-full bg-[#2E7D32] px-5 text-white shadow-md transition hover:bg-[#1B5E20] active:scale-[0.99] dark:bg-[#8BC34A] dark:text-[#0B120E]"
+              >
                 <span>
-                  {t.marketCheckoutBtn} • ₹{subtotal.toFixed(0)}
+                  {t.marketContinueToPaymentBtn} • ₹{subtotal.toFixed(0)}
                 </span>
-              )}
-            </button>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void submitOrder(paymentMethod)}
+                className="ios-btn-primary w-full bg-[#2E7D32] px-5 text-white shadow-md transition hover:bg-[#1B5E20] active:scale-[0.99] disabled:opacity-60 dark:bg-[#8BC34A] dark:text-[#0B120E]"
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>{t.marketPlacingOrder}</span>
+                  </>
+                ) : (
+                  <span>
+                    {t.marketCheckoutBtn} • ₹{subtotal.toFixed(0)}
+                  </span>
+                )}
+              </button>
+            )}
           </div>
         )}
       </div>
